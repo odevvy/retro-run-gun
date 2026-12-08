@@ -141,10 +141,6 @@ async function main() {
     await page.waitForTimeout(300);
     await shot(page, '02-pit-and-platform.png');
 
-    // The drone over this pit flies in from the right. Wait until it is on screen.
-    await page.waitForTimeout(1400);
-    await shot(page, '13-flyer.png');
-
     // Trench floor, screen 5.
     await page.evaluate(() => {
       window.__proof.teleportTo(2048);

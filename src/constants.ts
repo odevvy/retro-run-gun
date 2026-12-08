@@ -17,8 +17,8 @@ export const CAMERA_DROP = 40;
 /** Pixels of that drop kept inside the view, so the shift stays small. */
 export const CAMERA_DROP_MARGIN = 24;
 
-/** Soldiers. Slower than the player, so backing up still works. */
-export const ENEMY_SPEED = 80;
+export { ENEMY_SPEED, FLYER_CRUISE_SPEED, FLYER_DIVE_SPEED, FLYER_RISE_SPEED, MAX_HEALTH } from './tuning';
+
 /**
  * A placed soldier appears once the player is this close, in pixels.
  * Far enough that they are still just off the right edge of a following camera.
@@ -33,7 +33,6 @@ export const ENEMY_HIT_KNOCK_PX = 2;
 /** White flash before a soldier is removed. Long enough to read at a glance. */
 export const ENEMY_DEATH_MS = 180;
 
-export const MAX_HEALTH = 3;
 /** Contact damage is ignored for this long after a hit. */
 export const INVULN_MS = 1000;
 export const BLINK_MS = 80;

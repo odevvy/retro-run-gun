@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { FLYER_CRUISE_SPEED, FLYER_DIVE_SPEED, FLYER_RISE_SPEED } from '../tuning';
 import type { FlyerTrigger } from '../levels/types';
 
 const TEX = 'flyer';
@@ -8,9 +9,9 @@ const H = 14;
 const BODY_W = 16;
 const BODY_H = 12;
 
-const SPEED = 74;
-const DIVE_SPEED = 120;
-const RISE_SPEED = 100;
+const SPEED = FLYER_CRUISE_SPEED;
+const DIVE_SPEED = FLYER_DIVE_SPEED;
+const RISE_SPEED = FLYER_RISE_SPEED;
 const BOB = 5;
 /** How long a dive holds before it climbs back to the cruise line. */
 const DIVE_MS = 540;
