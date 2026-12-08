@@ -177,16 +177,8 @@ export function level1Rows(): readonly string[] {
 
 const TILE = 16;
 
-/**
- * Cruise height sits on the pistol line from a plank, and a jump from
- * the ground reaches it. Each one enters from the side as you arrive.
- */
-export const LEVEL1_FLYERS: readonly FlyerTrigger[] = [
-  { x: 440, y: 134, from: 'right' },
-  { x: 940, y: 134, from: 'right' },
-  { x: 1690, y: 134, from: 'right' },
-  { x: 2390, y: 134, from: 'right' },
-];
+/** Level 1 is ground-only. Level 2+ can export its own `FlyerTrigger[]`. */
+export const LEVEL1_FLYERS: readonly FlyerTrigger[] = [];
 
 /** Last screen. The camera locks here and the walker wakes up. */
 export const LEVEL1_ARENA: BossArena = {
