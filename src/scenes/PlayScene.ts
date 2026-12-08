@@ -387,7 +387,7 @@ export class PlayScene extends Phaser.Scene {
           const scaleX = src.width / GAME_WIDTH;
           const scaleY = src.height / GAME_HEIGHT;
           const sx = Math.floor((pickup.x - 6 - cam.scrollX) * scaleX);
-          const sy = Math.floor((pickup.y - 4 - cam.scrollY) * scaleY);
+          const sy = Math.floor((pickup.y - 8 - cam.scrollY) * scaleY);
           const sw = Math.max(1, Math.round(12 * scaleX));
           const sh = Math.max(1, Math.round(8 * scaleY));
           ctx.drawImage(src, sx, sy, sw, sh, 0, 0, off.width, off.height);
@@ -477,7 +477,6 @@ export class PlayScene extends Phaser.Scene {
     if (this.gameOver || this.levelClear) {
       return;
     }
-    this.updatePickups(time);
     this.updateWeapon(time, delta);
   }
 
@@ -1155,9 +1154,9 @@ export class PlayScene extends Phaser.Scene {
         Math.round(pickup.y),
         key,
       );
+      icon.setOrigin(0.5, 1);
       icon.setDepth(4);
       icon.setData('kind', pickup.id);
-      icon.setData('baseY', pickup.y);
       const body = icon.body;
       if (body instanceof Phaser.Physics.Arcade.Body) {
         body.setAllowGravity(false);
@@ -1167,24 +1166,6 @@ export class PlayScene extends Phaser.Scene {
       this.physics.add.overlap(this.player, icon, () => {
         this.collectPickup(icon);
       });
-    }
-  }
-
-  private updatePickups(time: number): void {
-    const bob = Math.round(Math.sin(time / 180) * 2);
-    for (const icon of this.pickups) {
-      if (!icon.active) {
-        continue;
-      }
-      const base = icon.getData('baseY');
-      if (typeof base !== 'number') {
-        continue;
-      }
-      icon.setPosition(Math.round(icon.x), Math.round(base + bob));
-      const body = icon.body;
-      if (body instanceof Phaser.Physics.Arcade.Body) {
-        body.updateFromGameObject();
-      }
     }
   }
 

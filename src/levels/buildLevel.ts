@@ -95,7 +95,8 @@ export function buildLevel(rows: readonly string[]): BuiltLevel {
       const ch = row[c];
       const pickupId = ch ? PICKUP_ID[ch] : undefined;
       if (pickupId) {
-        pickups.push({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2, id: pickupId });
+        const feet = surfaceBelow(rows, c, r);
+        pickups.push({ x: c * TILE + TILE / 2, y: feet, id: pickupId });
         continue;
       }
       if (ch === 'H') {
