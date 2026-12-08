@@ -103,9 +103,12 @@ function bulletPushDir(bullet: Phaser.Physics.Arcade.Sprite): number {
   return bullet.flipX ? -1 : 1;
 }
 
-/** Bullet sprite, in game pixels. Guns are sized by the weapon table. */
+/** Horizontal bullet sprite, in game pixels. */
 const BULLET_W = 6;
 const BULLET_H = 2;
+/** Vertical aim-up hitbox (tall and narrow; slightly wider than the rotated sprite). */
+const BULLET_UP_BODY_W = 4;
+const BULLET_UP_BODY_H = BULLET_W;
 const PISTOL = weaponById('deagle');
 
 type PlayBoot = {
@@ -170,6 +173,8 @@ export class PlayScene extends Phaser.Scene {
   private homingLoot!: Phaser.Physics.Arcade.Group;
   private healthPackSprites: Phaser.Physics.Arcade.Sprite[] = [];
   private heartsFlashLeft = 0;
+  /** Proof-only: spawnBullet treats W/Up as held without keyboard. */
+  private proofAimUp = false;
   private money = 0;
   private upgrades = new Map<WeaponId, UpgradeLevels>();
   private menuOpen = false;
@@ -291,6 +296,9 @@ export class PlayScene extends Phaser.Scene {
       },
       wallShot: () => {
         this.proofWallShot();
+      },
+      aimUpShot: () => {
+        this.proofAimUpShot();
       },
       soldierInAir: () => soldierInAir(this.activeChaseSoldiers()),
       resetSoldierStuckTrack: () => {
@@ -562,10 +570,10 @@ export class PlayScene extends Phaser.Scene {
     g.clear();
 
     g.fillStyle(0x1e3a22);
-    g.fillRect(4, 8, 40, 10);
-    g.fillRect(10, 2, 28, 8);
+    g.fillRect(6, 10, 36, 10);
+    g.fillRect(12, 4, 24, 8);
     g.fillStyle(0x2f5a34);
-    g.fillRect(12, 6, 16, 4);
+    g.fillRect(14, 6, 20, 4);
     g.generateTexture('canopy', 48, 20);
     g.clear();
 
@@ -786,9 +794,8 @@ export class PlayScene extends Phaser.Scene {
 
   private createBackdrop(): void {
     if (this.theme === 'jungle') {
-      for (let x = 20; x < this.level.width; x += 96) {
-        this.add.image(x, 70, 'canopy').setScrollFactor(0.3).setDepth(0);
-      }
+      const treeScroll = 0.3;
+      const trunkH = 48;
       const surfaces = this.level.surfaceY;
       for (let col = 2; col < surfaces.length; col += 9) {
         const ground = surfaces[col];
@@ -796,7 +803,17 @@ export class PlayScene extends Phaser.Scene {
           continue;
         }
         const x = col * 16 + 8;
-        this.add.image(x, ground, 'trunk').setOrigin(0.5, 1).setDepth(1);
+        const trunkTop = ground - trunkH;
+        this.add
+          .image(x, trunkTop, 'canopy')
+          .setOrigin(0.5, 1)
+          .setScrollFactor(treeScroll)
+          .setDepth(0);
+        this.add
+          .image(x, ground, 'trunk')
+          .setOrigin(0.5, 1)
+          .setScrollFactor(treeScroll)
+          .setDepth(1);
         if (col % 18 === 2) {
           this.add.image(x + 18, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
         }
@@ -901,6 +918,16 @@ export class PlayScene extends Phaser.Scene {
     const def = weaponById(this.weaponId);
     const stats = this.weaponStats(this.weaponId);
     this.spawnBullet(def, stats.damage);
+  }
+
+  private proofAimUpShot(): void {
+    this.proofTeleport(592, null);
+    this.player.setFlipX(false);
+    const def = weaponById(this.weaponId);
+    const stats = this.weaponStats(this.weaponId);
+    this.proofAimUp = true;
+    this.spawnBullet(def, stats.damage);
+    this.proofAimUp = false;
   }
 
   private proofTeleport(x: number, feet: number | null): void {
@@ -1313,7 +1340,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private aimHeld(): boolean {
-    return this.cursors.up.isDown || this.keyW.isDown;
+    return this.proofAimUp || this.cursors.up.isDown || this.keyW.isDown;
   }
 
   private updatePlayerPose(): void {
@@ -1342,15 +1369,15 @@ export class PlayScene extends Phaser.Scene {
         y += Math.random() < 0.5 ? -pixels : pixels;
       }
     }
-    const spawned = this.bullets.get(x, y, 'bullet') as
-      | Phaser.GameObjects.GameObject
-      | null;
+    const spawned = this.bullets.get(x, y, 'bullet') as Phaser.GameObjects.GameObject | null;
     if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
       return false;
     }
 
     spawned.setDepth(4);
+    spawned.setAngle(aimUp ? -90 : 0);
     spawned.setData('damage', damage);
+    spawned.setData('vertical', aimUp);
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
     if (!(body instanceof Phaser.Physics.Arcade.Body)) {
@@ -1359,8 +1386,10 @@ export class PlayScene extends Phaser.Scene {
     }
     body.setAllowGravity(false);
     if (aimUp) {
+      body.setSize(BULLET_UP_BODY_W, BULLET_UP_BODY_H, true);
       body.setVelocity(0, -def.bulletSpeed);
     } else {
+      body.setSize(BULLET_W, BULLET_H, true);
       body.setVelocity(dir * def.bulletSpeed, 0);
     }
 
@@ -1426,13 +1455,14 @@ export class PlayScene extends Phaser.Scene {
 
   private cullBullets(): void {
     const view = this.cameras.main.worldView;
-    const halfW = BULLET_W / 2;
-    const halfH = BULLET_H / 2;
 
     for (const child of this.bullets.getChildren()) {
       if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
         continue;
       }
+      const vertical = child.getData('vertical') === true;
+      const halfW = (vertical ? BULLET_UP_BODY_W : BULLET_W) / 2;
+      const halfH = (vertical ? BULLET_UP_BODY_H : BULLET_H) / 2;
       const outsideWorld =
         child.x + halfW < 0 ||
         child.x - halfW > this.level.width ||

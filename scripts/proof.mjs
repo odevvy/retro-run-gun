@@ -110,6 +110,7 @@ async function main() {
         typeof window.__proof.toggleMenu === 'function' &&
         typeof window.__proof.dropCoins === 'function' &&
         typeof window.__proof.wallShot === 'function' &&
+        typeof window.__proof.aimUpShot === 'function' &&
         typeof window.__proof.soldierInAir === 'function' &&
         typeof window.__proof.resetSoldierStuckTrack === 'function' &&
         typeof window.__proof.maxSoldierStuckMs === 'function',
@@ -153,6 +154,14 @@ async function main() {
     });
     await page.waitForTimeout(110);
     await shot(page, '10-bullet-wall-impact.png');
+
+    await page.evaluate(() => window.__proof.aimUpShot());
+    await page.waitForTimeout(90);
+    await shot(page, '27-upward-bullet.png');
+
+    await page.evaluate(() => window.__proof.teleportTo(1152));
+    await page.waitForTimeout(260);
+    await shot(page, '28-level1-trees.png');
 
     // First pit and the plank over it sit around x 880–990.
     await page.evaluate(() => {
