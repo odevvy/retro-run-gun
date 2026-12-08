@@ -43,6 +43,9 @@ import {
   type WeaponAmmo,
   type WeaponId,
 } from '../weapons';
+import { GameSfx } from '../audio/gameSfx';
+import { JUICE } from '../juice/juiceConfig';
+import { JuiceFx } from '../juice/juiceFx';
 import {
   effectiveWeapon,
   emptyUpgrades,
@@ -119,6 +122,11 @@ export class PlayScene extends Phaser.Scene {
   private keyTab!: Phaser.Input.Keyboard.Key;
   private keyU!: Phaser.Input.Keyboard.Key;
   private keyEsc!: Phaser.Input.Keyboard.Key;
+  private keyM!: Phaser.Input.Keyboard.Key;
+  private readonly sfx = new GameSfx();
+  private readonly juice = new JuiceFx(this);
+  private wasOnGround = false;
+  private muteHud = '';
   /** True after an early jump release has already shortened this hop. */
   private jumpCut = false;
   private gun!: Phaser.GameObjects.Image;
@@ -186,6 +194,7 @@ export class PlayScene extends Phaser.Scene {
     const oneWays = this.addStatic(this.level.oneWays, true);
     this.createPlayer(solids, oneWays);
     this.bindKeys();
+    this.juice.create();
     this.createWeapon();
     this.wireBulletTerrain(solids);
     this.createCoins();
@@ -204,6 +213,7 @@ export class PlayScene extends Phaser.Scene {
     camera.startFollow(this.player, true, CAMERA_LERP_X, 0);
     const onFollow = (followed: Phaser.Cameras.Scene2D.Camera): void => {
       this.holdCameraY(followed);
+      this.applyCameraShake(followed);
     };
     camera.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -240,10 +250,16 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    this.juice.update(delta);
     this.updateCoins(time, delta);
 
     if (this.gameOver || this.levelClear) {
       this.pollRestart();
+      return;
+    }
+
+    this.pollMute();
+    if (this.juice.consumeHitStop(delta)) {
       return;
     }
 
@@ -338,10 +354,16 @@ export class PlayScene extends Phaser.Scene {
     if (jumpPressed && onGround) {
       body.setVelocityY(JUMP_VELOCITY);
       this.jumpCut = false;
+      this.sfx.play('jump');
     } else if (!onGround && !jumpDown && !this.jumpCut && body.velocity.y < 0) {
       body.setVelocityY(body.velocity.y * JUMP_CUT);
       this.jumpCut = true;
     }
+
+    if (onGround && !this.wasOnGround && body.velocity.y >= 0) {
+      this.sfx.play('land');
+    }
+    this.wasOnGround = onGround;
   }
 
   /**
@@ -711,6 +733,14 @@ export class PlayScene extends Phaser.Scene {
     this.keyTab = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
     this.keyU = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.U);
     this.keyEsc = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
+    this.keyM = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.M);
+    const unlockAudio = (): void => {
+      this.sfx.unlock();
+    };
+    keyboard.on('keydown', unlockAudio);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      keyboard.off('keydown', unlockAudio);
+    });
     keyboard.addCapture([
       Phaser.Input.Keyboard.KeyCodes.SPACE,
       Phaser.Input.Keyboard.KeyCodes.UP,
@@ -732,7 +762,18 @@ export class PlayScene extends Phaser.Scene {
       Phaser.Input.Keyboard.KeyCodes.TAB,
       Phaser.Input.Keyboard.KeyCodes.U,
       Phaser.Input.Keyboard.KeyCodes.ESC,
+      Phaser.Input.Keyboard.KeyCodes.M,
     ]);
+  }
+
+  private pollMute(): void {
+    if (!Phaser.Input.Keyboard.JustDown(this.keyM)) {
+      return;
+    }
+    const muted = this.sfx.toggleMute();
+    this.muteHud = muted ? 'MUTED' : '';
+    this.hudState = '';
+    this.refreshHud();
   }
 
   private createWeapon(): void {
@@ -769,6 +810,7 @@ export class PlayScene extends Phaser.Scene {
     const { x, y } = bullet;
     bullet.disableBody(true, true);
     this.spawnImpact(x, y);
+    this.sfx.play('wallHit');
   }
 
   private spawnImpact(x: number, y: number): void {
@@ -875,6 +917,27 @@ export class PlayScene extends Phaser.Scene {
     const wantsShot = def.auto ? this.fireHeld && spunUp : pressed;
     if (wantsShot) {
       this.tryFire(time);
+    } else if (pressed) {
+      const ammo = this.carry.get(this.weaponId);
+      const stats = this.weaponStats(this.weaponId);
+      if (ammo && stats.magSize > 0 && ammo.mag <= 0) {
+        this.sfx.play('empty');
+      }
+    }
+
+    if (def.spinMs > 0 && this.fireHeld && this.spinMs > 0 && this.spinMs < def.spinMs) {
+      this.sfx.play('minigunSpin');
+    }
+
+    const miniAmmo = this.carry.get('minigun');
+    if (
+      def.id === 'minigun' &&
+      this.fireHeld &&
+      spunUp &&
+      miniAmmo &&
+      miniAmmo.reserve > 0
+    ) {
+      this.juice.addShake(JUICE.shakeMinigun, 40);
     }
 
     if (this.reloading) {
@@ -979,6 +1042,7 @@ export class PlayScene extends Phaser.Scene {
     }
     this.reloading = true;
     this.reloadLeft = stats.reloadMs;
+    this.sfx.play('reload');
     this.refreshHud();
   }
 
@@ -1046,6 +1110,27 @@ export class PlayScene extends Phaser.Scene {
     }
     body.setAllowGravity(false);
     body.setVelocity(dir * def.bulletSpeed, 0);
+
+    const muzzleX = x - dir * 2;
+    const muzzleY = y;
+    if (def.id === 'deagle') {
+      this.sfx.play('deagle');
+      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleDeagle, dir);
+      this.juice.addShake(JUICE.shakeDeagle, 90);
+    } else if (def.id === 'ak47') {
+      this.sfx.play('ak47');
+      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleAk47, dir);
+      this.juice.addShake(JUICE.shakeAk47, 50);
+    } else {
+      this.sfx.play('minigun');
+      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleMinigun, dir);
+      this.juice.addShake(JUICE.shakeMinigun, 35);
+    }
+    this.juice.ejectShell(
+      Math.round(this.player.x - dir * 4),
+      Math.round(this.player.y + def.offsetY - 2),
+      dir,
+    );
     return true;
   }
 
@@ -1112,7 +1197,7 @@ export class PlayScene extends Phaser.Scene {
     const spinning = def.spinMs > 0 && this.fireHeld && this.spinMs < def.spinMs;
     const label = this.ammoLabel();
     const moneyLabel = `$${this.money}`;
-    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}`;
+    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}|${this.muteHud}`;
     if (state === this.hudState) {
       return;
     }
@@ -1142,6 +1227,9 @@ export class PlayScene extends Phaser.Scene {
       drawPixelText(this.hud, 'RELOADING', 6, 14, 0xf0c14a);
     } else if (spinning) {
       drawPixelText(this.hud, 'SPIN', 6, 14, 0xf0c14a);
+    }
+    if (this.muteHud.length > 0) {
+      drawPixelText(this.hud, this.muteHud, GAME_WIDTH - 6 - pixelTextWidth(this.muteHud), 26, 0x8aa0b5);
     }
   }
 
@@ -1188,6 +1276,7 @@ export class PlayScene extends Phaser.Scene {
     this.arenaLocked = false;
     this.camScrollY = 0;
     this.camTargetY = 0;
+    this.wasOnGround = false;
   }
 
   private createEnemies(
@@ -1311,6 +1400,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     enemy.setTintFill(0xffffff);
+    this.sfx.play('enemyHit');
     const token = readCount(enemy, 'flash', 0) + 1;
     enemy.setData('flash', token);
     this.time.delayedCall(ENEMY_HIT_FLASH_MS, () => {
@@ -1333,6 +1423,9 @@ export class PlayScene extends Phaser.Scene {
   /** Any enemy type should call this once its health reaches zero. */
   private killEnemy(enemy: Phaser.Physics.Arcade.Sprite): void {
     this.onEnemyDeath(enemy);
+    this.sfx.play('enemyDeath');
+    this.juice.triggerHitStop();
+    this.juice.deathPuff(enemy.x, enemy.y - 4);
     enemy.setData('dying', true);
     const body = enemy.body;
     if (body instanceof Phaser.Physics.Arcade.Body) {
@@ -1372,6 +1465,8 @@ export class PlayScene extends Phaser.Scene {
     }
 
     this.health -= 1;
+    this.sfx.play('playerHurt');
+    this.juice.addShake(JUICE.shakeHurt, 180);
     this.refreshHud();
 
     const body = this.player.body;
@@ -1428,6 +1523,7 @@ export class PlayScene extends Phaser.Scene {
       body.setVelocity(0, 0);
     }
     this.physics.pause();
+    this.sfx.play('gameOver');
     this.refreshHud();
     this.drawBanner([
       { text: 'GAME OVER', color: 0xe23d3d },
@@ -1455,6 +1551,7 @@ export class PlayScene extends Phaser.Scene {
       body.setVelocity(0, 0);
     }
     this.physics.pause();
+    this.sfx.play('levelClear');
     this.refreshHud();
     this.drawBanner([
       { text: 'LEVEL CLEAR', color: 0x8fce62 },
@@ -1653,6 +1750,17 @@ export class PlayScene extends Phaser.Scene {
       onCollapse: () => {
         this.clearFoes();
       },
+      onTelegraph: () => {
+        this.sfx.play('bossTelegraph');
+      },
+      onBossHit: () => {
+        this.sfx.play('enemyHit');
+        this.juice.addShake(JUICE.shakeBossHit, 110);
+      },
+      onBossDying: () => {
+        this.sfx.play('bossDeath');
+        this.juice.addShake(JUICE.shakeBossDeath, 420);
+      },
       onDefeated: (points) => {
         this.dropCoinBurst(this.boss.sprite.x, this.boss.sprite.y, BOSS_COIN_BURST);
         this.score += points;
@@ -1795,6 +1903,15 @@ export class PlayScene extends Phaser.Scene {
       cam.scrollX += Math.sign(deltaX) * step;
     }
     cam.scrollY = 0;
+    this.applyCameraShake(cam);
+  }
+
+  private applyCameraShake(camera: Phaser.Cameras.Scene2D.Camera): void {
+    const shake = this.juice.cameraOffset();
+    if (shake.x !== 0 || shake.y !== 0) {
+      camera.scrollX = Math.round(camera.scrollX + shake.x);
+      camera.scrollY = Math.round(camera.scrollY + shake.y);
+    }
   }
 
   private drawBossBar(): void {
@@ -1892,6 +2009,7 @@ export class PlayScene extends Phaser.Scene {
     }
     this.money += readCount(coin, 'value', COIN_VALUE);
     coin.disableBody(true, true);
+    this.sfx.play('coin');
     this.refreshHud();
     if (this.menuOpen) {
       this.drawUpgradeMenu();
@@ -1965,12 +2083,14 @@ export class PlayScene extends Phaser.Scene {
       this.time.timeScale = 0;
       this.menuGfx.setVisible(true);
       this.drawUpgradeMenu();
+      this.sfx.play('shopOpen');
       return;
     }
     this.menuGfx.setVisible(false);
     this.menuGfx.clear();
     this.time.timeScale = 1;
     this.physics.resume();
+    this.sfx.play('shopClose');
   }
 
   private pollUpgradeMenuKeys(): void {
@@ -2023,11 +2143,9 @@ export class PlayScene extends Phaser.Scene {
     const def = weaponById(row.weaponId);
     const levels = levelsFor(this.upgrades, row.weaponId);
     const level = levels[row.kind];
-    if (level >= MAX_UPGRADE_LEVEL) {
-      return;
-    }
     const cost = upgradeCost(row.kind, level + 1);
-    if (this.money < cost) {
+    if (level >= MAX_UPGRADE_LEVEL || this.money < cost) {
+      this.sfx.play('shopDeny');
       return;
     }
     const prev = effectiveWeapon(def, levels);
@@ -2046,6 +2164,7 @@ export class PlayScene extends Phaser.Scene {
     if (ammo && row.kind === 'reload' && this.weaponId === row.weaponId && this.reloading) {
       this.reloadLeft = next.reloadMs;
     }
+    this.sfx.play('shopBuy');
     this.refreshHud();
     this.drawUpgradeMenu();
   }

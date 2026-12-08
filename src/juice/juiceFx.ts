@@ -1,0 +1,139 @@
+import Phaser from 'phaser';
+import { JUICE } from './juiceConfig';
+
+type Shell = {
+  gfx: Phaser.GameObjects.Graphics;
+  vx: number;
+  vy: number;
+  life: number;
+};
+
+/**
+ * Muzzle flashes, casings, camera shake, and hit-stop. Shake offsets are
+ * rounded each frame for pixel-perfect scroll.
+ */
+export class JuiceFx {
+  private readonly scene: Phaser.Scene;
+  private shakeMag = 0;
+  private shakeLeft = 0;
+  private hitStopLeft = 0;
+  private flashGfx!: Phaser.GameObjects.Graphics;
+  private shells: Shell[] = [];
+
+  constructor(scene: Phaser.Scene) {
+    this.scene = scene;
+  }
+
+  create(): void {
+    this.flashGfx = this.scene.add.graphics().setDepth(9).setVisible(false);
+  }
+
+  get hitStopMs(): number {
+    return this.hitStopLeft;
+  }
+
+  update(delta: number): void {
+    if (this.shakeLeft > 0) {
+      this.shakeLeft = Math.max(0, this.shakeLeft - delta);
+      if (this.shakeLeft <= 0) {
+        this.shakeMag = 0;
+      } else {
+        this.shakeMag = Math.max(0, this.shakeMag - (JUICE.shakeDecay * delta) / 1000);
+      }
+    }
+
+    for (let i = this.shells.length - 1; i >= 0; i -= 1) {
+      const shell = this.shells[i];
+      if (!shell) {
+        continue;
+      }
+      shell.life -= delta;
+      if (shell.life <= 0) {
+        shell.gfx.destroy();
+        this.shells.splice(i, 1);
+        continue;
+      }
+      shell.gfx.x += (shell.vx * delta) / 1000;
+      shell.gfx.y += (shell.vy * delta) / 1000;
+      shell.vy += (380 * delta) / 1000;
+      shell.gfx.setAlpha(shell.life / JUICE.shellLifeMs);
+    }
+  }
+
+  cameraOffset(): { x: number; y: number } {
+    if (this.shakeLeft <= 0 || this.shakeMag <= 0) {
+      return { x: 0, y: 0 };
+    }
+    const mag = this.shakeMag;
+    return {
+      x: Math.round((Math.random() - 0.5) * mag * 2),
+      y: Math.round((Math.random() - 0.5) * mag * 2),
+    };
+  }
+
+  addShake(magnitude: number, durationMs = 120): void {
+    this.shakeMag = Math.max(this.shakeMag, magnitude);
+    this.shakeLeft = Math.max(this.shakeLeft, durationMs);
+  }
+
+  triggerHitStop(): void {
+    this.hitStopLeft = Math.max(this.hitStopLeft, JUICE.hitStopKillMs);
+  }
+
+  consumeHitStop(delta: number): boolean {
+    if (this.hitStopLeft <= 0) {
+      return false;
+    }
+    this.hitStopLeft = Math.max(0, this.hitStopLeft - delta);
+    return true;
+  }
+
+  muzzleFlash(x: number, y: number, size: number, dir: number): void {
+    const g = this.flashGfx;
+    g.clear();
+    g.setVisible(true);
+    g.setPosition(Math.round(x), Math.round(y));
+    g.fillStyle(0xfff6c8, 1);
+    g.fillRect(-size, -Math.round(size / 2), size * 2 + dir * 2, size);
+    g.fillStyle(0xffe14a, 1);
+    g.fillRect(dir > 0 ? 0 : -size, -1, size, 2);
+    this.scene.time.delayedCall(JUICE.muzzleMs, () => {
+      g.setVisible(false);
+      g.clear();
+    });
+  }
+
+  ejectShell(x: number, y: number, dir: number): void {
+    const gfx = this.scene.add.graphics().setDepth(7);
+    gfx.fillStyle(0xd4a64a, 1);
+    gfx.fillRect(0, 0, 3, 2);
+    gfx.fillStyle(0xf0c14a, 1);
+    gfx.fillRect(1, 0, 1, 1);
+    gfx.setPosition(x, y);
+    const spd = JUICE.shellSpeed;
+    this.shells.push({
+      gfx,
+      vx: -dir * spd * (0.6 + Math.random() * 0.4),
+      vy: -spd * (0.4 + Math.random() * 0.3),
+      life: JUICE.shellLifeMs,
+    });
+  }
+
+  deathPuff(x: number, y: number): void {
+    const g = this.scene.add.graphics().setDepth(4).setPosition(Math.round(x), Math.round(y));
+    g.fillStyle(0xc4cdd8, 0.9);
+    g.fillRect(-6, -4, 12, 8);
+    g.fillStyle(0xf4f4f4, 1);
+    g.fillRect(-3, -2, 6, 4);
+    this.scene.tweens.add({
+      targets: g,
+      alpha: 0,
+      scale: 1.5,
+      duration: JUICE.deathPuffMs,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        g.destroy();
+      },
+    });
+  }
+}
