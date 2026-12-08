@@ -2,18 +2,20 @@
 export const GAME_WIDTH = 384;
 export const GAME_HEIGHT = 216;
 
-/** Four screens of flat ground so the camera has room to scroll. */
-export const WORLD_WIDTH = GAME_WIDTH * 4;
-
-export const GROUND_HEIGHT = 32;
-export const GROUND_TOP = GAME_HEIGHT - GROUND_HEIGHT;
-
 export const RUN_SPEED = 200;
 export const JUMP_VELOCITY = -360;
 export const GRAVITY_Y = 1300;
 /** Multiplier applied once when jump is released early. */
 export const JUMP_CUT = 0.45;
 export const CAMERA_LERP_X = 0.15;
+/**
+ * The camera stays put while the player is near the height they started at,
+ * including jumps. It eases vertically only after they stand this far below
+ * that line, in pixels.
+ */
+export const CAMERA_DROP = 40;
+/** Pixels of that drop kept inside the view, so the shift stays small. */
+export const CAMERA_DROP_MARGIN = 24;
 
 /** Heavy pistol. One shot per press, about 3.3 rounds per second. */
 export const MAG_SIZE = 7;
@@ -27,10 +29,11 @@ export const RECOIL_MS = 80;
 
 /** Soldiers. Slower than the player, so backing up still works. */
 export const ENEMY_SPEED = 80;
-/** Time between spawn attempts. */
-export const ENEMY_SPAWN_MS = 1800;
-/** Alive soldiers, including one that is still flashing out. */
-export const MAX_ENEMIES = 4;
+/**
+ * A placed soldier appears once the player is this close, in pixels.
+ * Far enough that they are still just off the right edge of a following camera.
+ */
+export const SPAWN_LEAD = 212;
 /** Pistol hits a soldier takes. The last one kills. */
 export const ENEMY_HITS = 2;
 /** White flash on a hit that leaves the soldier standing. */
