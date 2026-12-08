@@ -54,3 +54,5 @@ export const COIN_HOME_ACCEL = 720;
 export const COIN_HOME_SPEED_MAX = 520;
 /** Walker defeat showers more coins than a soldier. */
 export const BOSS_COIN_BURST = 10;
+/** Gunship boss drops more coins than the walker. */
+export const BOSS_GUNSHIP_COIN_BURST = 16;

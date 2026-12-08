@@ -8,6 +8,7 @@ import {
   ENEMY_HIT_FLASH_MS,
   ENEMY_HIT_KNOCK_PX,
   BOSS_COIN_BURST,
+  BOSS_GUNSHIP_COIN_BURST,
   COIN_HOME_ACCEL,
   COIN_HOME_SPEED_MAX,
   COIN_HOME_SPEED_START,
@@ -28,11 +29,13 @@ import {
   RUN_SPEED,
   SPAWN_LEAD,
 } from '../constants';
+import type { BossController } from '../boss/bossController';
 import { BossFight, BOSS_H, BOSS_W, ensureFoeShotTexture } from '../boss/bossFight';
+import { ensureBossBombTexture, GunshipBoss } from '../boss/gunshipBoss';
 import { Flyer, FLYER_LEAD } from '../enemies/flyer';
 import { buildLevel } from '../levels/buildLevel';
-import { LEVEL1_ARENA, LEVEL1_FLYERS, level1Rows } from '../levels/level1';
-import type { BuiltLevel, FlyerTrigger, Rect, SpawnPoint } from '../levels/types';
+import { levelDef, type LevelTheme } from '../levels/catalog';
+import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
 import {
@@ -93,6 +96,16 @@ const BULLET_W = 6;
 const BULLET_H = 2;
 const PISTOL = weaponById('deagle');
 
+type PlayBoot = {
+  fresh?: boolean;
+  levelIndex?: 1 | 2;
+  score?: number;
+  money?: number;
+  weaponId?: WeaponId;
+  carry?: Partial<Record<WeaponId, WeaponAmmo>>;
+  upgrades?: Partial<Record<WeaponId, UpgradeLevels>>;
+};
+
 /** Soldier sprite. The body is inset so a graze on the edge does not count. */
 const ENEMY_W = 16;
 const ENEMY_H = 24;
@@ -100,9 +113,8 @@ const ENEMY_BODY_W = 10;
 const ENEMY_BODY_H = 18;
 
 /**
- * Run, jump, and guns on one jungle outpost.
- * Soldiers and drones are placed in the level. The last screen is a boss arena.
- * Placeholder sprites are drawn in code.
+ * Two-level campaign: jungle outpost, then industrial yard.
+ * Soldiers and drones come from level data. Each level ends in a boss arena.
  */
 export class PlayScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
@@ -164,12 +176,18 @@ export class PlayScene extends Phaser.Scene {
   private spawnCenterY = 0;
   private camScrollY = 0;
   private camTargetY = 0;
-  private readonly arena = LEVEL1_ARENA;
+  private arena!: BossArena;
+  private levelIndex: 1 | 2 = 1;
+  private theme: LevelTheme = 'jungle';
+  private bossBarLabel = 'WALKER';
+  private endCard: 'none' | 'advance' | 'win' = 'none';
+  private boot: PlayBoot = {};
   private flyers: Flyer[] = [];
   private pendingFlyers: FlyerTrigger[] = [];
   private flyerGroup!: Phaser.Physics.Arcade.Group;
-  private boss!: BossFight;
+  private boss!: BossController;
   private foeShots!: Phaser.Physics.Arcade.Group;
+  private bossBombs!: Phaser.Physics.Arcade.Group;
   private bossBar!: Phaser.GameObjects.Graphics;
   private bossBarKey = '';
   private arenaLocked = false;
@@ -178,11 +196,19 @@ export class PlayScene extends Phaser.Scene {
     super('play');
   }
 
+  init(data?: PlayBoot): void {
+    this.boot = data ?? {};
+  }
+
   create(): void {
-    // Scene restart keeps this instance, so every run begins from these values.
-    this.resetRun();
-    this.level = buildLevel(level1Rows());
+    this.applyCampaignBoot();
+    const def = levelDef(this.levelIndex);
+    this.theme = def.theme;
+    this.arena = { ...def.arena };
+    this.bossBarLabel = def.bossBarLabel;
+    this.level = buildLevel(def.rows());
     this.pending = this.level.spawns.map((spawn) => ({ ...spawn }));
+    this.health = MAX_HEALTH;
     this.physics.world.setBounds(0, 0, this.level.width, this.level.height);
     // Holes are open. Left, right, and the top of the world still block.
     this.physics.world.checkCollision.down = false;
@@ -201,7 +227,7 @@ export class PlayScene extends Phaser.Scene {
     this.createUpgradeMenu();
     this.createEnemies(solids, oneWays);
     this.createFlyers();
-    this.createBoss(solids);
+    this.createBoss(solids, oneWays);
     this.createPits();
     this.createExit();
     this.createPickups();
@@ -225,7 +251,7 @@ export class PlayScene extends Phaser.Scene {
       },
       toExit: () => {
         this.proofTeleport(this.level.exit.x, this.level.exit.y);
-        this.enterLevelClear();
+        this.finishLevel();
       },
       bossReady: () =>
         this.boss.barVisible && Math.abs(this.cameras.main.scrollX - this.arena.x) < 2,
@@ -298,6 +324,7 @@ export class PlayScene extends Phaser.Scene {
     this.boss.update(delta, time, this.player.x, this.player.y);
     this.drawBossBar();
     this.cullFoeShots();
+    this.cullBossBombs();
     if (this.gameOver || this.levelClear) {
       return;
     }
@@ -587,33 +614,133 @@ export class PlayScene extends Phaser.Scene {
     g.fillRect(3, 22, 4, 2);
     g.fillRect(9, 22, 4, 2);
     g.generateTexture('enemy', ENEMY_W, ENEMY_H);
+    g.clear();
+
+    // Level 2 yard — concrete, steel catwalks, dusk sky band on pits.
+    g.fillStyle(0x5a5e66);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x7a8088);
+    g.fillRect(0, 0, 15, 4);
+    g.fillStyle(0x3a3e44);
+    g.fillRect(15, 0, 1, 16);
+    g.fillStyle(0x4a4e54);
+    g.fillRect(2, 9, 5, 2);
+    g.generateTexture('concrete-cap', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x424650);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x383c44);
+    g.fillRect(0, 0, 16, 1);
+    g.fillStyle(0x6a5a48);
+    g.fillRect(4, 6, 3, 2);
+    g.generateTexture('concrete-fill', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x6a7078);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x9aa4b0);
+    g.fillRect(0, 2, 16, 2);
+    g.fillStyle(0x3a4048);
+    g.fillRect(0, 0, 16, 2);
+    g.fillRect(0, 7, 16, 1);
+    g.fillStyle(0x2a3038);
+    g.fillRect(3, 4, 2, 2);
+    g.fillRect(11, 11, 2, 2);
+    g.generateTexture('catwalk', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x1a1420);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x3a2840);
+    g.fillRect(0, 0, 16, 3);
+    g.fillStyle(0x242018);
+    g.fillRect(3, 6, 4, 2);
+    g.generateTexture('pit-yard', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x5a5a60);
+    g.fillRect(1, 0, 2, 28);
+    g.fillStyle(0xd74a32);
+    g.fillRect(3, 2, 9, 6);
+    g.fillStyle(0xf0c14a);
+    g.fillRect(3, 8, 7, 3);
+    g.generateTexture('flag-yard', 14, 28);
+    g.clear();
+
+    g.fillStyle(0x4a5868);
+    g.fillRect(8, 8, 36, 64);
+    g.fillStyle(0x6a7888);
+    g.fillRect(10, 10, 32, 12);
+    g.fillStyle(0x2a3440);
+    g.fillRect(14, 24, 24, 40);
+    g.fillStyle(0x3a4858);
+    g.fillRect(6, 72, 40, 8);
+    g.generateTexture('yard-silo', 52, 80);
+    g.clear();
 
     g.destroy();
   }
 
   private createBackdrop(): void {
-    for (let x = 20; x < this.level.width; x += 96) {
-      this.add.image(x, 70, 'canopy').setScrollFactor(0.3).setDepth(0);
+    if (this.theme === 'jungle') {
+      for (let x = 20; x < this.level.width; x += 96) {
+        this.add.image(x, 70, 'canopy').setScrollFactor(0.3).setDepth(0);
+      }
+      const surfaces = this.level.surfaceY;
+      for (let col = 2; col < surfaces.length; col += 9) {
+        const ground = surfaces[col];
+        if (ground === null || ground === undefined) {
+          continue;
+        }
+        const x = col * 16 + 8;
+        this.add.image(x, ground, 'trunk').setOrigin(0.5, 1).setDepth(1);
+        if (col % 18 === 2) {
+          this.add.image(x + 18, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
+        }
+      }
+      return;
     }
 
+    const dusk = this.add.graphics().setScrollFactor(0).setDepth(0);
+    dusk.fillStyle(0x2a2840, 1);
+    dusk.fillRect(0, 0, GAME_WIDTH, 72);
+    dusk.fillStyle(0x4a3848, 1);
+    dusk.fillRect(0, 48, GAME_WIDTH, 24);
+    for (let x = 24; x < this.level.width; x += 120) {
+      this.add.image(x, 62, 'yard-silo').setScrollFactor(0.22).setDepth(0).setAlpha(0.85);
+    }
     const surfaces = this.level.surfaceY;
-    for (let col = 2; col < surfaces.length; col += 9) {
+    for (let col = 3; col < surfaces.length; col += 11) {
       const ground = surfaces[col];
       if (ground === null || ground === undefined) {
         continue;
       }
       const x = col * 16 + 8;
-      this.add.image(x, ground, 'trunk').setOrigin(0.5, 1).setDepth(1);
-      if (col % 18 === 2) {
-        this.add.image(x + 18, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
-      }
+      this.add.image(x, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
     }
+  }
+
+  private tileTexture(kind: TileKind): string {
+    if (this.theme === 'jungle') {
+      return kind;
+    }
+    const map: Record<TileKind, string> = {
+      grass: 'concrete-cap',
+      dirt: 'concrete-fill',
+      plank: 'catwalk',
+      pit: 'pit-yard',
+    };
+    return map[kind];
   }
 
   private createTiles(): void {
     for (const tile of this.level.tiles) {
       const depth = tile.kind === 'pit' ? 1 : 2;
-      this.add.image(tile.x, tile.y, tile.kind).setOrigin(0, 0).setDepth(depth);
+      this.add
+        .image(tile.x, tile.y, this.tileTexture(tile.kind))
+        .setOrigin(0, 0)
+        .setDepth(depth);
     }
   }
 
@@ -1244,6 +1371,73 @@ export class PlayScene extends Phaser.Scene {
     this.hud.fillRect(x + 3, y + 5, 1, 1);
   }
 
+  private applyCampaignBoot(): void {
+    const params =
+      typeof window !== 'undefined'
+        ? new URLSearchParams(window.location.search)
+        : new URLSearchParams();
+    const proof = params.get('proof') === '1';
+    const debugL2 = params.get('level') === '2';
+
+    if (this.boot.fresh) {
+      this.resetRun();
+      this.levelIndex = debugL2 && !proof ? 2 : 1;
+      return;
+    }
+
+    if (this.boot.levelIndex === 2 && typeof this.boot.score === 'number') {
+      this.resetRun();
+      this.levelIndex = 2;
+      this.restoreCampaign(this.boot);
+      return;
+    }
+
+    this.resetRun();
+    this.levelIndex = debugL2 && !proof ? 2 : 1;
+  }
+
+  private restoreCampaign(boot: PlayBoot): void {
+    this.score = boot.score ?? 0;
+    this.money = boot.money ?? 0;
+    if (boot.weaponId) {
+      this.weaponId = boot.weaponId;
+    }
+    if (boot.carry) {
+      this.carry = new Map();
+      for (const id of WEAPON_ORDER) {
+        const ammo = boot.carry[id];
+        if (ammo) {
+          this.carry.set(id, { mag: ammo.mag, reserve: ammo.reserve });
+        }
+      }
+    }
+    if (boot.upgrades) {
+      this.upgrades = new Map();
+      for (const id of WEAPON_ORDER) {
+        const levels = boot.upgrades[id];
+        if (levels) {
+          this.upgrades.set(id, { ...levels });
+        }
+      }
+    }
+  }
+
+  private serializeCarry(): PlayBoot['carry'] {
+    const out: PlayBoot['carry'] = {};
+    for (const [id, ammo] of this.carry) {
+      out[id] = { mag: ammo.mag, reserve: ammo.reserve };
+    }
+    return out;
+  }
+
+  private serializeUpgrades(): PlayBoot['upgrades'] {
+    const out: PlayBoot['upgrades'] = {};
+    for (const [id, levels] of this.upgrades) {
+      out[id] = { ...levels };
+    }
+    return out;
+  }
+
   private resetRun(): void {
     this.jumpCut = false;
     this.hudState = '';
@@ -1274,6 +1468,10 @@ export class PlayScene extends Phaser.Scene {
     this.pendingFlyers = [];
     this.bossBarKey = '';
     this.arenaLocked = false;
+    this.endCard = 'none';
+    this.levelIndex = 1;
+    this.theme = 'jungle';
+    this.bossBarLabel = 'WALKER';
     this.camScrollY = 0;
     this.camTargetY = 0;
     this.wasOnGround = false;
@@ -1532,10 +1730,15 @@ export class PlayScene extends Phaser.Scene {
     ]);
   }
 
-  private enterLevelClear(): void {
-    if (this.levelClear || this.gameOver) {
-      return;
+  private finishLevel(): void {
+    if (this.levelIndex === 1) {
+      this.enterAdvanceToLevel2();
+    } else {
+      this.enterYouWin();
     }
+  }
+
+  private pauseForCard(): void {
     if (this.menuOpen) {
       this.toggleUpgradeMenu();
     }
@@ -1551,12 +1754,34 @@ export class PlayScene extends Phaser.Scene {
       body.setVelocity(0, 0);
     }
     this.physics.pause();
-    this.sfx.play('levelClear');
     this.refreshHud();
+  }
+
+  private enterAdvanceToLevel2(): void {
+    if (this.levelClear || this.gameOver) {
+      return;
+    }
+    this.pauseForCard();
+    this.endCard = 'advance';
+    this.sfx.play('levelClear');
     this.drawBanner([
-      { text: 'LEVEL CLEAR', color: 0x8fce62 },
+      { text: 'LEVEL 2', color: 0x7ee0f2 },
       { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
-      { text: 'PRESS R/ENTER TO PLAY AGAIN', color: 0xf0c14a },
+      { text: 'PRESS R/ENTER', color: 0xf0c14a },
+    ]);
+  }
+
+  private enterYouWin(): void {
+    if (this.levelClear || this.gameOver) {
+      return;
+    }
+    this.pauseForCard();
+    this.endCard = 'win';
+    this.sfx.play('levelClear');
+    this.drawBanner([
+      { text: 'YOU WIN', color: 0x8fce62 },
+      { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
+      { text: 'PRESS R/ENTER FOR LEVEL 1', color: 0xf0c14a },
     ]);
   }
 
@@ -1659,12 +1884,13 @@ export class PlayScene extends Phaser.Scene {
 
   /** The flag stays at the back of the arena. The boss, not the flag, ends the level. */
   private createExit(): void {
-    const flag = this.add.image(this.level.exit.x, this.level.exit.y, 'flag');
+    const tex = this.theme === 'yard' ? 'flag-yard' : 'flag';
+    const flag = this.add.image(this.level.exit.x, this.level.exit.y, tex);
     flag.setOrigin(0.5, 1).setDepth(3);
   }
 
   private createFlyers(): void {
-    this.pendingFlyers = LEVEL1_FLYERS.map((flyer) => ({ ...flyer }));
+    this.pendingFlyers = levelDef(this.levelIndex).flyers.map((flyer) => ({ ...flyer }));
     this.flyerGroup = this.physics.add.group({
       defaultKey: 'flyer',
       allowGravity: false,
@@ -1715,14 +1941,37 @@ export class PlayScene extends Phaser.Scene {
     return top;
   }
 
-  private createBoss(solids: Phaser.Physics.Arcade.StaticGroup): void {
+  private createBoss(
+    solids: Phaser.Physics.Arcade.StaticGroup,
+    oneWays: Phaser.Physics.Arcade.StaticGroup,
+  ): void {
     ensureFoeShotTexture(this);
+    ensureBossBombTexture(this);
     this.foeShots = this.physics.add.group({
       defaultKey: 'foe-shot',
-      maxSize: 10,
+      maxSize: 14,
       allowGravity: false,
     });
+    this.bossBombs = this.physics.add.group({
+      defaultKey: 'boss-bomb',
+      maxSize: 4,
+      allowGravity: true,
+    });
     this.wireBulletTerrain(solids, this.foeShots);
+    this.physics.add.overlap(this.foeShots, solids, (shot) => {
+      const sprite = asSprite(shot);
+      if (sprite?.active) {
+        sprite.disableBody(true, true);
+        this.spawnImpact(sprite.x, sprite.y);
+      }
+    });
+    this.physics.add.overlap(this.foeShots, oneWays, (shot) => {
+      const sprite = asSprite(shot);
+      if (sprite?.active) {
+        sprite.disableBody(true, true);
+        this.spawnImpact(sprite.x, sprite.y);
+      }
+    });
     this.physics.add.overlap(this.foeShots, this.enemies, (shot) => {
       const sprite = asSprite(shot);
       if (sprite?.active) {
@@ -1738,15 +1987,18 @@ export class PlayScene extends Phaser.Scene {
       this.hurtPlayer(sprite.x);
     });
 
-    const x = this.arena.x + this.arena.width - BOSS_W / 2 - 4;
-    const y = this.arena.floorY - BOSS_H / 2;
-    this.boss = new BossFight(this, x, y, {
-      fire: (sx, sy, vx, vy) => {
-        this.spawnFoeShot(sx, sy, vx, vy);
-      },
-      summon: () => {
-        this.spawnArenaSoldiers(2);
-      },
+    const terrainHitBomb = (bombObj: OverlapTarget): void => {
+      const bomb = asSprite(bombObj);
+      if (!bomb?.active || bomb.getData('done') === true) {
+        return;
+      }
+      this.detonateBossBomb(bomb);
+    };
+    this.physics.add.overlap(this.bossBombs, solids, terrainHitBomb);
+    this.physics.add.overlap(this.bossBombs, oneWays, terrainHitBomb);
+
+    const def = levelDef(this.levelIndex);
+    const sharedHooks = {
       onCollapse: () => {
         this.clearFoes();
       },
@@ -1761,16 +2013,44 @@ export class PlayScene extends Phaser.Scene {
         this.sfx.play('bossDeath');
         this.juice.addShake(JUICE.shakeBossDeath, 420);
       },
-      onDefeated: (points) => {
-        this.dropCoinBurst(this.boss.sprite.x, this.boss.sprite.y, BOSS_COIN_BURST);
+      onDefeated: (points: number) => {
+        const burst = def.boss === 'gunship' ? BOSS_GUNSHIP_COIN_BURST : BOSS_COIN_BURST;
+        this.dropCoinBurst(this.boss.sprite.x, this.boss.sprite.y, burst);
         this.score += points;
         this.refreshHud();
-        this.enterLevelClear();
+        this.finishLevel();
       },
-    });
+    };
+
+    if (def.boss === 'gunship') {
+      this.boss = new GunshipBoss(this, this.arena, {
+        fire: (sx, sy, vx, vy) => {
+          this.spawnFoeShot(sx, sy, vx, vy);
+        },
+        dropBomb: (bx, by) => {
+          this.spawnBossBomb(bx, by);
+        },
+        summonFlyers: (count) => {
+          this.spawnArenaFlyers(count);
+        },
+        ...sharedHooks,
+      });
+    } else {
+      const x = this.arena.x + this.arena.width - BOSS_W / 2 - 4;
+      const y = this.arena.floorY - BOSS_H / 2;
+      this.boss = new BossFight(this, x, y, {
+        fire: (sx, sy, vx, vy) => {
+          this.spawnFoeShot(sx, sy, vx, vy);
+        },
+        summon: () => {
+          this.spawnArenaSoldiers(2);
+        },
+        ...sharedHooks,
+      });
+      this.physics.add.collider(this.enemies, this.boss.sprite);
+    }
+
     this.physics.add.collider(this.player, this.boss.sprite);
-    this.physics.add.collider(this.enemies, this.boss.sprite);
-    // Sprite first. Group-first would hand the callback the boss, then a hit would hide it.
     this.physics.add.overlap(this.boss.sprite, this.bullets, (_boss, bullet) => {
       const shot = asSprite(bullet);
       if (!shot?.active || shot === this.boss.sprite) {
@@ -1807,6 +2087,80 @@ export class PlayScene extends Phaser.Scene {
     body.setVelocity(vx, vy);
   }
 
+  private spawnBossBomb(x: number, y: number): void {
+    const bomb = this.bossBombs.get(x, y, 'boss-bomb') as Phaser.GameObjects.GameObject | null;
+    if (!(bomb instanceof Phaser.Physics.Arcade.Sprite)) {
+      return;
+    }
+    bomb.setDepth(5);
+    bomb.setData('done', false);
+    bomb.enableBody(true, Math.round(x), Math.round(y), true, true);
+    const body = bomb.body;
+    if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+      bomb.disableBody(true, true);
+      return;
+    }
+    body.setAllowGravity(true);
+    body.setVelocity(0, 100);
+    body.setSize(6, 6, true);
+    this.sfx.play('bombDrop');
+  }
+
+  private detonateBossBomb(bomb: Phaser.Physics.Arcade.Sprite): void {
+    if (bomb.getData('done') === true) {
+      return;
+    }
+    bomb.setData('done', true);
+    const { x, y } = bomb;
+    bomb.disableBody(true, true);
+    this.sfx.play('bombExplode');
+    this.juice.addShake(JUICE.shakeBossHit, 160);
+    const blast = this.add.graphics().setDepth(7).setPosition(x, y);
+    blast.fillStyle(0xfff0c4, 1);
+    blast.fillCircle(0, 0, 14);
+    blast.fillStyle(0xff5a32, 1);
+    blast.fillCircle(0, 0, 8);
+    this.tweens.add({
+      targets: blast,
+      alpha: 0,
+      duration: 220,
+      onComplete: () => {
+        blast.destroy();
+      },
+    });
+    if (Math.hypot(this.player.x - x, this.player.y - y) < 28) {
+      this.hurtPlayer(x);
+    }
+  }
+
+  private cullBossBombs(): void {
+    for (const child of this.bossBombs.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      const body = child.body;
+      if (body instanceof Phaser.Physics.Arcade.Body && body.blocked.down) {
+        this.detonateBossBomb(child);
+        continue;
+      }
+      if (child.y > this.level.height + 24) {
+        child.disableBody(true, true);
+      }
+    }
+  }
+
+  private spawnArenaFlyers(count: number): void {
+    const spots = [this.arena.x + 72, this.arena.x + 210];
+    for (let i = 0; i < count; i += 1) {
+      const x = spots[i] ?? this.arena.x + 140;
+      const from: FlyerTrigger['from'] = this.player.x > x ? 'right' : 'left';
+      const flyer = Flyer.spawn(this, this.flyerGroup, { x, y: 96, from });
+      if (flyer) {
+        this.flyers.push(flyer);
+      }
+    }
+  }
+
   private soldiersInArena(): number {
     let count = 0;
     for (const child of this.enemies.getChildren()) {
@@ -1838,11 +2192,22 @@ export class PlayScene extends Phaser.Scene {
         child.disableBody(true, true);
       }
     }
+    for (const child of this.bossBombs.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
+        child.disableBody(true, true);
+      }
+    }
     for (const child of this.enemies.getChildren()) {
       if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
         child.disableBody(true, true);
       }
     }
+    for (const flyer of this.flyers) {
+      if (flyer.sprite.active) {
+        flyer.sprite.disableBody(true, true);
+      }
+    }
+    this.flyers = [];
   }
 
   private cullFoeShots(): void {
@@ -1926,7 +2291,7 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
-    const label = 'BOSS';
+    const label = this.bossBarLabel;
     const barW = 84;
     const barH = 5;
     const gap = 3;
@@ -2239,6 +2604,17 @@ export class PlayScene extends Phaser.Scene {
     if (!restart) {
       return;
     }
-    this.scene.restart();
+    if (this.endCard === 'advance') {
+      this.scene.restart({
+        levelIndex: 2,
+        score: this.score,
+        money: this.money,
+        weaponId: this.weaponId,
+        carry: this.serializeCarry(),
+        upgrades: this.serializeUpgrades(),
+      });
+      return;
+    }
+    this.scene.restart({ fresh: true });
   }
 }

@@ -27,6 +27,8 @@ export type SfxId =
   | 'shopBuy'
   | 'shopDeny'
   | 'bossTelegraph'
+  | 'bombDrop'
+  | 'bombExplode'
   | 'bossDeath'
   | 'levelClear'
   | 'gameOver';
@@ -176,6 +178,22 @@ export const SFX_PRESETS: Record<SfxId, SfxPreset> = {
     duration: 0.25,
     attack: 0.02,
     gain: 0.13,
+  },
+  bombDrop: {
+    wave: 'triangle',
+    freq0: 220,
+    freq1: 140,
+    duration: 0.14,
+    attack: 0.005,
+    gain: 0.1,
+  },
+  bombExplode: {
+    wave: 'sawtooth',
+    freq0: 90,
+    freq1: 28,
+    duration: 0.35,
+    attack: 0.004,
+    gain: 0.16,
   },
   bossDeath: {
     wave: 'square',
