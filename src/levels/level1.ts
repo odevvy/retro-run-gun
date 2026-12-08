@@ -17,7 +17,12 @@
  * is another screen list passed to `buildLevel`, plus its own lists.
  */
 
+import { ENEMY_SPEED } from '../tuning';
 import type { BossArena, FlyerTrigger } from './types';
+
+/** Ground soldier tuning for this level (see `catalog.ts`). */
+export const LEVEL1_SOLDIER_HITS = 2;
+export const LEVEL1_SOLDIER_SPEED = ENEMY_SPEED;
 
 const SCREEN_W = 24;
 const SKY_ROWS = 6;

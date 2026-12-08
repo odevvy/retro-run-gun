@@ -3,7 +3,12 @@
  * Flyers appear here for the first time in the campaign.
  */
 
+import { ENEMY_SPEED_L2 } from '../tuning';
 import type { BossArena, FlyerTrigger } from './types';
+
+/** Ground soldier tuning for this level (see `catalog.ts`). */
+export const LEVEL2_SOLDIER_HITS = 3;
+export const LEVEL2_SOLDIER_SPEED = ENEMY_SPEED_L2;
 
 const SCREEN_W = 24;
 const SKY_ROWS = 6;

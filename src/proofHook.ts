@@ -24,6 +24,10 @@ export type ProofControls = {
   maxSoldierStuckMs(): number;
   /** Full hearts and resume after soldier demo damage. */
   refillHearts(): void;
+  bossHp(): number;
+  bossMaxHp(): number;
+  /** Stand on the arena floor beneath the boss sprite. */
+  alignUnderBoss(): void;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };

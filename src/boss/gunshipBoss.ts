@@ -62,7 +62,7 @@ export class GunshipBoss implements BossController {
     const pad = 36;
     this.minX = arena.x + pad;
     this.maxX = arena.x + arena.width - pad;
-    this.cruiseY = arena.floorY - 72;
+    this.cruiseY = arena.floorY - 56;
     const x = arena.x + arena.width * 0.55;
     this.sprite = scene.physics.add.sprite(x, this.cruiseY, TEX);
     this.sprite.setDepth(4);
@@ -74,8 +74,8 @@ export class GunshipBoss implements BossController {
     body.setAllowGravity(false);
     body.setImmovable(true);
     body.pushable = false;
-    body.setSize(48, 20, false);
-    body.setOffset(2, 4);
+    body.setSize(50, 28, false);
+    body.setOffset(1, 0);
     this.sprite.disableBody(false, false);
   }
 

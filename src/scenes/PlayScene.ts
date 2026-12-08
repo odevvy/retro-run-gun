@@ -15,6 +15,7 @@ import {
   COIN_POP_MS,
   COIN_VALUE,
   ENEMY_HITS,
+  ENEMY_SPEED,
   GAME_HEIGHT,
   GAME_WIDTH,
   INVULN_MS,
@@ -197,6 +198,8 @@ export class PlayScene extends Phaser.Scene {
   private bossBarKey = '';
   private arenaLocked = false;
   private soldierNavMetrics: SoldierNavMetrics = resetSoldierNavMetrics();
+  private soldierHits = ENEMY_HITS;
+  private soldierSpeed = ENEMY_SPEED;
 
   constructor() {
     super('play');
@@ -212,6 +215,8 @@ export class PlayScene extends Phaser.Scene {
     this.theme = def.theme;
     this.arena = { ...def.arena };
     this.bossBarLabel = def.bossBarLabel;
+    this.soldierHits = def.soldierHits;
+    this.soldierSpeed = def.soldierSpeed;
     this.level = buildLevel(def.rows());
     this.pending = this.level.spawns.map((spawn) => ({ ...spawn }));
     this.health = MAX_HEALTH;
@@ -283,6 +288,11 @@ export class PlayScene extends Phaser.Scene {
         this.soldierNavMetrics = resetSoldierNavMetrics();
       },
       maxSoldierStuckMs: () => this.soldierNavMetrics.maxStuckMs,
+      bossHp: () => this.boss.health,
+      bossMaxHp: () => this.boss.maxHp,
+      alignUnderBoss: () => {
+        this.proofTeleport(this.boss.sprite.x, null);
+      },
       refillHearts: () => {
         this.health = MAX_HEALTH;
         this.gameOver = false;
@@ -379,8 +389,7 @@ export class PlayScene extends Phaser.Scene {
   private applyMove(body: Phaser.Physics.Arcade.Body): void {
     const left = this.cursors.left.isDown || this.keyA.isDown;
     const right = this.cursors.right.isDown || this.keyD.isDown;
-    const jumpDown =
-      this.cursors.up.isDown || this.cursors.space.isDown || this.keyW.isDown;
+    const jumpDown = this.cursors.space.isDown;
     const onGround = body.blocked.down || body.touching.down;
 
     const pace = this.runPace();
@@ -394,10 +403,7 @@ export class PlayScene extends Phaser.Scene {
       body.setVelocityX(0);
     }
 
-    const jumpPressed =
-      Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-      Phaser.Input.Keyboard.JustDown(this.cursors.space) ||
-      Phaser.Input.Keyboard.JustDown(this.keyW);
+    const jumpPressed = Phaser.Input.Keyboard.JustDown(this.cursors.space);
 
     if (jumpPressed && onGround) {
       body.setVelocityY(JUMP_VELOCITY);
@@ -454,6 +460,25 @@ export class PlayScene extends Phaser.Scene {
     g.fillRect(4, 17, 3, 6);
     g.fillRect(9, 17, 3, 6);
     g.generateTexture('player', 16, 24);
+    g.clear();
+
+    // Aim-up pose: arms raised, visor still reads when flipX.
+    g.fillStyle(0x1b1f2a);
+    g.fillRect(1, 0, 13, 23);
+    g.fillStyle(0xf0c9a0);
+    g.fillRect(4, 2, 8, 7);
+    g.fillStyle(0x7ee0f2);
+    g.fillRect(8, 4, 4, 2);
+    g.fillStyle(0xe23d3d);
+    g.fillRect(3, 9, 10, 8);
+    g.fillStyle(0xf4f4f4);
+    g.fillRect(4, 12, 3, 2);
+    g.fillStyle(0x2a3142);
+    g.fillRect(2, 6, 3, 6);
+    g.fillRect(11, 4, 3, 8);
+    g.fillRect(4, 17, 3, 6);
+    g.fillRect(9, 17, 3, 6);
+    g.generateTexture('player-aim-up', 16, 24);
     g.clear();
 
     // Grass cap. A darker right edge keeps neighboring tiles readable.
@@ -1097,6 +1122,7 @@ export class PlayScene extends Phaser.Scene {
 
     this.recoilMs = Math.max(0, this.recoilMs - delta);
     this.placeGun();
+    this.updatePlayerPose();
     this.cullBullets();
     this.refreshHud();
   }
@@ -1230,16 +1256,35 @@ export class PlayScene extends Phaser.Scene {
     this.refreshHud();
   }
 
-  /** Spawns one pooled bullet at the muzzle, flying the way the player faces. */
+  private aimHeld(): boolean {
+    return this.cursors.up.isDown || this.keyW.isDown;
+  }
+
+  private updatePlayerPose(): void {
+    const tex = this.aimHeld() ? 'player-aim-up' : 'player';
+    if (this.player.texture.key !== tex) {
+      this.player.setTexture(tex);
+    }
+  }
+
+  /** Spawns one pooled bullet at the muzzle, flying the way the player faces or straight up. */
   private spawnBullet(def: ReturnType<typeof weaponById>, damage: number): boolean {
+    const aimUp = this.aimHeld();
     const dir = this.player.flipX ? -1 : 1;
-    const x = Math.round(
-      this.player.x + dir * (def.offsetX + def.gunW / 2 + BULLET_W / 2),
-    );
-    let y = Math.round(this.player.y + def.offsetY);
-    if (def.spreadPx > 0) {
-      const pixels = 1 + Math.floor(Math.random() * def.spreadPx);
-      y += Math.random() < 0.5 ? -pixels : pixels;
+    let x: number;
+    let y: number;
+    if (aimUp) {
+      x = Math.round(this.player.x + dir * 2);
+      y = Math.round(this.player.y - 10);
+    } else {
+      x = Math.round(
+        this.player.x + dir * (def.offsetX + def.gunW / 2 + BULLET_W / 2),
+      );
+      y = Math.round(this.player.y + def.offsetY);
+      if (def.spreadPx > 0) {
+        const pixels = 1 + Math.floor(Math.random() * def.spreadPx);
+        y += Math.random() < 0.5 ? -pixels : pixels;
+      }
     }
     const spawned = this.bullets.get(x, y, 'bullet') as
       | Phaser.GameObjects.GameObject
@@ -1257,28 +1302,41 @@ export class PlayScene extends Phaser.Scene {
       return false;
     }
     body.setAllowGravity(false);
-    body.setVelocity(dir * def.bulletSpeed, 0);
+    if (aimUp) {
+      body.setVelocity(0, -def.bulletSpeed);
+    } else {
+      body.setVelocity(dir * def.bulletSpeed, 0);
+    }
 
-    const muzzleX = x - dir * 2;
-    const muzzleY = y;
+    const flashDir: number | 'up' = aimUp ? 'up' : dir;
+    const muzzleX = aimUp ? x : x - dir * 2;
+    const muzzleY = aimUp ? y - 2 : y;
     if (def.id === 'deagle') {
       this.sfx.play('deagle');
-      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleDeagle, dir);
+      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleDeagle, flashDir);
       this.juice.addShake(JUICE.shakeDeagle, 90);
     } else if (def.id === 'ak47') {
       this.sfx.play('ak47');
-      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleAk47, dir);
+      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleAk47, flashDir);
       this.juice.addShake(JUICE.shakeAk47, 50);
     } else {
       this.sfx.play('minigun');
-      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleMinigun, dir);
+      this.juice.muzzleFlash(muzzleX, muzzleY, JUICE.muzzleMinigun, flashDir);
       this.juice.addShake(JUICE.shakeMinigun, 35);
     }
-    this.juice.ejectShell(
-      Math.round(this.player.x - dir * 4),
-      Math.round(this.player.y + def.offsetY - 2),
-      dir,
-    );
+    if (aimUp) {
+      this.juice.ejectShellUp(
+        Math.round(this.player.x - dir * 5),
+        Math.round(this.player.y - 6),
+        dir,
+      );
+    } else {
+      this.juice.ejectShell(
+        Math.round(this.player.x - dir * 4),
+        Math.round(this.player.y + def.offsetY - 2),
+        dir,
+      );
+    }
     return true;
   }
 
@@ -1292,6 +1350,17 @@ export class PlayScene extends Phaser.Scene {
     if (this.gun.texture.key !== def.texture) {
       this.gun.setTexture(def.texture);
     }
+    if (this.aimHeld()) {
+      this.gun.setAngle(-90);
+      this.gun.setFlipX(false);
+      this.gun.setFlipY(false);
+      this.gun.setPosition(
+        Math.round(this.player.x + dir * 3),
+        Math.round(this.player.y - 10 - kick),
+      );
+      return;
+    }
+    this.gun.setAngle(0);
     this.gun.setFlipX(dir < 0);
     this.gun.setPosition(
       Math.round(this.player.x + dir * (def.offsetX - kick)),
@@ -1542,7 +1611,7 @@ export class PlayScene extends Phaser.Scene {
     spawned.setDepth(4);
     spawned.clearTint();
     spawned.setData('dying', false);
-    spawned.setData('hp', ENEMY_HITS);
+    spawned.setData('hp', this.soldierHits);
     spawned.setData('flash', 0);
     spawned.setData('stand', spawn.stand);
     spawned.setFlipX(x > this.player.x);
@@ -1595,6 +1664,7 @@ export class PlayScene extends Phaser.Scene {
         delta,
         time,
         this.soldierNavMetrics,
+        this.soldierSpeed,
       );
     }
   }

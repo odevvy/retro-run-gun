@@ -88,18 +88,40 @@ export class JuiceFx {
     return true;
   }
 
-  muzzleFlash(x: number, y: number, size: number, dir: number): void {
+  muzzleFlash(x: number, y: number, size: number, dir: number | 'up'): void {
     const g = this.flashGfx;
     g.clear();
     g.setVisible(true);
     g.setPosition(Math.round(x), Math.round(y));
     g.fillStyle(0xfff6c8, 1);
-    g.fillRect(-size, -Math.round(size / 2), size * 2 + dir * 2, size);
-    g.fillStyle(0xffe14a, 1);
-    g.fillRect(dir > 0 ? 0 : -size, -1, size, 2);
+    if (dir === 'up') {
+      g.fillRect(-Math.round(size / 2), -size * 2, size, size * 2 + 2);
+      g.fillStyle(0xffe14a, 1);
+      g.fillRect(-1, -size, 2, size);
+    } else {
+      g.fillRect(-size, -Math.round(size / 2), size * 2 + dir * 2, size);
+      g.fillStyle(0xffe14a, 1);
+      g.fillRect(dir > 0 ? 0 : -size, -1, size, 2);
+    }
     this.scene.time.delayedCall(JUICE.muzzleMs, () => {
       g.setVisible(false);
       g.clear();
+    });
+  }
+
+  ejectShellUp(x: number, y: number, faceDir: number): void {
+    const gfx = this.scene.add.graphics().setDepth(7);
+    gfx.fillStyle(0xd4a64a, 1);
+    gfx.fillRect(0, 0, 3, 2);
+    gfx.fillStyle(0xf0c14a, 1);
+    gfx.fillRect(1, 0, 1, 1);
+    gfx.setPosition(x, y);
+    const spd = JUICE.shellSpeed;
+    this.shells.push({
+      gfx,
+      vx: faceDir * spd * (0.5 + Math.random() * 0.3),
+      vy: spd * (0.25 + Math.random() * 0.2),
+      life: JUICE.shellLifeMs,
     });
   }
 

@@ -6,7 +6,6 @@ import {
   ENEMY_MAX_STEP_UP,
   ENEMY_RETREAT_MS,
   ENEMY_STUCK_MS,
-  ENEMY_SPEED,
 } from '../tuning';
 
 const TILE = 16;
@@ -174,6 +173,7 @@ export function updateSoldierNav(
   _delta: number,
   time: number,
   metrics: SoldierNavMetrics,
+  speed: number,
 ): void {
   const nav = state(sprite, time);
   const chaseDir = sprite.x <= playerX ? 1 : -1;
@@ -212,7 +212,7 @@ export function updateSoldierNav(
 
     if (rise !== null && (blocked || nearSolidLip(sprite.x, fromCol, chaseDir))) {
       body.setVelocityY(ENEMY_JUMP_VY);
-      body.setVelocityX(chaseDir * ENEMY_SPEED);
+      body.setVelocityX(chaseDir * speed);
       nav.jumpLockUntil = time + 420;
       nav.stuckSince = time;
       nav.lastX = sprite.x;
@@ -222,7 +222,7 @@ export function updateSoldierNav(
 
     if (pitAhead(level, fromCol, chaseDir) && pitCrossAhead(level, fromCol, chaseDir)) {
       body.setVelocityY(ENEMY_JUMP_VY);
-      body.setVelocityX(chaseDir * ENEMY_SPEED);
+      body.setVelocityX(chaseDir * speed);
       nav.jumpLockUntil = time + 520;
       nav.stuckSince = time;
       sprite.setFlipX(chaseDir < 0);
@@ -237,13 +237,13 @@ export function updateSoldierNav(
       (onPlank || pitAhead(level, fromCol, chaseDir)) &&
       lowerGroundAhead(level, fromCol, chaseDir, hereSurf)
     ) {
-      body.setVelocityX(chaseDir * ENEMY_SPEED);
+      body.setVelocityX(chaseDir * speed);
       sprite.setFlipX(chaseDir < 0);
       return;
     }
   }
 
-  body.setVelocityX(moveDir * ENEMY_SPEED);
+  body.setVelocityX(moveDir * speed);
   sprite.setFlipX(moveDir < 0);
 }
 
