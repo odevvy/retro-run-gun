@@ -343,6 +343,18 @@ export class PlayScene extends Phaser.Scene {
         this.time.timeScale = 1;
         this.refreshHud();
       },
+      chestCloseup: () => {
+        this.proofTeleport(1064, null);
+        const cam = this.cameras.main;
+        cam.stopFollow();
+        cam.setZoom(4);
+        cam.centerOn(1064, this.player.y - 8);
+      },
+      resetCameraZoom: () => {
+        const cam = this.cameras.main;
+        cam.setZoom(1);
+        cam.startFollow(this.player, true, CAMERA_LERP_X, 0);
+      },
     });
   }
 
@@ -647,29 +659,32 @@ export class PlayScene extends Phaser.Scene {
     g.clear();
 
     const drawWeaponChest = (hint: 'ak' | 'mini'): void => {
-      g.fillStyle(0x5a3a1e);
-      g.fillRect(1, 4, 10, 4);
+      g.fillStyle(0x3f2816);
+      g.fillRect(1, 5, 10, 3);
+      g.fillStyle(0xb07840);
+      g.fillRect(0, 0, 12, 3);
       g.fillStyle(0x7a4f28);
-      g.fillRect(0, 1, 12, 3);
-      g.fillStyle(0x2e2014);
-      g.fillRect(0, 4, 12, 1);
-      g.fillStyle(0xd4a84a);
-      g.fillRect(5, 3, 2, 2);
+      g.fillRect(0, 3, 12, 1);
+      g.fillStyle(0x1a1008);
+      g.fillRect(0, 5, 12, 1);
+      g.fillStyle(0xf2d56b);
+      g.fillRect(5, 1, 2, 2);
       if (hint === 'ak') {
-        g.fillStyle(0x1a1410);
-        g.fillRect(2, 5, 7, 1);
-        g.fillRect(2, 6, 3, 1);
+        g.fillStyle(0xf2c14a);
+        g.fillRect(0, 1, 3, 1);
       } else {
-        g.fillStyle(0x6a7580);
-        g.fillRect(2, 5, 3, 2);
-        g.fillRect(7, 5, 3, 2);
+        g.fillStyle(0xd0dce8);
+        g.fillRect(9, 1, 2, 1);
+        g.fillRect(6, 1, 2, 1);
       }
     };
     drawWeaponChest('ak');
     g.generateTexture('pick-ak', 12, 8);
+    this.setGeneratedTextureNearest('pick-ak');
     g.clear();
     drawWeaponChest('mini');
     g.generateTexture('pick-mini', 12, 8);
+    this.setGeneratedTextureNearest('pick-mini');
     g.clear();
 
     g.fillStyle(0xf2c14a);
@@ -794,6 +809,14 @@ export class PlayScene extends Phaser.Scene {
     g.clear();
 
     g.destroy();
+  }
+
+  /** Runtime-generated sprites keep NEAREST so small pickups stay crisp. */
+  private setGeneratedTextureNearest(key: string): void {
+    if (!this.textures.exists(key)) {
+      return;
+    }
+    this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
   private createBackdrop(): void {
@@ -1099,7 +1122,11 @@ export class PlayScene extends Phaser.Scene {
     this.pickups = [];
     for (const pickup of this.level.pickups) {
       const key = pickup.id === 'ak47' ? 'pick-ak' : 'pick-mini';
-      const icon = this.physics.add.sprite(pickup.x, pickup.y, key);
+      const icon = this.physics.add.sprite(
+        Math.round(pickup.x),
+        Math.round(pickup.y),
+        key,
+      );
       icon.setDepth(4);
       icon.setData('kind', pickup.id);
       icon.setData('baseY', pickup.y);
@@ -1125,7 +1152,7 @@ export class PlayScene extends Phaser.Scene {
       if (typeof base !== 'number') {
         continue;
       }
-      icon.y = base + bob;
+      icon.setPosition(Math.round(icon.x), Math.round(base + bob));
       const body = icon.body;
       if (body instanceof Phaser.Physics.Arcade.Body) {
         body.updateFromGameObject();
@@ -1517,7 +1544,9 @@ export class PlayScene extends Phaser.Scene {
     const spinning = def.spinMs > 0 && this.fireHeld && this.spinMs < def.spinMs;
     const label = this.ammoLabel();
     const moneyLabel = `$${this.money}`;
-    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}|${this.muteHud}`;
+    const heartBlink =
+      this.heartsFlashLeft > 0 ? Math.floor(this.time.now / 80) % 2 : 0;
+    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}|${this.muteHud}|${heartBlink}`;
     if (state === this.hudState) {
       return;
     }
@@ -1525,8 +1554,7 @@ export class PlayScene extends Phaser.Scene {
     this.hud.clear();
     drawPixelText(this.hud, label, 6, 6, 0xf4f4f4);
     const heartsX = 8 + pixelTextWidth(label);
-    const heartFlash =
-      this.heartsFlashLeft > 0 && Math.floor(this.time.now / 80) % 2 === 0;
+    const heartFlash = heartBlink === 1;
     for (let i = 0; i < MAX_HEALTH; i += 1) {
       this.drawHeart(heartsX + i * 9, 5, i < this.health, heartFlash);
     }

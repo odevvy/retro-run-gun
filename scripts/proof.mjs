@@ -167,6 +167,11 @@ async function main() {
     await page.evaluate(() => window.__proof.teleportTo(1064));
     await page.waitForTimeout(280);
     await shot(page, '29-chest-pickup.png');
+    await page.evaluate(() => window.__proof.chestCloseup());
+    await page.waitForTimeout(200);
+    await shot(page, '30-chest-crisp.png');
+    await page.evaluate(() => window.__proof.resetCameraZoom());
+    await page.waitForTimeout(120);
 
     // First pit and the plank over it sit around x 880–990.
     await page.evaluate(() => {
@@ -193,6 +198,13 @@ async function main() {
     await page.evaluate(() => window.__proof.spawnHomingHeart());
     await page.waitForTimeout(320);
     await shot(page, '25-heart-homing.png');
+
+    await page.evaluate(() => window.__proof.setHealth(2));
+    await page.evaluate(() => window.__proof.spawnHomingHeart());
+    await page.waitForTimeout(650);
+    await shot(page, '31-hud-after-heart.png');
+    await page.waitForTimeout(400);
+    await shot(page, '32-hud-heart-settled.png');
     await page.waitForTimeout(400);
     await page.evaluate(() => {
       window.__proof.setHealth(3);
