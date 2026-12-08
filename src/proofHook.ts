@@ -10,6 +10,8 @@ export type ProofControls = {
   toggleMenu(): void;
   /** Spawn coins like an enemy death at the player. */
   dropCoins(): void;
+  /** Fire once into a solid step for screenshots. */
+  wallShot(): void;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };
