@@ -2,18 +2,17 @@ import Phaser from 'phaser';
 import {
   BLINK_MS,
   BULLET_SPEED,
+  CAMERA_DROP,
+  CAMERA_DROP_MARGIN,
   CAMERA_LERP_X,
   ENEMY_DEATH_MS,
   ENEMY_HIT_FLASH_MS,
   ENEMY_HIT_KNOCK_PX,
   ENEMY_HITS,
-  ENEMY_SPAWN_MS,
   ENEMY_SPEED,
   FIRE_COOLDOWN_MS,
   GAME_HEIGHT,
   GAME_WIDTH,
-  GROUND_HEIGHT,
-  GROUND_TOP,
   INVULN_MS,
   JUMP_CUT,
   JUMP_VELOCITY,
@@ -22,14 +21,16 @@ import {
   KNOCKBACK_X,
   KNOCKBACK_Y,
   MAG_SIZE,
-  MAX_ENEMIES,
   MAX_HEALTH,
   RECOIL_MS,
   RECOIL_PX,
   RELOAD_MS,
   RUN_SPEED,
-  WORLD_WIDTH,
+  SPAWN_LEAD,
 } from '../constants';
+import { buildLevel } from '../levels/buildLevel';
+import { level1Rows } from '../levels/level1';
+import type { BuiltLevel, Rect, SpawnPoint } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 
 type OverlapTarget =
@@ -74,12 +75,11 @@ const ENEMY_W = 16;
 const ENEMY_H = 24;
 const ENEMY_BODY_W = 10;
 const ENEMY_BODY_H = 18;
-/** Whole sprite sits just outside the camera, still inside the world. */
-const SPAWN_MARGIN = 12;
 
 /**
- * Run, jump, and a heavy starting pistol.
- * Soldiers chase along the ground. Placeholder sprites are drawn in code.
+ * Run, jump, and a heavy starting pistol on one jungle outpost.
+ * Soldiers are placed in the level and chase once the player gets close.
+ * Placeholder sprites are drawn in code.
  */
 export class PlayScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
@@ -106,10 +106,17 @@ export class PlayScene extends Phaser.Scene {
   private health = MAX_HEALTH;
   private score = 0;
   private gameOver = false;
+  private levelClear = false;
   private invulnLeft = 0;
   private knockbackLeft = 0;
   private blinkAcc = 0;
-  private spawnAcc = 0;
+  private level!: BuiltLevel;
+  private pending: SpawnPoint[] = [];
+  private safeX = 0;
+  private safeY = 0;
+  private spawnCenterY = 0;
+  private camScrollY = 0;
+  private camTargetY = 0;
 
   constructor() {
     super('play');
@@ -118,31 +125,40 @@ export class PlayScene extends Phaser.Scene {
   create(): void {
     // Scene restart keeps this instance, so every run begins from these values.
     this.resetRun();
-    this.physics.world.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT);
+    this.level = buildLevel(level1Rows());
+    this.pending = this.level.spawns.map((spawn) => ({ ...spawn }));
+    this.physics.world.setBounds(0, 0, this.level.width, this.level.height);
+    // Holes are open. Left, right, and the top of the world still block.
+    this.physics.world.checkCollision.down = false;
 
     this.createTextures();
     this.createBackdrop();
-    const ground = this.createGround();
-    this.createPlayer(ground);
+    this.createTiles();
+    const solids = this.addStatic(this.level.solids, false);
+    const oneWays = this.addStatic(this.level.oneWays, true);
+    this.createPlayer(solids, oneWays);
     this.bindKeys();
     this.createWeapon();
-    this.createEnemies(ground);
+    this.createEnemies(solids, oneWays);
+    this.createPits();
+    this.createExit();
 
     const camera = this.cameras.main;
-    camera.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT);
-    // Whole-pixel scroll avoids sub-pixel shimmer. Horizontal lerp still eases
-    // the follow; vertical tracking stays locked so jumps do not shift the view.
+    camera.setBounds(0, 0, this.level.width, this.level.height);
+    // Horizontal follow is eased. Vertical follow is applied in holdCameraY,
+    // and only after the player stands well below the trail they started on.
     camera.startFollow(this.player, true, CAMERA_LERP_X, 0);
-    camera.on(
-      Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE,
-      (followed: Phaser.Cameras.Scene2D.Camera) => {
-        followed.scrollY = 0;
-      },
-    );
+    const onFollow = (followed: Phaser.Cameras.Scene2D.Camera): void => {
+      this.holdCameraY(followed);
+    };
+    camera.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
+      camera.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
+    });
   }
 
   update(time: number, delta: number): void {
-    if (this.gameOver) {
+    if (this.gameOver || this.levelClear) {
       this.pollRestart();
       return;
     }
@@ -159,9 +175,14 @@ export class PlayScene extends Phaser.Scene {
       this.applyMove(body);
     }
 
+    this.rememberFooting(body);
+    if (this.player.y > this.level.height) {
+      this.hurtFromPit();
+    }
+
     this.updateInvuln(delta);
     this.updateEnemies();
-    this.updateSpawns(delta);
+    this.updateSpawns();
     this.updateWeapon(time, delta);
   }
 
@@ -219,7 +240,7 @@ export class PlayScene extends Phaser.Scene {
     g.generateTexture('player', 16, 24);
     g.clear();
 
-    // Ground tile. A darker right edge makes scrolling tiles readable.
+    // Grass cap. A darker right edge keeps neighboring tiles readable.
     g.fillStyle(0x4d6b38);
     g.fillRect(0, 0, 16, 16);
     g.fillStyle(0x8fce62);
@@ -229,36 +250,72 @@ export class PlayScene extends Phaser.Scene {
     g.fillStyle(0x3e5730);
     g.fillRect(2, 8, 4, 3);
     g.fillRect(9, 11, 3, 2);
-    g.generateTexture('ground', 16, 16);
+    g.generateTexture('grass', 16, 16);
     g.clear();
 
-    // Foreground post.
-    g.fillStyle(0x6b442c);
-    g.fillRect(3, 6, 4, 58);
-    g.fillStyle(0xd7b15a);
-    g.fillRect(0, 0, 10, 7);
-    g.fillStyle(0x8a6238);
-    g.fillRect(3, 6, 1, 58);
-    g.generateTexture('post', 10, 64);
+    g.fillStyle(0x3a4a26);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x31401f);
+    g.fillRect(0, 0, 16, 1);
+    g.fillStyle(0x5a4630);
+    g.fillRect(3, 5, 4, 2);
+    g.fillRect(10, 10, 3, 2);
+    g.generateTexture('dirt', 16, 16);
     g.clear();
 
-    // Distant silhouette, scrolled slower than the posts.
-    g.fillStyle(0x3d5166);
-    g.fillRect(0, 10, 14, 30);
-    g.fillStyle(0x2c3c4d);
-    g.fillRect(3, 0, 8, 14);
-    g.fillStyle(0x8aa0b5);
-    g.fillRect(5, 16, 2, 3);
-    g.fillRect(9, 22, 2, 3);
-    g.generateTexture('far-marker', 14, 40);
+    g.fillStyle(0x8a5a32);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0xc48a4a);
+    g.fillRect(0, 2, 16, 3);
+    g.fillStyle(0x6b4424);
+    g.fillRect(0, 0, 16, 2);
+    g.fillRect(0, 8, 16, 1);
+    g.fillStyle(0x3a2414);
+    g.fillRect(4, 4, 2, 2);
+    g.fillRect(11, 11, 2, 2);
+    g.generateTexture('plank', 16, 16);
     g.clear();
 
-    g.fillStyle(0xf2d16b);
-    g.fillRect(4, 0, 8, 16);
-    g.fillRect(0, 4, 16, 8);
-    g.fillStyle(0xfff3c4);
-    g.fillRect(5, 5, 6, 6);
-    g.generateTexture('sun', 16, 16);
+    g.fillStyle(0x12160e);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x1c2414);
+    g.fillRect(2, 4, 3, 2);
+    g.fillRect(9, 10, 4, 2);
+    g.generateTexture('pit', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x1e3a22);
+    g.fillRect(4, 8, 40, 10);
+    g.fillRect(10, 2, 28, 8);
+    g.fillStyle(0x2f5a34);
+    g.fillRect(12, 6, 16, 4);
+    g.generateTexture('canopy', 48, 20);
+    g.clear();
+
+    g.fillStyle(0x4a3422);
+    g.fillRect(2, 0, 4, 48);
+    g.fillStyle(0x6b4a30);
+    g.fillRect(2, 0, 1, 48);
+    g.generateTexture('trunk', 8, 48);
+    g.clear();
+
+    g.fillStyle(0x7a5230);
+    g.fillRect(0, 2, 14, 10);
+    g.fillStyle(0xc49a55);
+    g.fillRect(0, 2, 14, 3);
+    g.fillStyle(0x3a2416);
+    g.fillRect(6, 2, 2, 10);
+    g.generateTexture('crate', 14, 12);
+    g.clear();
+
+    // Gate flag. Brown pole, green pennant, gold stripe. Our own marker.
+    g.fillStyle(0x6b4a30);
+    g.fillRect(1, 0, 2, 28);
+    g.fillStyle(0x2f6a38);
+    g.fillRect(3, 2, 9, 6);
+    g.fillStyle(0xd7c15a);
+    g.fillRect(3, 8, 7, 3);
+    g.generateTexture('flag', 14, 28);
     g.clear();
 
     // Pistol, facing right. A slide, a barrel, and a short grip.
@@ -303,48 +360,63 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private createBackdrop(): void {
-    this.add.image(312, 36, 'sun').setScrollFactor(0).setDepth(0);
-
-    for (let x = 70; x < WORLD_WIDTH; x += 150) {
-      this.add.image(x, 108, 'far-marker').setScrollFactor(0.35).setDepth(0);
+    for (let x = 20; x < this.level.width; x += 96) {
+      this.add.image(x, 70, 'canopy').setScrollFactor(0.3).setDepth(0);
     }
 
-    for (let x = 96; x < WORLD_WIDTH; x += 128) {
-      this.add.image(x, GROUND_TOP, 'post').setOrigin(0.5, 1).setDepth(1);
+    const surfaces = this.level.surfaceY;
+    for (let col = 2; col < surfaces.length; col += 9) {
+      const ground = surfaces[col];
+      if (ground === null || ground === undefined) {
+        continue;
+      }
+      const x = col * 16 + 8;
+      this.add.image(x, ground, 'trunk').setOrigin(0.5, 1).setDepth(1);
+      if (col % 18 === 2) {
+        this.add.image(x + 18, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
+      }
     }
   }
 
-  private createGround(): Phaser.GameObjects.Rectangle {
-    this.add
-      .tileSprite(
-        WORLD_WIDTH / 2,
-        GROUND_TOP + GROUND_HEIGHT / 2,
-        WORLD_WIDTH,
-        GROUND_HEIGHT,
-        'ground',
-      )
-      .setDepth(2);
-
-    const solid = this.add.rectangle(
-      WORLD_WIDTH / 2,
-      GROUND_TOP + GROUND_HEIGHT / 2,
-      WORLD_WIDTH,
-      GROUND_HEIGHT,
-    );
-    solid.setVisible(false);
-    this.physics.add.existing(solid, true);
-    const body = solid.body;
-    if (body instanceof Phaser.Physics.Arcade.StaticBody) {
-      body.updateFromGameObject();
+  private createTiles(): void {
+    for (const tile of this.level.tiles) {
+      const depth = tile.kind === 'pit' ? 1 : 2;
+      this.add.image(tile.x, tile.y, tile.kind).setOrigin(0, 0).setDepth(depth);
     }
-    return solid;
   }
 
-  private createPlayer(ground: Phaser.GameObjects.Rectangle): void {
-    this.player = this.physics.add.sprite(64, GROUND_TOP - 12, 'player');
+  /** Full blocks, or platforms that only catch the player from above. */
+  private addStatic(rects: readonly Rect[], oneWay: boolean): Phaser.Physics.Arcade.StaticGroup {
+    const group = this.physics.add.staticGroup();
+    for (const rect of rects) {
+      const zone = this.add.rectangle(rect.x + rect.w / 2, rect.y + rect.h / 2, rect.w, rect.h);
+      zone.setVisible(false);
+      group.add(zone);
+      if (!oneWay) {
+        continue;
+      }
+      const body = zone.body;
+      if (body instanceof Phaser.Physics.Arcade.StaticBody) {
+        body.checkCollision.down = false;
+        body.checkCollision.left = false;
+        body.checkCollision.right = false;
+      }
+    }
+    return group;
+  }
+
+  private createPlayer(
+    solids: Phaser.Physics.Arcade.StaticGroup,
+    oneWays: Phaser.Physics.Arcade.StaticGroup,
+  ): void {
+    const half = 12;
+    this.spawnCenterY = this.level.player.y - half;
+    this.player = this.physics.add.sprite(this.level.player.x, this.spawnCenterY, 'player');
     this.player.setCollideWorldBounds(true);
     this.player.setMaxVelocity(RUN_SPEED, 800);
     this.player.setDepth(5);
+    this.safeX = this.player.x;
+    this.safeY = this.player.y;
 
     const body = this.player.body;
     if (!(body instanceof Phaser.Physics.Arcade.Body)) {
@@ -352,7 +424,8 @@ export class PlayScene extends Phaser.Scene {
     }
     body.setSize(12, 24);
 
-    this.physics.add.collider(this.player, ground);
+    this.physics.add.collider(this.player, solids);
+    this.physics.add.collider(this.player, oneWays);
   }
 
   private bindKeys(): void {
@@ -509,9 +582,9 @@ export class PlayScene extends Phaser.Scene {
       }
       const outsideWorld =
         child.x + halfW < 0 ||
-        child.x - halfW > WORLD_WIDTH ||
+        child.x - halfW > this.level.width ||
         child.y + halfH < 0 ||
-        child.y - halfH > GAME_HEIGHT;
+        child.y - halfH > this.level.height;
       const outsideCamera =
         child.x + halfW < view.x ||
         child.x - halfW > view.right ||
@@ -569,19 +642,25 @@ export class PlayScene extends Phaser.Scene {
     this.health = MAX_HEALTH;
     this.score = 0;
     this.gameOver = false;
+    this.levelClear = false;
     this.invulnLeft = 0;
     this.knockbackLeft = 0;
     this.blinkAcc = 0;
-    this.spawnAcc = 0;
+    this.pending = [];
+    this.camScrollY = 0;
+    this.camTargetY = 0;
   }
 
-  private createEnemies(ground: Phaser.GameObjects.Rectangle): void {
+  private createEnemies(
+    solids: Phaser.Physics.Arcade.StaticGroup,
+    oneWays: Phaser.Physics.Arcade.StaticGroup,
+  ): void {
     this.enemies = this.physics.add.group({
       defaultKey: 'enemy',
-      maxSize: MAX_ENEMIES,
       allowGravity: true,
     });
-    this.physics.add.collider(this.enemies, ground);
+    this.physics.add.collider(this.enemies, solids);
+    this.physics.add.collider(this.enemies, oneWays);
     this.physics.add.overlap(this.bullets, this.enemies, (bullet, enemy) => {
       this.onBulletHitEnemy(bullet, enemy);
     });
@@ -590,51 +669,34 @@ export class PlayScene extends Phaser.Scene {
     });
   }
 
-  private updateSpawns(delta: number): void {
-    this.spawnAcc += delta;
-    if (this.spawnAcc < ENEMY_SPAWN_MS) {
-      return;
+  /** Places each soldier once the player has walked close to that marker. */
+  private updateSpawns(): void {
+    for (let i = this.pending.length - 1; i >= 0; i -= 1) {
+      const spawn = this.pending[i];
+      if (!spawn || this.player.x < spawn.x - SPAWN_LEAD) {
+        continue;
+      }
+      if (this.spawnSoldier(spawn)) {
+        this.pending.splice(i, 1);
+      }
     }
-    if (this.enemies.countActive() >= MAX_ENEMIES) {
-      return;
-    }
-    if (!this.spawnEnemy()) {
-      return;
-    }
-    this.spawnAcc = 0;
   }
 
-  /** Spawns one soldier just off the left or right edge of the camera. */
-  private spawnEnemy(): boolean {
-    const view = this.cameras.main.worldView;
-    const half = ENEMY_W / 2;
-    const candidates: number[] = [];
-    const left = view.x - SPAWN_MARGIN;
-    const right = view.right + SPAWN_MARGIN;
-    if (left - half >= 0) {
-      candidates.push(left);
-    }
-    if (right + half <= WORLD_WIDTH) {
-      candidates.push(right);
-    }
-    const x = candidates[Math.floor(Math.random() * candidates.length)];
-    if (x === undefined) {
-      return false;
-    }
-
-    const y = GROUND_TOP - ENEMY_H / 2;
-    const spawned = this.enemies.get(x, y, 'enemy') as
-      | Phaser.GameObjects.GameObject
-      | null;
+  /** Spawns one soldier standing on the surface recorded in the level. */
+  private spawnSoldier(spawn: SpawnPoint): boolean {
+    const x = spawn.x;
+    const y = spawn.y - ENEMY_H / 2;
+    const spawned = this.enemies.get(x, y, 'enemy') as Phaser.GameObjects.GameObject | null;
     if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
       return false;
     }
 
-    spawned.setDepth(3);
+    spawned.setDepth(4);
     spawned.clearTint();
     spawned.setData('dying', false);
     spawned.setData('hp', ENEMY_HITS);
     spawned.setData('flash', 0);
+    spawned.setData('stand', spawn.stand);
     spawned.setFlipX(x > this.player.x);
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
@@ -659,6 +721,11 @@ export class PlayScene extends Phaser.Scene {
       }
       const body = child.body;
       if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+        continue;
+      }
+      if (child.getData('stand') === true) {
+        body.setVelocityX(0);
+        child.setFlipX(child.x > this.player.x);
         continue;
       }
       const dir = child.x <= this.player.x ? 1 : -1;
@@ -740,7 +807,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private onEnemyTouch(playerObj: OverlapTarget, enemyObj: OverlapTarget): void {
-    if (playerObj !== this.player || this.gameOver || this.invulnLeft > 0) {
+    if (playerObj !== this.player || this.gameOver || this.levelClear || this.invulnLeft > 0) {
       return;
     }
     const enemy = asSprite(enemyObj);
@@ -802,38 +869,167 @@ export class PlayScene extends Phaser.Scene {
     }
     this.physics.pause();
     this.refreshHud();
-    this.drawGameOver();
+    this.drawBanner([
+      { text: 'GAME OVER', color: 0xe23d3d },
+      { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
+      { text: 'PRESS R TO RESTART', color: 0xf0c14a },
+    ]);
   }
 
-  private drawGameOver(): void {
-    const lines = [
-      { text: 'GAME OVER', y: 86, color: 0xe23d3d },
-      { text: `SCORE ${this.score}`, y: 98, color: 0xf4f4f4 },
-      { text: 'PRESS R TO RESTART', y: 110, color: 0xf0c14a },
-    ];
+  private enterLevelClear(): void {
+    if (this.levelClear || this.gameOver) {
+      return;
+    }
+    this.levelClear = true;
+    this.invulnLeft = 0;
+    this.knockbackLeft = 0;
+    this.reloading = false;
+    this.player.setAlpha(1);
+    this.gun.setAlpha(1);
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
+    }
+    this.physics.pause();
+    this.refreshHud();
+    this.drawBanner([
+      { text: 'LEVEL CLEAR', color: 0x8fce62 },
+      { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
+      { text: 'PRESS R/ENTER TO PLAY AGAIN', color: 0xf0c14a },
+    ]);
+  }
+
+  private drawBanner(lines: readonly { text: string; color: number }[]): void {
+    const lineH = 12;
+    const top = 86;
     let widest = 0;
     for (const line of lines) {
       widest = Math.max(widest, pixelTextWidth(line.text));
     }
     const panelW = widest + 16;
-    const panelH = 46;
+    const panelH = lines.length * lineH + 10;
     const panelX = Math.round((GAME_WIDTH - panelW) / 2);
-    const panelY = 76;
+    const panelY = top - 10;
 
     const g = this.add.graphics().setScrollFactor(0).setDepth(30);
     g.fillStyle(0xf4f4f4, 1);
     g.fillRect(panelX, panelY, panelW, panelH);
     g.fillStyle(0x0e1016, 1);
     g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
-    for (const line of lines) {
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line) {
+        continue;
+      }
       drawPixelText(
         g,
         line.text,
         Math.round((GAME_WIDTH - pixelTextWidth(line.text)) / 2),
-        line.y,
+        top + i * lineH,
         line.color,
       );
     }
+  }
+
+  private createPits(): void {
+    const zones = this.addStatic(this.level.pits, false);
+    this.physics.add.overlap(this.player, zones, () => {
+      this.hurtFromPit();
+    });
+    this.physics.add.overlap(this.enemies, zones, (enemy) => {
+      const sprite = asSprite(enemy);
+      if (!sprite || !sprite.active || sprite.getData('dying') === true) {
+        return;
+      }
+      sprite.disableBody(true, true);
+    });
+  }
+
+  /**
+   * Last ground the player was actually standing on. A plank over a hole
+   * and the bottom of a pit do not count, so a fall cannot save itself.
+   */
+  private rememberFooting(body: Phaser.Physics.Arcade.Body): void {
+    if (!(body.blocked.down || body.touching.down)) {
+      return;
+    }
+    const col = Math.floor(this.player.x / 16);
+    const surface = this.level.surfaceY[col];
+    if (surface === null || surface === undefined) {
+      return;
+    }
+    const feet = this.player.y + 12;
+    if (Math.abs(feet - surface) > 8) {
+      return;
+    }
+    this.safeX = this.player.x;
+    this.safeY = this.player.y;
+  }
+
+  private hurtFromPit(): void {
+    if (this.gameOver || this.levelClear) {
+      return;
+    }
+    // A second fall while blinking does not cost another heart, but the
+    // player is still put back. Otherwise they drop out of the world.
+    if (this.invulnLeft > 0) {
+      this.putOnSafeGround();
+      return;
+    }
+    this.health -= 1;
+    this.refreshHud();
+    if (this.health <= 0) {
+      this.enterGameOver();
+      return;
+    }
+    this.invulnLeft = INVULN_MS;
+    this.knockbackLeft = 0;
+    this.jumpCut = true;
+    this.blinkAcc = BLINK_MS;
+    this.putOnSafeGround();
+  }
+
+  private putOnSafeGround(): void {
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.reset(this.safeX, this.safeY);
+    }
+  }
+
+  private createExit(): void {
+    const flag = this.add.image(this.level.exit.x, this.level.exit.y, 'flag');
+    flag.setOrigin(0.5, 1).setDepth(4);
+    const zone = this.add.rectangle(this.level.exit.x, this.level.exit.y - 16, 12, 32);
+    zone.setVisible(false);
+    this.physics.add.existing(zone, true);
+    const body = zone.body;
+    if (body instanceof Phaser.Physics.Arcade.StaticBody) {
+      body.updateFromGameObject();
+    }
+    this.physics.add.overlap(this.player, zone, () => {
+      this.enterLevelClear();
+    });
+  }
+
+  /**
+   * Jumps and the trail stay in frame. The view eases down only when the
+   * player is standing in the trench, well below where they started.
+   */
+  private holdCameraY(camera: Phaser.Cameras.Scene2D.Camera): void {
+    const body = this.player.body;
+    const grounded =
+      body instanceof Phaser.Physics.Arcade.Body && (body.blocked.down || body.touching.down);
+    if (grounded && !this.gameOver && !this.levelClear) {
+      const drop = this.player.y - this.spawnCenterY;
+      const maxScroll = Math.max(0, this.level.height - GAME_HEIGHT);
+      if (drop > CAMERA_DROP) {
+        this.camTargetY = Math.min(maxScroll, Math.round(drop - CAMERA_DROP_MARGIN));
+      } else {
+        this.camTargetY = 0;
+      }
+    }
+    this.camScrollY += (this.camTargetY - this.camScrollY) * 0.12;
+    camera.scrollY = Math.round(this.camScrollY);
   }
 
   /** R or Enter rebuilds the scene. Reload is not handled on this path. */

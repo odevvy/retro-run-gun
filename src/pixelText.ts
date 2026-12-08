@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 
 /**
  * 3×5 pixel glyphs. Each row is three bits, high bit on the left.
- * Characters used by the HUD and the game-over card.
+ * Characters used by the HUD, the game-over card, and the level-clear card.
  */
 const FONT: Record<string, readonly number[]> = {
   '0': [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -31,6 +31,7 @@ const FONT: Record<string, readonly number[]> = {
   S: [0b111, 0b100, 0b111, 0b001, 0b111],
   T: [0b111, 0b010, 0b010, 0b010, 0b010],
   V: [0b101, 0b101, 0b101, 0b101, 0b010],
+  Y: [0b101, 0b101, 0b010, 0b010, 0b010],
 };
 
 const GLYPH_W = 3;

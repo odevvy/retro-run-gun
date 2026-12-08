@@ -11,7 +11,7 @@ const config = {
   parent: 'game',
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
-  backgroundColor: '#5b7c99',
+  backgroundColor: '#6f93a4',
   pixelArt: true,
   roundPixels: true,
   antialias: false,
