@@ -24,3 +24,25 @@ export const BULLET_SPEED = 420;
 /** Visual kick on the gun sprite only. The player body is not moved. */
 export const RECOIL_PX = 2;
 export const RECOIL_MS = 80;
+
+/** Soldiers. Slower than the player, so backing up still works. */
+export const ENEMY_SPEED = 80;
+/** Time between spawn attempts. */
+export const ENEMY_SPAWN_MS = 1800;
+/** Alive soldiers, including one that is still flashing out. */
+export const MAX_ENEMIES = 4;
+/** White flash before a soldier is removed. Long enough to read at a glance. */
+export const ENEMY_DEATH_MS = 180;
+
+export const MAX_HEALTH = 3;
+/** Contact damage is ignored for this long after a hit. */
+export const INVULN_MS = 1000;
+export const BLINK_MS = 80;
+/**
+ * Horizontal control is skipped for this long so the shove is not cancelled
+ * by the run code.
+ */
+export const KNOCKBACK_MS = 160;
+export const KNOCKBACK_X = 170;
+export const KNOCKBACK_Y = -130;
+export const KILL_SCORE = 100;

@@ -1,21 +1,43 @@
 import Phaser from 'phaser';
 import {
+  BLINK_MS,
   BULLET_SPEED,
   CAMERA_LERP_X,
+  ENEMY_DEATH_MS,
+  ENEMY_SPAWN_MS,
+  ENEMY_SPEED,
   FIRE_COOLDOWN_MS,
   GAME_HEIGHT,
+  GAME_WIDTH,
   GROUND_HEIGHT,
   GROUND_TOP,
+  INVULN_MS,
   JUMP_CUT,
   JUMP_VELOCITY,
+  KILL_SCORE,
+  KNOCKBACK_MS,
+  KNOCKBACK_X,
+  KNOCKBACK_Y,
   MAG_SIZE,
+  MAX_ENEMIES,
+  MAX_HEALTH,
   RECOIL_MS,
   RECOIL_PX,
   RELOAD_MS,
   RUN_SPEED,
   WORLD_WIDTH,
 } from '../constants';
-import { drawPixelText } from '../pixelText';
+import { drawPixelText, pixelTextWidth } from '../pixelText';
+
+type OverlapTarget =
+  | Phaser.Types.Physics.Arcade.GameObjectWithBody
+  | Phaser.Physics.Arcade.Body
+  | Phaser.Physics.Arcade.StaticBody
+  | Phaser.Tilemaps.Tile;
+
+function asSprite(target: OverlapTarget): Phaser.Physics.Arcade.Sprite | null {
+  return target instanceof Phaser.Physics.Arcade.Sprite ? target : null;
+}
 
 /** Placeholder pistol and bullet, in game pixels. Both face right. */
 const GUN_W = 12;
@@ -26,9 +48,17 @@ const BULLET_H = 2;
 const GUN_OFFSET_X = 9;
 const GUN_OFFSET_Y = 2;
 
+/** Soldier sprite. The body is inset so a graze on the edge does not count. */
+const ENEMY_W = 16;
+const ENEMY_H = 24;
+const ENEMY_BODY_W = 10;
+const ENEMY_BODY_H = 18;
+/** Whole sprite sits just outside the camera, still inside the world. */
+const SPAWN_MARGIN = 12;
+
 /**
  * Run, jump, and a heavy starting pistol.
- * Placeholder sprites are drawn in code.
+ * Soldiers chase along the ground. Placeholder sprites are drawn in code.
  */
 export class PlayScene extends Phaser.Scene {
   private player!: Phaser.Physics.Arcade.Sprite;
@@ -39,6 +69,7 @@ export class PlayScene extends Phaser.Scene {
   private keyJ!: Phaser.Input.Keyboard.Key;
   private keyX!: Phaser.Input.Keyboard.Key;
   private keyR!: Phaser.Input.Keyboard.Key;
+  private keyEnter!: Phaser.Input.Keyboard.Key;
   /** True after an early jump release has already shortened this hop. */
   private jumpCut = false;
   private gun!: Phaser.GameObjects.Image;
@@ -50,12 +81,22 @@ export class PlayScene extends Phaser.Scene {
   private reloadLeft = 0;
   private nextShotAt = 0;
   private recoilMs = 0;
+  private enemies!: Phaser.Physics.Arcade.Group;
+  private health = MAX_HEALTH;
+  private score = 0;
+  private gameOver = false;
+  private invulnLeft = 0;
+  private knockbackLeft = 0;
+  private blinkAcc = 0;
+  private spawnAcc = 0;
 
   constructor() {
     super('play');
   }
 
   create(): void {
+    // Scene restart keeps this instance, so every run begins from these values.
+    this.resetRun();
     this.physics.world.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT);
 
     this.createTextures();
@@ -64,6 +105,7 @@ export class PlayScene extends Phaser.Scene {
     this.createPlayer(ground);
     this.bindKeys();
     this.createWeapon();
+    this.createEnemies(ground);
 
     const camera = this.cameras.main;
     camera.setBounds(0, 0, WORLD_WIDTH, GAME_HEIGHT);
@@ -79,11 +121,31 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    if (this.gameOver) {
+      this.pollRestart();
+      return;
+    }
+
     const body = this.player.body;
     if (!(body instanceof Phaser.Physics.Arcade.Body)) {
       return;
     }
 
+    // Knockback owns horizontal speed briefly. Run and jump below are unchanged.
+    if (this.knockbackLeft > 0) {
+      this.knockbackLeft = Math.max(0, this.knockbackLeft - delta);
+    } else {
+      this.applyMove(body);
+    }
+
+    this.updateInvuln(delta);
+    this.updateEnemies();
+    this.updateSpawns(delta);
+    this.updateWeapon(time, delta);
+  }
+
+  /** Run and jump. Same rules as before soldiers existed. */
+  private applyMove(body: Phaser.Physics.Arcade.Body): void {
     const left = this.cursors.left.isDown || this.keyA.isDown;
     const right = this.cursors.right.isDown || this.keyD.isDown;
     const jumpDown =
@@ -112,8 +174,6 @@ export class PlayScene extends Phaser.Scene {
       body.setVelocityY(body.velocity.y * JUMP_CUT);
       this.jumpCut = true;
     }
-
-    this.updateWeapon(time, delta);
   }
 
   private createTextures(): void {
@@ -193,6 +253,30 @@ export class PlayScene extends Phaser.Scene {
     g.fillStyle(0xf2d56b);
     g.fillRect(0, 0, BULLET_W, BULLET_H);
     g.generateTexture('bullet', BULLET_W, BULLET_H);
+    g.clear();
+
+    // Soldier, facing right. Olive kit, so it does not read as the player.
+    g.fillStyle(0x1c2214);
+    g.fillRect(2, 1, 12, 22);
+    g.fillStyle(0x3f4d22);
+    g.fillRect(2, 0, 12, 5);
+    g.fillStyle(0xc4a06a);
+    g.fillRect(5, 5, 7, 5);
+    g.fillStyle(0x14110c);
+    g.fillRect(9, 6, 2, 2);
+    g.fillStyle(0x7d9340);
+    g.fillRect(3, 10, 10, 7);
+    g.fillStyle(0x243018);
+    g.fillRect(11, 12, 5, 2);
+    g.fillStyle(0x2a2416);
+    g.fillRect(3, 16, 10, 2);
+    g.fillStyle(0x4a3b24);
+    g.fillRect(4, 18, 3, 4);
+    g.fillRect(9, 18, 3, 4);
+    g.fillStyle(0x14110e);
+    g.fillRect(3, 22, 4, 2);
+    g.fillRect(9, 22, 4, 2);
+    g.generateTexture('enemy', ENEMY_W, ENEMY_H);
 
     g.destroy();
   }
@@ -263,6 +347,7 @@ export class PlayScene extends Phaser.Scene {
     this.keyJ = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
     this.keyX = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X);
     this.keyR = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+    this.keyEnter = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     keyboard.addCapture([
       Phaser.Input.Keyboard.KeyCodes.SPACE,
       Phaser.Input.Keyboard.KeyCodes.UP,
@@ -274,6 +359,7 @@ export class PlayScene extends Phaser.Scene {
       Phaser.Input.Keyboard.KeyCodes.J,
       Phaser.Input.Keyboard.KeyCodes.X,
       Phaser.Input.Keyboard.KeyCodes.R,
+      Phaser.Input.Keyboard.KeyCodes.ENTER,
     ]);
   }
 
@@ -291,11 +377,15 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /**
-   * Shooting, reload, and the gun sprite. Run and jump above are left alone.
+   * Shooting, reload, and the gun sprite. Run and jump are left alone.
    * Recoil offsets the gun image only.
+   * A held restart key repeats into the new scene; that repeat is not a reload.
    */
   private updateWeapon(time: number, delta: number): void {
-    if (Phaser.Input.Keyboard.JustDown(this.keyR)) {
+    if (
+      Phaser.Input.Keyboard.JustDown(this.keyR) &&
+      !this.keyR.originalEvent?.repeat
+    ) {
       this.startReload();
     }
 
@@ -413,15 +503,284 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private refreshHud(): void {
-    const state = `${this.ammo}/${MAG_SIZE}${this.reloading ? ':R' : ''}`;
+    const state = `${this.ammo}/${MAG_SIZE}|${this.reloading ? 1 : 0}|${this.health}|${this.score}`;
     if (state === this.hudState) {
       return;
     }
     this.hudState = state;
     this.hud.clear();
     drawPixelText(this.hud, `${this.ammo}/${MAG_SIZE}`, 6, 6, 0xf4f4f4);
+    for (let i = 0; i < MAX_HEALTH; i += 1) {
+      this.drawHeart(24 + i * 9, 5, i < this.health);
+    }
+    const scoreLabel = `SCORE ${this.score}`;
+    drawPixelText(
+      this.hud,
+      scoreLabel,
+      GAME_WIDTH - 6 - pixelTextWidth(scoreLabel),
+      6,
+      0xf4f4f4,
+    );
     if (this.reloading) {
       drawPixelText(this.hud, 'RELOADING', 6, 14, 0xf0c14a);
     }
+  }
+
+  /** 7×6 heart. Filled while that heart remains, dim once it is lost. */
+  private drawHeart(x: number, y: number, filled: boolean): void {
+    this.hud.fillStyle(filled ? 0xe23d3d : 0x3a2c32, 1);
+    this.hud.fillRect(x + 1, y, 2, 1);
+    this.hud.fillRect(x + 4, y, 2, 1);
+    this.hud.fillRect(x, y + 1, 7, 2);
+    this.hud.fillRect(x + 1, y + 3, 5, 1);
+    this.hud.fillRect(x + 2, y + 4, 3, 1);
+    this.hud.fillRect(x + 3, y + 5, 1, 1);
+  }
+
+  private resetRun(): void {
+    this.jumpCut = false;
+    this.hudState = '';
+    this.ammo = MAG_SIZE;
+    this.reloading = false;
+    this.reloadLeft = 0;
+    this.nextShotAt = 0;
+    this.recoilMs = 0;
+    this.health = MAX_HEALTH;
+    this.score = 0;
+    this.gameOver = false;
+    this.invulnLeft = 0;
+    this.knockbackLeft = 0;
+    this.blinkAcc = 0;
+    this.spawnAcc = 0;
+  }
+
+  private createEnemies(ground: Phaser.GameObjects.Rectangle): void {
+    this.enemies = this.physics.add.group({
+      defaultKey: 'enemy',
+      maxSize: MAX_ENEMIES,
+      allowGravity: true,
+    });
+    this.physics.add.collider(this.enemies, ground);
+    this.physics.add.overlap(this.bullets, this.enemies, (bullet, enemy) => {
+      this.onBulletHitEnemy(bullet, enemy);
+    });
+    this.physics.add.overlap(this.player, this.enemies, (player, enemy) => {
+      this.onEnemyTouch(player, enemy);
+    });
+  }
+
+  private updateSpawns(delta: number): void {
+    this.spawnAcc += delta;
+    if (this.spawnAcc < ENEMY_SPAWN_MS) {
+      return;
+    }
+    if (this.enemies.countActive() >= MAX_ENEMIES) {
+      return;
+    }
+    if (!this.spawnEnemy()) {
+      return;
+    }
+    this.spawnAcc = 0;
+  }
+
+  /** Spawns one soldier just off the left or right edge of the camera. */
+  private spawnEnemy(): boolean {
+    const view = this.cameras.main.worldView;
+    const half = ENEMY_W / 2;
+    const candidates: number[] = [];
+    const left = view.x - SPAWN_MARGIN;
+    const right = view.right + SPAWN_MARGIN;
+    if (left - half >= 0) {
+      candidates.push(left);
+    }
+    if (right + half <= WORLD_WIDTH) {
+      candidates.push(right);
+    }
+    const x = candidates[Math.floor(Math.random() * candidates.length)];
+    if (x === undefined) {
+      return false;
+    }
+
+    const y = GROUND_TOP - ENEMY_H / 2;
+    const spawned = this.enemies.get(x, y, 'enemy') as
+      | Phaser.GameObjects.GameObject
+      | null;
+    if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
+      return false;
+    }
+
+    spawned.setDepth(3);
+    spawned.clearTint();
+    spawned.setData('dying', false);
+    spawned.setFlipX(x > this.player.x);
+    spawned.enableBody(true, x, y, true, true);
+    const body = spawned.body;
+    if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+      spawned.disableBody(true, true);
+      return false;
+    }
+    body.setAllowGravity(true);
+    body.setSize(ENEMY_BODY_W, ENEMY_BODY_H, false);
+    body.setOffset((ENEMY_W - ENEMY_BODY_W) / 2, ENEMY_H - ENEMY_BODY_H);
+    body.setCollideWorldBounds(true);
+    return true;
+  }
+
+  private updateEnemies(): void {
+    for (const child of this.enemies.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      if (child.getData('dying') === true) {
+        continue;
+      }
+      const body = child.body;
+      if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+        continue;
+      }
+      const dir = child.x <= this.player.x ? 1 : -1;
+      body.setVelocityX(dir * ENEMY_SPEED);
+      child.setFlipX(dir < 0);
+    }
+  }
+
+  private onBulletHitEnemy(bulletObj: OverlapTarget, enemyObj: OverlapTarget): void {
+    const bullet = asSprite(bulletObj);
+    const enemy = asSprite(enemyObj);
+    if (!bullet || !enemy || !bullet.active) {
+      return;
+    }
+
+    bullet.disableBody(true, true);
+    if (!enemy.active || enemy.getData('dying') === true) {
+      return;
+    }
+
+    enemy.setData('dying', true);
+    const body = enemy.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
+      body.enable = false;
+    }
+    enemy.setTintFill(0xffffff);
+    this.score += KILL_SCORE;
+    this.refreshHud();
+
+    this.time.delayedCall(ENEMY_DEATH_MS, () => {
+      if (!enemy.scene || !enemy.active) {
+        return;
+      }
+      enemy.clearTint();
+      enemy.setData('dying', false);
+      enemy.disableBody(true, true);
+    });
+  }
+
+  private onEnemyTouch(playerObj: OverlapTarget, enemyObj: OverlapTarget): void {
+    if (playerObj !== this.player || this.gameOver || this.invulnLeft > 0) {
+      return;
+    }
+    const enemy = asSprite(enemyObj);
+    if (!enemy || !enemy.active || enemy.getData('dying') === true) {
+      return;
+    }
+
+    this.health -= 1;
+    this.refreshHud();
+
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      const dir = this.player.x < enemy.x ? -1 : 1;
+      body.setVelocity(dir * KNOCKBACK_X, KNOCKBACK_Y);
+    }
+    // Do not let the jump-cut rule shorten this hop.
+    this.jumpCut = true;
+
+    if (this.health <= 0) {
+      this.enterGameOver();
+      return;
+    }
+
+    this.invulnLeft = INVULN_MS;
+    this.knockbackLeft = KNOCKBACK_MS;
+    this.blinkAcc = BLINK_MS;
+  }
+
+  private updateInvuln(delta: number): void {
+    if (this.invulnLeft <= 0) {
+      return;
+    }
+    this.invulnLeft -= delta;
+    this.blinkAcc += delta;
+    while (this.blinkAcc >= BLINK_MS) {
+      this.blinkAcc -= BLINK_MS;
+      const alpha = this.player.alpha > 0.5 ? 0 : 1;
+      this.player.setAlpha(alpha);
+      this.gun.setAlpha(alpha);
+    }
+    if (this.invulnLeft <= 0) {
+      this.invulnLeft = 0;
+      this.blinkAcc = 0;
+      this.player.setAlpha(1);
+      this.gun.setAlpha(1);
+    }
+  }
+
+  private enterGameOver(): void {
+    this.gameOver = true;
+    this.invulnLeft = 0;
+    this.knockbackLeft = 0;
+    this.reloading = false;
+    this.player.setAlpha(1);
+    this.gun.setAlpha(1);
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
+    }
+    this.physics.pause();
+    this.refreshHud();
+    this.drawGameOver();
+  }
+
+  private drawGameOver(): void {
+    const lines = [
+      { text: 'GAME OVER', y: 86, color: 0xe23d3d },
+      { text: `SCORE ${this.score}`, y: 98, color: 0xf4f4f4 },
+      { text: 'PRESS R TO RESTART', y: 110, color: 0xf0c14a },
+    ];
+    let widest = 0;
+    for (const line of lines) {
+      widest = Math.max(widest, pixelTextWidth(line.text));
+    }
+    const panelW = widest + 16;
+    const panelH = 46;
+    const panelX = Math.round((GAME_WIDTH - panelW) / 2);
+    const panelY = 76;
+
+    const g = this.add.graphics().setScrollFactor(0).setDepth(30);
+    g.fillStyle(0xf4f4f4, 1);
+    g.fillRect(panelX, panelY, panelW, panelH);
+    g.fillStyle(0x0e1016, 1);
+    g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
+    for (const line of lines) {
+      drawPixelText(
+        g,
+        line.text,
+        Math.round((GAME_WIDTH - pixelTextWidth(line.text)) / 2),
+        line.y,
+        line.color,
+      );
+    }
+  }
+
+  /** R or Enter rebuilds the scene. Reload is not handled on this path. */
+  private pollRestart(): void {
+    const restart =
+      Phaser.Input.Keyboard.JustDown(this.keyR) ||
+      Phaser.Input.Keyboard.JustDown(this.keyEnter);
+    if (!restart) {
+      return;
+    }
+    this.scene.restart();
   }
 }
