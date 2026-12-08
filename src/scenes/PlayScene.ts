@@ -136,6 +136,7 @@ export class PlayScene extends Phaser.Scene {
   private cursors!: Phaser.Types.Input.Keyboard.CursorKeys;
   private keyA!: Phaser.Input.Keyboard.Key;
   private keyD!: Phaser.Input.Keyboard.Key;
+  private keyK!: Phaser.Input.Keyboard.Key;
   private keyW!: Phaser.Input.Keyboard.Key;
   private keyS!: Phaser.Input.Keyboard.Key;
   private keyJ!: Phaser.Input.Keyboard.Key;
@@ -433,7 +434,7 @@ export class PlayScene extends Phaser.Scene {
   private applyMove(body: Phaser.Physics.Arcade.Body): void {
     const left = this.cursors.left.isDown || this.keyA.isDown;
     const right = this.cursors.right.isDown || this.keyD.isDown;
-    const jumpDown = this.cursors.space.isDown;
+    const jumpDown = this.jumpHeld();
     const onGround = body.blocked.down || body.touching.down;
 
     const pace = this.runPace();
@@ -447,7 +448,7 @@ export class PlayScene extends Phaser.Scene {
       body.setVelocityX(0);
     }
 
-    const jumpPressed = Phaser.Input.Keyboard.JustDown(this.cursors.space);
+    const jumpPressed = this.jumpJustPressed();
 
     if (jumpPressed && onGround) {
       body.setVelocityY(JUMP_VELOCITY);
@@ -645,26 +646,29 @@ export class PlayScene extends Phaser.Scene {
     g.generateTexture('minigun', 20, 8);
     g.clear();
 
-    // Floating pickup icons. A light rim so they read against the sky.
-    g.fillStyle(0xf2d56b);
-    g.fillRect(0, 0, 12, 8);
-    g.fillStyle(0x24180e);
-    g.fillRect(1, 1, 10, 6);
-    g.fillStyle(0xc4a05a);
-    g.fillRect(2, 3, 7, 2);
-    g.fillRect(5, 5, 2, 2);
+    const drawWeaponChest = (hint: 'ak' | 'mini'): void => {
+      g.fillStyle(0x5a3a1e);
+      g.fillRect(1, 4, 10, 4);
+      g.fillStyle(0x7a4f28);
+      g.fillRect(0, 1, 12, 3);
+      g.fillStyle(0x2e2014);
+      g.fillRect(0, 4, 12, 1);
+      g.fillStyle(0xd4a84a);
+      g.fillRect(5, 3, 2, 2);
+      if (hint === 'ak') {
+        g.fillStyle(0x1a1410);
+        g.fillRect(2, 5, 7, 1);
+        g.fillRect(2, 6, 3, 1);
+      } else {
+        g.fillStyle(0x6a7580);
+        g.fillRect(2, 5, 3, 2);
+        g.fillRect(7, 5, 3, 2);
+      }
+    };
+    drawWeaponChest('ak');
     g.generateTexture('pick-ak', 12, 8);
     g.clear();
-
-    g.fillStyle(0xf2d56b);
-    g.fillRect(0, 0, 12, 8);
-    g.fillStyle(0x1c2024);
-    g.fillRect(1, 1, 10, 6);
-    g.fillStyle(0xd7c15a);
-    g.fillRect(2, 3, 3, 3);
-    g.fillStyle(0x8d98a0);
-    g.fillRect(6, 2, 4, 2);
-    g.fillRect(6, 5, 4, 1);
+    drawWeaponChest('mini');
     g.generateTexture('pick-mini', 12, 8);
     g.clear();
 
@@ -976,6 +980,7 @@ export class PlayScene extends Phaser.Scene {
     this.cursors = keyboard.createCursorKeys();
     this.keyA = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.keyD = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
+    this.keyK = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K);
     this.keyW = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
     this.keyS = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.keyJ = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
@@ -999,6 +1004,7 @@ export class PlayScene extends Phaser.Scene {
     });
     keyboard.addCapture([
       Phaser.Input.Keyboard.KeyCodes.SPACE,
+      Phaser.Input.Keyboard.KeyCodes.K,
       Phaser.Input.Keyboard.KeyCodes.UP,
       Phaser.Input.Keyboard.KeyCodes.LEFT,
       Phaser.Input.Keyboard.KeyCodes.RIGHT,
@@ -1337,6 +1343,17 @@ export class PlayScene extends Phaser.Scene {
       this.recoilMs = 0;
     }
     this.refreshHud();
+  }
+
+  private jumpHeld(): boolean {
+    return this.cursors.space.isDown || this.keyK.isDown;
+  }
+
+  private jumpJustPressed(): boolean {
+    return (
+      Phaser.Input.Keyboard.JustDown(this.cursors.space) ||
+      Phaser.Input.Keyboard.JustDown(this.keyK)
+    );
   }
 
   private aimHeld(): boolean {

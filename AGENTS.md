@@ -55,7 +55,7 @@ Level 1 boss defeat shows **LEVEL 2** (hearts refill; money, guns, ammo, upgrade
 
 ## Controls
 
-Left/Right or A/D run. **Space** jumps (release early for a shorter hop). **W or Up** aims straight up while held; J or X fires in the aim direction (horizontal or up). R reloads. Q cycles owned guns. 1–3 select them. M mutes SFX. Tab or U opens upgrades (pauses); Esc/Tab/U closes. Shop: W/S move, J buys. Player bullets stop on solid `#` terrain; one-way planks still pass through. Pit costs a heart and returns you to last solid ground. R or Enter continues after cards or restarts from game over.
+Left/Right or A/D run. **Space** or **K** jumps (release early for a shorter hop). **W or Up** aims straight up while held; J or X fires in the aim direction (horizontal or up). R reloads. Q cycles owned guns. 1–3 select them. M mutes SFX. Tab or U opens upgrades (pauses); Esc/Tab/U closes. Shop: W/S move, J buys. Player bullets stop on solid `#` terrain; one-way planks still pass through. Pit costs a heart and returns you to last solid ground. R or Enter continues after cards or restarts from game over.
 
 ## Conventions
 
