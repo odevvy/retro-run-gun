@@ -3,6 +3,9 @@ node_modules/
 
 # Build
 dist/
+
+# Headless proof screenshots
+proof/
 *.tsbuildinfo
 
 # Vite

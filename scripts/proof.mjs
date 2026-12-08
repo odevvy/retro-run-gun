@@ -1,0 +1,173 @@
+import { spawn } from 'node:child_process';
+import { access, mkdir, stat } from 'node:fs/promises';
+import { chromium } from 'playwright';
+
+const dir = process.env.PROOF_DIR && process.env.PROOF_DIR.length > 0 ? process.env.PROOF_DIR : 'proof';
+const port = 4173;
+const base = `http://127.0.0.1:${port}`;
+const started = Date.now();
+
+const pageErrors = [];
+let preview;
+
+function logPipe(stream, prefix) {
+  stream.setEncoding('utf8');
+  stream.on('data', (chunk) => {
+    for (const line of chunk.split('\n')) {
+      if (line.trim().length > 0) {
+        console.log(`${prefix}${line}`);
+      }
+    }
+  });
+}
+
+function run(command, args) {
+  return new Promise((resolve, reject) => {
+    const child = spawn(command, args, { stdio: 'inherit' });
+    child.on('error', reject);
+    child.on('exit', (code) => {
+      if (code === 0) {
+        resolve();
+        return;
+      }
+      reject(new Error(`${command} ${args.join(' ')} exited ${code}`));
+    });
+  });
+}
+
+async function waitForServer() {
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    if (preview.exitCode !== null) {
+      throw new Error(`preview exited ${preview.exitCode} before it was ready`);
+    }
+    try {
+      const response = await fetch(base);
+      if (response.ok) {
+        return;
+      }
+    } catch {
+      // Server is still booting.
+    }
+    await new Promise((resolve) => {
+      setTimeout(resolve, 150);
+    });
+  }
+  throw new Error('preview server did not respond');
+}
+
+async function launchBrowser() {
+  const options = { headless: true, args: ['--hide-scrollbars'] };
+  try {
+    return await chromium.launch({ ...options, channel: 'chrome' });
+  } catch {
+    console.log('System Chrome unavailable, using Playwright Chromium.');
+    return chromium.launch(options);
+  }
+}
+
+async function shot(page, name) {
+  const path = `${dir}/${name}`;
+  await page.screenshot({ path });
+  const info = await stat(path);
+  if (info.size < 1000) {
+    throw new Error(`${path} is too small (${info.size} bytes)`);
+  }
+  console.log(path);
+}
+
+async function main() {
+  await mkdir(dir, { recursive: true });
+  try {
+    await access('dist/index.html');
+  } catch {
+    console.log('dist/ is missing, running the build first.');
+    await run('npm', ['run', 'build']);
+  }
+
+  preview = spawn(
+    'npm',
+    ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+    { stdio: ['ignore', 'pipe', 'pipe'], detached: true },
+  );
+  logPipe(preview.stdout, 'preview: ');
+  logPipe(preview.stderr, 'preview: ');
+  await waitForServer();
+
+  const browser = await launchBrowser();
+  try {
+    const page = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    page.on('pageerror', (error) => {
+      pageErrors.push(error instanceof Error ? error.message : String(error));
+    });
+    await page.goto(`${base}/?proof=1`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(
+      () =>
+        '__proof' in window &&
+        typeof window.__proof.teleportTo === 'function' &&
+        typeof window.__proof.toExit === 'function',
+      { timeout: 10000 },
+    );
+    if (pageErrors.length > 0) {
+      throw new Error(pageErrors.join('\n'));
+    }
+
+    await page.click('canvas');
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(400);
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(140);
+    await page.keyboard.up('Space');
+    await page.waitForTimeout(220);
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.press('KeyJ');
+    await page.waitForTimeout(180);
+    await shot(page, '01-run-jump-shoot.png');
+
+    // First pit and the plank over it sit around x 880–990.
+    await page.evaluate(() => {
+      window.__proof.teleportTo(1000);
+    });
+    await page.waitForTimeout(300);
+    await shot(page, '02-pit-and-platform.png');
+
+    // Trench floor, screen 5.
+    await page.evaluate(() => {
+      window.__proof.teleportTo(2048);
+    });
+    await page.waitForTimeout(200);
+    await shot(page, '03-trench.png');
+
+    await page.evaluate(() => {
+      window.__proof.toExit();
+    });
+    await page.waitForTimeout(400);
+    await shot(page, '04-level-clear.png');
+
+    if (pageErrors.length > 0) {
+      throw new Error(pageErrors.join('\n'));
+    }
+  } finally {
+    await browser.close();
+  }
+}
+
+try {
+  await main();
+  const seconds = ((Date.now() - started) / 1000).toFixed(1);
+  console.log(`proof ok in ${seconds}s -> ${dir}`);
+} catch (error) {
+  const message = error instanceof Error ? error.message : String(error);
+  console.error(message);
+  process.exitCode = 1;
+} finally {
+  if (preview && preview.exitCode === null) {
+    try {
+      process.kill(-preview.pid, 'SIGTERM');
+    } catch {
+      preview.kill('SIGTERM');
+    }
+  }
+  preview?.stdout?.destroy();
+  preview?.stderr?.destroy();
+}
