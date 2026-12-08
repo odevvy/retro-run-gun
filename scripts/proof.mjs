@@ -207,7 +207,36 @@ async function main() {
       window.__proof.toExit();
     });
     await page.waitForTimeout(400);
-    await shot(page, '04-level-clear.png');
+    await shot(page, '04-level2-card.png');
+
+    const pageL2 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    pageL2.on('pageerror', (error) => {
+      pageErrors.push(error instanceof Error ? error.message : String(error));
+    });
+    await pageL2.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
+    await pageL2.waitForFunction(
+      () =>
+        '__proof' in window &&
+        typeof window.__proof.teleportTo === 'function' &&
+        typeof window.__proof.bossReady === 'function',
+      { timeout: 10000 },
+    );
+    await pageL2.click('canvas');
+    await pageL2.evaluate(() => window.__proof.teleportTo(720));
+    await pageL2.waitForTimeout(280);
+    await shot(pageL2, '18-level2-yard.png');
+
+    const arenaX = await pageL2.evaluate(() => {
+      window.__proof.teleportTo(3112);
+      return 3112;
+    });
+    void arenaX;
+    await pageL2.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
+    await pageL2.waitForTimeout(200);
+    await shot(pageL2, '19-gunship-arena.png');
+    await pageL2.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 8000 });
+    await shot(pageL2, '20-gunship-telegraph.png');
+    await pageL2.close();
 
     if (pageErrors.length > 0) {
       throw new Error(pageErrors.join('\n'));

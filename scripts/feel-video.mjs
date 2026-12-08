@@ -110,6 +110,25 @@ async function main() {
     }
     await page.keyboard.up('KeyJ');
     await page.waitForTimeout(500);
+
+    await page.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
+    await page.waitForFunction(() => '__proof' in window);
+    await page.click('canvas');
+    await page.evaluate(() => window.__proof.teleportTo(960));
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(400);
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.down('KeyJ');
+    await page.waitForTimeout(350);
+    await page.keyboard.up('KeyJ');
+    await page.evaluate(() => window.__proof.teleportTo(3112));
+    await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
+    await page.keyboard.down('KeyJ');
+    for (let i = 0; i < 28; i += 1) {
+      await page.waitForTimeout(100);
+    }
+    await page.keyboard.up('KeyJ');
+    await page.waitForTimeout(600);
   } finally {
     const video = page.video();
     await context.close();
