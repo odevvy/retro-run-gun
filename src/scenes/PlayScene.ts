@@ -37,6 +37,7 @@ import {
   resetSoldierNavMetrics,
   soldierInAir,
   soldierNavSnapshot,
+  resetSoldierNavState,
   updateSoldierNav,
   type SoldierNavMetrics,
 } from '../enemies/soldierNav';
@@ -467,7 +468,7 @@ export class PlayScene extends Phaser.Scene {
         return [...soldiers, ...flyers];
       },
       prepEnemyMarker: (markerX) => {
-        this.proofTeleport(Math.max(16, markerX - 56), null);
+        this.prepEnemyMarkerFromProof(markerX);
       },
       snapshotStuckWatch: (markerX) => {
         const soldiers = new Map<string, number>();
@@ -496,7 +497,60 @@ export class PlayScene extends Phaser.Scene {
         this.stuckWatch = { markerX, soldiers, flyers };
       },
       reportStuckWatch: () => this.reportStuckWatch(),
+      resetSoldierJumpProbe: () => {
+        this.soldierNavMetrics = resetSoldierNavMetrics();
+      },
+      soldierJumpCount: () => this.soldierNavMetrics.jumpCount,
+      prepFlatChaseProbe: (x) => {
+        this.prepFlatChaseProbeFromProof(x);
+      },
+      prepRegressionStuckSpot: (x) => {
+        this.proofTeleport(Math.min(this.level.width - 32, x + 200), null);
+      },
     });
+  }
+
+  private prepEnemyMarkerFromProof(markerX: number): void {
+    const playerX = Math.min(this.level.width - 24, markerX + 180);
+    this.proofTeleport(playerX, null);
+  }
+
+  /** One chaser on level floor; no other soldiers so flat probes are not polluted by stair hops. */
+  private prepFlatChaseProbeFromProof(x: number): void {
+    this.soldierNavMetrics = resetSoldierNavMetrics();
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite) {
+        child.disableBody(true, true);
+        resetSoldierNavState(child);
+      }
+    }
+    for (const flyer of this.flyers) {
+      flyer.sprite.disableBody(true, true);
+    }
+    this.flyers = [];
+    this.pending = [];
+    this.pendingFlyers = [];
+
+    const playerX = Phaser.Math.Clamp(Math.round(x), 80, this.level.width - 80);
+    const playerCol = Math.floor(playerX / 16);
+    const surface = this.proofSurface(playerCol);
+    let soldierX = playerX - 112;
+    for (let attempt = 0; attempt < 6; attempt += 1) {
+      const soldierCol = Math.floor(soldierX / 16);
+      if (Math.abs(this.proofSurface(soldierCol) - surface) <= 2) {
+        break;
+      }
+      soldierX -= 16;
+    }
+    soldierX = Phaser.Math.Clamp(Math.round(soldierX), 32, playerX - 48);
+
+    this.proofTeleport(playerX, surface);
+    this.spawnSoldier({ x: soldierX, y: surface, stand: false });
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
+        resetSoldierNavState(child);
+      }
+    }
   }
 
   private tileContext(worldX: number, worldY: number): string {

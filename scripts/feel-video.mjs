@@ -1,11 +1,12 @@
 import { spawn } from 'node:child_process';
-import { access, mkdir, rename } from 'node:fs/promises';
+import { access, copyFile, mkdir, rename } from 'node:fs/promises';
 import { join } from 'node:path';
 import { chromium } from 'playwright';
 
 const outDir = process.env.PROOF_DIR && process.env.PROOF_DIR.length > 0 ? process.env.PROOF_DIR : 'proof';
 const port = 4174;
 const base = `http://127.0.0.1:${port}`;
+const artifacts = '/opt/cursor/artifacts';
 
 function run(command, args) {
   return new Promise((resolve, reject) => {
@@ -53,6 +54,7 @@ async function launchBrowser() {
 
 async function main() {
   await mkdir(outDir, { recursive: true });
+  await mkdir(artifacts, { recursive: true });
   try {
     await access('dist/index.html');
   } catch {
@@ -78,57 +80,30 @@ async function main() {
     await page.waitForFunction(() => '__proof' in window);
     await page.click('canvas');
 
-    await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(300);
-    await page.keyboard.press('KeyL');
-    await page.waitForTimeout(180);
-    await page.keyboard.up('ArrowRight');
+    await page.evaluate(() => window.__proof.teleportTo(640));
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(2200);
+    await page.keyboard.up('ArrowLeft');
 
-    await page.evaluate(() => window.__proof.teleportTo(1024));
-    await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(220);
-    await page.keyboard.up('ArrowRight');
-    await page.keyboard.down('KeyL');
-    await page.waitForTimeout(420);
-    await page.keyboard.up('KeyL');
-
-    await page.evaluate(() => window.__proof.teleportTo(2840));
-    await page.keyboard.down('KeyL');
-    await page.waitForTimeout(820);
-    await page.keyboard.up('KeyL');
-
-    await page.evaluate(() => window.__proof.teleportTo(820));
-    await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(500);
-    await page.keyboard.up('ArrowRight');
-
-    await page.evaluate(() => window.__proof.teleportTo(3112));
-    await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
-    await page.keyboard.down('KeyL');
-    for (let i = 0; i < 18; i += 1) {
-      await page.waitForTimeout(110);
-    }
-    await page.keyboard.up('KeyL');
-    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__proof.teleportTo(880));
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(1800);
+    await page.keyboard.up('ArrowLeft');
 
     await page.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => '__proof' in window);
     await page.click('canvas');
+
     await page.evaluate(() => window.__proof.teleportTo(960));
-    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(2000);
+    await page.keyboard.up('ArrowLeft');
+
+    await page.evaluate(() => window.__proof.teleportTo(2144));
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(2400);
+    await page.keyboard.up('ArrowLeft');
     await page.waitForTimeout(400);
-    await page.keyboard.up('ArrowRight');
-    await page.keyboard.down('KeyL');
-    await page.waitForTimeout(350);
-    await page.keyboard.up('KeyL');
-    await page.evaluate(() => window.__proof.teleportTo(3112));
-    await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
-    await page.keyboard.down('KeyL');
-    for (let i = 0; i < 28; i += 1) {
-      await page.waitForTimeout(100);
-    }
-    await page.keyboard.up('KeyL');
-    await page.waitForTimeout(600);
   } finally {
     const video = page.video();
     await context.close();
@@ -140,9 +115,12 @@ async function main() {
     }
     if (video) {
       const raw = await video.path();
-      const dest = join(outDir, '16-feel-sound-juice.webm');
+      const dest = join(outDir, 'enemy-chase-flat-and-stairs.webm');
       await rename(raw, dest);
+      const artifactPath = join(artifacts, 'enemy-chase-flat-and-stairs.webm');
+      await copyFile(dest, artifactPath);
       console.log(dest);
+      console.log(artifactPath);
     }
   }
 }

@@ -90,8 +90,44 @@ async function chestZoomShot(page, name) {
   console.log(path);
 }
 
-async function auditFrozenEnemies(page, level) {
-  await page.goto(`${base}/?proof=1&level=${level}`, { waitUntil: 'networkidle' });
+const FLAT_CHASE_X = {
+  1: [200, 2624, 3040],
+  2: [560, 2520, 3120],
+};
+
+const REGRESSION_STUCK_X = {
+  1: [847, 1448, 2263],
+  2: [2277, 2299],
+};
+
+async function auditFlatGroundJumps(page, level) {
+  for (const x of FLAT_CHASE_X[level] ?? []) {
+    await page.evaluate(() => window.__proof.resetSoldierJumpProbe());
+    await page.evaluate((px) => window.__proof.prepFlatChaseProbe(px), x);
+    await page.waitForTimeout(3200);
+    const jumps = await page.evaluate(() => window.__proof.soldierJumpCount());
+    console.log(`flat jump probe level ${level} x=${x}: ${jumps} soldier jumps`);
+    if (jumps > 0) {
+      throw new Error(
+        `soldier jumped ${jumps} time(s) on flat chase at level ${level} x≈${x}`,
+      );
+    }
+  }
+}
+
+async function auditRegressionStuckSpots(page, level) {
+  const frozen = [];
+  for (const x of REGRESSION_STUCK_X[level] ?? []) {
+    await page.evaluate((mx) => window.__proof.prepRegressionStuckSpot(mx), x);
+    await page.waitForTimeout(500);
+    await page.evaluate((mx) => window.__proof.snapshotStuckWatch(mx), x);
+    await page.waitForTimeout(2100);
+    frozen.push(...(await page.evaluate(() => window.__proof.reportStuckWatch())));
+  }
+  return frozen;
+}
+
+async function waitProofNav(page) {
   await page.waitForFunction(
     () =>
       '__proof' in window &&
@@ -100,18 +136,37 @@ async function auditFrozenEnemies(page, level) {
     { timeout: 10000 },
   );
   await page.click('canvas');
-  const markers = await page.evaluate(() => window.__proof.spawnMarkers());
+}
+
+async function auditFrozenEnemies(browser, level) {
+  const markers = await (async () => {
+    const page = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    try {
+      await page.goto(`${base}/?proof=1&level=${level}`, { waitUntil: 'networkidle' });
+      await waitProofNav(page);
+      return await page.evaluate(() => window.__proof.spawnMarkers());
+    } finally {
+      await page.close();
+    }
+  })();
+
   const frozen = [];
   for (const marker of markers) {
     if (marker.stand) {
       continue;
     }
-    await page.evaluate((x) => window.__proof.prepEnemyMarker(x), marker.x);
-    await page.waitForTimeout(500);
-    await page.evaluate((x) => window.__proof.snapshotStuckWatch(x), marker.x);
-    await page.waitForTimeout(2100);
-    const hits = await page.evaluate(() => window.__proof.reportStuckWatch());
-    frozen.push(...hits);
+    const page = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    try {
+      await page.goto(`${base}/?proof=1&level=${level}`, { waitUntil: 'networkidle' });
+      await waitProofNav(page);
+      await page.evaluate((x) => window.__proof.prepEnemyMarker(x), marker.x);
+      await page.waitForTimeout(500);
+      await page.evaluate((x) => window.__proof.snapshotStuckWatch(x), marker.x);
+      await page.waitForTimeout(2100);
+      frozen.push(...(await page.evaluate(() => window.__proof.reportStuckWatch())));
+    } finally {
+      await page.close();
+    }
   }
   return frozen;
 }
@@ -417,13 +472,10 @@ async function main() {
 
     await pageL2.close();
 
-    const frozen = [];
-    const auditL1 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
-    frozen.push(...(await auditFrozenEnemies(auditL1, 1)));
-    await auditL1.close();
-    const auditL2 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
-    frozen.push(...(await auditFrozenEnemies(auditL2, 2)));
-    await auditL2.close();
+    const frozen = [
+      ...(await auditFrozenEnemies(browser, 1)),
+      ...(await auditFrozenEnemies(browser, 2)),
+    ];
     const uniqueFrozen = [];
     const seen = new Set();
     for (const hit of frozen) {
@@ -443,6 +495,40 @@ async function main() {
       throw new Error(`${uniqueFrozen.length} frozen chase enemy(s) (see log above)`);
     }
     console.log('enemy stuck sweep ok (all chase soldiers/flyers moved)');
+
+    const jumpAuditL1 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    await jumpAuditL1.goto(`${base}/?proof=1&level=1`, { waitUntil: 'networkidle' });
+    await jumpAuditL1.waitForFunction(() => '__proof' in window, { timeout: 10000 });
+    await jumpAuditL1.click('canvas');
+    await auditFlatGroundJumps(jumpAuditL1, 1);
+    const regL1 = await auditRegressionStuckSpots(jumpAuditL1, 1);
+    await jumpAuditL1.close();
+
+    const jumpAuditL2 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    await jumpAuditL2.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
+    await jumpAuditL2.waitForFunction(() => '__proof' in window, { timeout: 10000 });
+    await jumpAuditL2.click('canvas');
+    await auditFlatGroundJumps(jumpAuditL2, 2);
+    const regL2 = await auditRegressionStuckSpots(jumpAuditL2, 2);
+    await jumpAuditL2.close();
+
+    const regFrozen = [...regL1, ...regL2];
+    const regSeen = new Set();
+    for (const hit of regFrozen) {
+      const key = `${hit.level}|${hit.kind}|${hit.x}`;
+      if (regSeen.has(key)) {
+        continue;
+      }
+      regSeen.add(key);
+      console.error(
+        `regression stuck spot level ${hit.level} x=${hit.x} [${hit.nav}] ${hit.tile}`,
+      );
+    }
+    if (regSeen.size > 0) {
+      throw new Error(`${regSeen.size} frozen soldier(s) at former stuck spots`);
+    }
+    console.log('flat-ground jump probe ok (0 hops)');
+    console.log('regression stuck spots ok');
 
     const stuckMs = await page.evaluate(() => window.__proof.maxSoldierStuckMs());
     if (stuckMs > 2000) {
