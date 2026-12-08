@@ -14,3 +14,13 @@ export const GRAVITY_Y = 1300;
 /** Multiplier applied once when jump is released early. */
 export const JUMP_CUT = 0.45;
 export const CAMERA_LERP_X = 0.15;
+
+/** Heavy pistol. One shot per press, about 3.3 rounds per second. */
+export const MAG_SIZE = 7;
+export const RELOAD_MS = 1000;
+export const FIRE_COOLDOWN_MS = 300;
+/** Horizontal speed. Bullets are not affected by gravity. */
+export const BULLET_SPEED = 420;
+/** Visual kick on the gun sprite only. The player body is not moved. */
+export const RECOIL_PX = 2;
+export const RECOIL_MS = 80;
