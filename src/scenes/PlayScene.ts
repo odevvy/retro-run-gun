@@ -4,6 +4,9 @@ import {
   BULLET_SPEED,
   CAMERA_LERP_X,
   ENEMY_DEATH_MS,
+  ENEMY_HIT_FLASH_MS,
+  ENEMY_HIT_KNOCK_PX,
+  ENEMY_HITS,
   ENEMY_SPAWN_MS,
   ENEMY_SPEED,
   FIRE_COOLDOWN_MS,
@@ -37,6 +40,24 @@ type OverlapTarget =
 
 function asSprite(target: OverlapTarget): Phaser.Physics.Arcade.Sprite | null {
   return target instanceof Phaser.Physics.Arcade.Sprite ? target : null;
+}
+
+function readCount(
+  sprite: Phaser.Physics.Arcade.Sprite,
+  key: string,
+  fallback: number,
+): number {
+  const value: unknown = sprite.getData(key);
+  return typeof value === 'number' ? value : fallback;
+}
+
+/** +1 when the bullet travels right, -1 when it travels left. */
+function bulletPushDir(bullet: Phaser.Physics.Arcade.Sprite): number {
+  const body = bullet.body;
+  if (body instanceof Phaser.Physics.Arcade.Body && body.velocity.x !== 0) {
+    return body.velocity.x > 0 ? 1 : -1;
+  }
+  return bullet.flipX ? -1 : 1;
 }
 
 /** Placeholder pistol and bullet, in game pixels. Both face right. */
@@ -612,6 +633,8 @@ export class PlayScene extends Phaser.Scene {
     spawned.setDepth(3);
     spawned.clearTint();
     spawned.setData('dying', false);
+    spawned.setData('hp', ENEMY_HITS);
+    spawned.setData('flash', 0);
     spawned.setFlipX(x > this.player.x);
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
@@ -656,6 +679,46 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
+    const hp = readCount(enemy, 'hp', ENEMY_HITS) - 1;
+    enemy.setData('hp', hp);
+    if (hp > 0) {
+      this.reactToHit(enemy, bullet);
+      return;
+    }
+
+    this.killEnemy(enemy);
+  }
+
+  /**
+   * A non-lethal hit. The soldier keeps chasing; the flash and the
+   * one-or-two pixel shove are the only change.
+   */
+  private reactToHit(
+    enemy: Phaser.Physics.Arcade.Sprite,
+    bullet: Phaser.Physics.Arcade.Sprite,
+  ): void {
+    const body = enemy.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.x += bulletPushDir(bullet) * ENEMY_HIT_KNOCK_PX;
+      body.updateCenter();
+    }
+
+    enemy.setTintFill(0xffffff);
+    const token = readCount(enemy, 'flash', 0) + 1;
+    enemy.setData('flash', token);
+    this.time.delayedCall(ENEMY_HIT_FLASH_MS, () => {
+      if (!enemy.scene || !enemy.active || enemy.getData('dying') === true) {
+        return;
+      }
+      if (enemy.getData('flash') !== token) {
+        return;
+      }
+      enemy.clearTint();
+    });
+  }
+
+  /** Second hit. Same removal, flash, and score as a kill used to be. */
+  private killEnemy(enemy: Phaser.Physics.Arcade.Sprite): void {
     enemy.setData('dying', true);
     const body = enemy.body;
     if (body instanceof Phaser.Physics.Arcade.Body) {
