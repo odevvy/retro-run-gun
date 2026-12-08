@@ -33,6 +33,10 @@ export type ProofControls = {
   spawnHomingHeart(): void;
   setHealth(hearts: number): void;
   playerHealth(): number;
+  setCredits(amount: number): void;
+  creditsRemaining(): number;
+  /** Spend a heart and apply lethal damage (credit continue or game over). */
+  forceLethalDamage(): void;
   teleportToPreBossHealthPack(): void;
   /** Proof: collect the rightmost health pack. */
   forceCollectHealthPack(): void;

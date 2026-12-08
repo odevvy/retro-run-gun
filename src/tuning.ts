@@ -10,6 +10,11 @@ export const HEART_HEAL_AMOUNT = 1;
 /** Score when a heart is picked at full health. */
 export const HEART_FULL_SCORE_BONUS = 25;
 
+/** Continue credits granted when the run reaches level 2. */
+export const LEVEL2_START_CREDITS = 3;
+/** Invulnerability after spending a credit (ms). */
+export const CREDIT_RESPAWN_INVULN_MS = 2000;
+
 /** Ground soldiers and arena summons (−30% from the original 80 px/s). */
 export const ENEMY_SPEED = 56;
 /** Level 2 yard soldiers (+20%). */
