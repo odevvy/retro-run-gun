@@ -2,7 +2,7 @@ import Phaser from 'phaser';
 
 /**
  * 3×5 pixel glyphs. Each row is three bits, high bit on the left.
- * Only the characters the ammo HUD prints are included.
+ * Characters used by the HUD and the game-over card.
  */
 const FONT: Record<string, readonly number[]> = {
   '0': [0b111, 0b101, 0b101, 0b101, 0b111],
@@ -17,18 +17,29 @@ const FONT: Record<string, readonly number[]> = {
   '9': [0b111, 0b101, 0b111, 0b001, 0b111],
   '/': [0b001, 0b001, 0b010, 0b100, 0b100],
   A: [0b010, 0b101, 0b111, 0b101, 0b101],
+  C: [0b111, 0b100, 0b100, 0b100, 0b111],
   D: [0b110, 0b101, 0b101, 0b101, 0b110],
   E: [0b111, 0b100, 0b110, 0b100, 0b111],
   G: [0b111, 0b100, 0b101, 0b101, 0b111],
   I: [0b111, 0b010, 0b010, 0b010, 0b111],
   L: [0b100, 0b100, 0b100, 0b100, 0b111],
+  M: [0b101, 0b111, 0b111, 0b101, 0b101],
   N: [0b101, 0b111, 0b101, 0b101, 0b101],
   O: [0b111, 0b101, 0b101, 0b101, 0b111],
+  P: [0b110, 0b101, 0b110, 0b100, 0b100],
   R: [0b110, 0b101, 0b110, 0b101, 0b101],
+  S: [0b111, 0b100, 0b111, 0b001, 0b111],
+  T: [0b111, 0b010, 0b010, 0b010, 0b010],
+  V: [0b101, 0b101, 0b101, 0b101, 0b010],
 };
 
 const GLYPH_W = 3;
 const GLYPH_ADVANCE = 4;
+
+/** Width of a string in game pixels, including the gap after the last glyph. */
+export function pixelTextWidth(text: string): number {
+  return text.length * GLYPH_ADVANCE;
+}
 
 function stamp(
   g: Phaser.GameObjects.Graphics,
