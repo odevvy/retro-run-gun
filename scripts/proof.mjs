@@ -109,7 +109,10 @@ async function main() {
         typeof window.__proof.addMoney === 'function' &&
         typeof window.__proof.toggleMenu === 'function' &&
         typeof window.__proof.dropCoins === 'function' &&
-        typeof window.__proof.wallShot === 'function',
+        typeof window.__proof.wallShot === 'function' &&
+        typeof window.__proof.soldierInAir === 'function' &&
+        typeof window.__proof.resetSoldierStuckTrack === 'function' &&
+        typeof window.__proof.maxSoldierStuckMs === 'function',
       { timeout: 10000 },
     );
     if (pageErrors.length > 0) {
@@ -117,6 +120,23 @@ async function main() {
     }
 
     await page.click('canvas');
+    await page.evaluate(() => window.__proof.resetSoldierStuckTrack());
+
+    // Lure a soldier onto the screen-2 step lip, then jump after the player.
+    await page.evaluate(() => window.__proof.teleportTo(480));
+    await page.waitForTimeout(550);
+    await page.evaluate(() => window.__proof.teleportTo(640));
+    await page.waitForFunction(() => window.__proof.soldierInAir(), { timeout: 6000 });
+    await shot(page, '21-soldier-step-jump.png');
+
+    // Narrow pit on screen 3: soldier hops the gap chasing the player.
+    await page.evaluate(() => window.__proof.teleportTo(748));
+    await page.waitForTimeout(550);
+    await page.evaluate(() => window.__proof.teleportTo(920));
+    await page.waitForFunction(() => window.__proof.soldierInAir(), { timeout: 6000 });
+    await shot(page, '22-soldier-pit-jump.png');
+    await page.evaluate(() => window.__proof.refillHearts());
+
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(400);
     await page.keyboard.down('Space');
@@ -237,6 +257,12 @@ async function main() {
     await pageL2.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 8000 });
     await shot(pageL2, '20-gunship-telegraph.png');
     await pageL2.close();
+
+    const stuckMs = await page.evaluate(() => window.__proof.maxSoldierStuckMs());
+    if (stuckMs > 2000) {
+      throw new Error(`soldier navigation stuck for ${stuckMs}ms (> 2000ms)`);
+    }
+    console.log(`soldier stuck check ok (max ${stuckMs}ms)`);
 
     if (pageErrors.length > 0) {
       throw new Error(pageErrors.join('\n'));

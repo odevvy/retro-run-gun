@@ -16,6 +16,14 @@ export type ProofControls = {
   bossReady(): boolean;
   /** The walker is flashing a telegraph color. */
   bossTelegraph(): boolean;
+  /** A chasing soldier has left the ground. */
+  soldierInAir(): boolean;
+  /** Clear stuck-time tracking for patrol checks. */
+  resetSoldierStuckTrack(): void;
+  /** Longest span any soldier went without horizontal progress. */
+  maxSoldierStuckMs(): number;
+  /** Full hearts and resume after soldier demo damage. */
+  refillHearts(): void;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };
