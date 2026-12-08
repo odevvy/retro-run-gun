@@ -46,9 +46,6 @@ import {
 import { GameSfx } from '../audio/gameSfx';
 import { JUICE } from '../juice/juiceConfig';
 import { JuiceFx } from '../juice/juiceFx';
-import { SKY_BOT, SKY_TOP } from '../pixel/palette';
-import { createPixelAnims, registerPixelArt } from '../pixel/registerArt';
-import { SOLDIER_FRAME } from '../pixel/data/soldierFrames';
 import {
   effectiveWeapon,
   emptyUpgrades,
@@ -286,7 +283,6 @@ export class PlayScene extends Phaser.Scene {
     } else {
       this.applyMove(body);
     }
-    this.syncPlayerAnim(body);
 
     this.rememberFooting(body);
     if (this.player.y > this.level.height) {
@@ -391,53 +387,227 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private createTextures(): void {
-    registerPixelArt(this);
-    createPixelAnims(this);
+    const g = this.make.graphics({ x: 0, y: 0 }, false);
+
+    // Player, 16×24. Visor sits on the right so flipX reads as facing.
+    g.fillStyle(0x1b1f2a);
+    g.fillRect(1, 0, 13, 23);
+    g.fillStyle(0x2a3142);
+    g.fillRect(1, 9, 4, 6);
+    g.fillStyle(0xf0c9a0);
+    g.fillRect(4, 2, 8, 7);
+    g.fillStyle(0x7ee0f2);
+    g.fillRect(8, 4, 4, 2);
+    g.fillStyle(0xe23d3d);
+    g.fillRect(3, 9, 10, 8);
+    g.fillStyle(0xf4f4f4);
+    g.fillRect(4, 12, 3, 2);
+    g.fillStyle(0x2a3142);
+    g.fillRect(4, 17, 3, 6);
+    g.fillRect(9, 17, 3, 6);
+    g.generateTexture('player', 16, 24);
+    g.clear();
+
+    // Grass cap. A darker right edge keeps neighboring tiles readable.
+    g.fillStyle(0x4d6b38);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x8fce62);
+    g.fillRect(0, 0, 15, 4);
+    g.fillStyle(0x3a522c);
+    g.fillRect(15, 0, 1, 16);
+    g.fillStyle(0x3e5730);
+    g.fillRect(2, 8, 4, 3);
+    g.fillRect(9, 11, 3, 2);
+    g.generateTexture('grass', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x3a4a26);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x31401f);
+    g.fillRect(0, 0, 16, 1);
+    g.fillStyle(0x5a4630);
+    g.fillRect(3, 5, 4, 2);
+    g.fillRect(10, 10, 3, 2);
+    g.generateTexture('dirt', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x8a5a32);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0xc48a4a);
+    g.fillRect(0, 2, 16, 3);
+    g.fillStyle(0x6b4424);
+    g.fillRect(0, 0, 16, 2);
+    g.fillRect(0, 8, 16, 1);
+    g.fillStyle(0x3a2414);
+    g.fillRect(4, 4, 2, 2);
+    g.fillRect(11, 11, 2, 2);
+    g.generateTexture('plank', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x12160e);
+    g.fillRect(0, 0, 16, 16);
+    g.fillStyle(0x1c2414);
+    g.fillRect(2, 4, 3, 2);
+    g.fillRect(9, 10, 4, 2);
+    g.generateTexture('pit', 16, 16);
+    g.clear();
+
+    g.fillStyle(0x1e3a22);
+    g.fillRect(4, 8, 40, 10);
+    g.fillRect(10, 2, 28, 8);
+    g.fillStyle(0x2f5a34);
+    g.fillRect(12, 6, 16, 4);
+    g.generateTexture('canopy', 48, 20);
+    g.clear();
+
+    g.fillStyle(0x4a3422);
+    g.fillRect(2, 0, 4, 48);
+    g.fillStyle(0x6b4a30);
+    g.fillRect(2, 0, 1, 48);
+    g.generateTexture('trunk', 8, 48);
+    g.clear();
+
+    g.fillStyle(0x7a5230);
+    g.fillRect(0, 2, 14, 10);
+    g.fillStyle(0xc49a55);
+    g.fillRect(0, 2, 14, 3);
+    g.fillStyle(0x3a2416);
+    g.fillRect(6, 2, 2, 10);
+    g.generateTexture('crate', 14, 12);
+    g.clear();
+
+    // Gate flag. Brown pole, green pennant, gold stripe. Our own marker.
+    g.fillStyle(0x6b4a30);
+    g.fillRect(1, 0, 2, 28);
+    g.fillStyle(0x2f6a38);
+    g.fillRect(3, 2, 9, 6);
+    g.fillStyle(0xd7c15a);
+    g.fillRect(3, 8, 7, 3);
+    g.generateTexture('flag', 14, 28);
+    g.clear();
+
+    // Pistol, facing right. A slide, a barrel, and a short grip.
+    g.fillStyle(0x2c3138);
+    g.fillRect(0, 1, PISTOL.gunW, 3);
+    g.fillStyle(0x8b929a);
+    g.fillRect(0, 0, PISTOL.gunW - 2, 2);
+    g.fillStyle(0x16181c);
+    g.fillRect(1, 4, 3, 2);
+    g.generateTexture(PISTOL.texture, PISTOL.gunW, PISTOL.gunH);
+    g.clear();
+
+    // Rifle, facing right. Wood stock, dark barrel, brass magazine.
+    g.fillStyle(0x6b4424);
+    g.fillRect(0, 2, 5, 3);
+    g.fillStyle(0x2c332c);
+    g.fillRect(4, 1, 8, 3);
+    g.fillStyle(0x141816);
+    g.fillRect(12, 1, 6, 2);
+    g.fillStyle(0xc4a05a);
+    g.fillRect(6, 4, 3, 2);
+    g.fillStyle(0x9aa09a);
+    g.fillRect(12, 0, 5, 1);
+    g.generateTexture('ak47', 18, 6);
+    g.clear();
+
+    const drawMinigun = (spin: boolean): void => {
+      g.fillStyle(0x8a6a28);
+      g.fillRect(0, 3, 5, 4);
+      g.fillStyle(0xd7c15a);
+      g.fillRect(1, 4, 3, 2);
+      g.fillStyle(0x3a4044);
+      g.fillRect(4, 1, 8, 6);
+      g.fillStyle(0x1c2024);
+      const shift = spin ? 1 : 0;
+      g.fillRect(12, 1 + shift, 8, 2);
+      g.fillRect(12, 5 - shift, 8, 2);
+      g.fillStyle(0x8d98a0);
+      g.fillRect(14, 2 + shift, 4, 1);
+    };
+    drawMinigun(false);
+    g.generateTexture('minigun', 20, 8);
+    g.clear();
+
+    // Floating pickup icons. A light rim so they read against the sky.
+    g.fillStyle(0xf2d56b);
+    g.fillRect(0, 0, 12, 8);
+    g.fillStyle(0x24180e);
+    g.fillRect(1, 1, 10, 6);
+    g.fillStyle(0xc4a05a);
+    g.fillRect(2, 3, 7, 2);
+    g.fillRect(5, 5, 2, 2);
+    g.generateTexture('pick-ak', 12, 8);
+    g.clear();
+
+    g.fillStyle(0xf2d56b);
+    g.fillRect(0, 0, 12, 8);
+    g.fillStyle(0x1c2024);
+    g.fillRect(1, 1, 10, 6);
+    g.fillStyle(0xd7c15a);
+    g.fillRect(2, 3, 3, 3);
+    g.fillStyle(0x8d98a0);
+    g.fillRect(6, 2, 4, 2);
+    g.fillRect(6, 5, 4, 1);
+    g.generateTexture('pick-mini', 12, 8);
+    g.clear();
+
+    g.fillStyle(0xf2c14a);
+    g.fillRect(0, 1, 6, 4);
+    g.fillStyle(0xd9a82e);
+    g.fillRect(1, 2, 4, 2);
+    g.fillStyle(0xfff3b0);
+    g.fillRect(2, 2, 2, 1);
+    g.generateTexture('coin', 6, 6);
+    g.clear();
+
+    g.fillStyle(0xf2d56b);
+    g.fillRect(0, 0, BULLET_W, BULLET_H);
+    g.generateTexture('bullet', BULLET_W, BULLET_H);
+    g.clear();
+
+    // Soldier, facing right. Olive kit, so it does not read as the player.
+    g.fillStyle(0x1c2214);
+    g.fillRect(2, 1, 12, 22);
+    g.fillStyle(0x3f4d22);
+    g.fillRect(2, 0, 12, 5);
+    g.fillStyle(0xc4a06a);
+    g.fillRect(5, 5, 7, 5);
+    g.fillStyle(0x14110c);
+    g.fillRect(9, 6, 2, 2);
+    g.fillStyle(0x7d9340);
+    g.fillRect(3, 10, 10, 7);
+    g.fillStyle(0x243018);
+    g.fillRect(11, 12, 5, 2);
+    g.fillStyle(0x2a2416);
+    g.fillRect(3, 16, 10, 2);
+    g.fillStyle(0x4a3b24);
+    g.fillRect(4, 18, 3, 4);
+    g.fillRect(9, 18, 3, 4);
+    g.fillStyle(0x14110e);
+    g.fillRect(3, 22, 4, 2);
+    g.fillRect(9, 22, 4, 2);
+    g.generateTexture('enemy', ENEMY_W, ENEMY_H);
+
+    g.destroy();
   }
 
   private createBackdrop(): void {
-    const sky = this.add.graphics().setScrollFactor(0).setDepth(-4);
-    for (let y = 0; y < GAME_HEIGHT; y += 1) {
-      const t = y / (GAME_HEIGHT - 1);
-      const r = Math.round(Phaser.Math.Linear((SKY_TOP >> 16) & 0xff, (SKY_BOT >> 16) & 0xff, t));
-      const g = Math.round(Phaser.Math.Linear((SKY_TOP >> 8) & 0xff, (SKY_BOT >> 8) & 0xff, t));
-      const b = Math.round(Phaser.Math.Linear(SKY_TOP & 0xff, SKY_BOT & 0xff, t));
-      sky.fillStyle(Phaser.Display.Color.GetColor(r, g, b), 1);
-      sky.fillRect(0, y, GAME_WIDTH, 1);
+    for (let x = 20; x < this.level.width; x += 96) {
+      this.add.image(x, 70, 'canopy').setScrollFactor(0.3).setDepth(0);
     }
 
-    for (let x = -32; x < this.level.width + 64; x += 64) {
-      this.add
-        .image(x, GAME_HEIGHT - 40, 'para-mountain')
-        .setOrigin(0, 1)
-        .setScrollFactor(0.12)
-        .setDepth(-3);
+    const surfaces = this.level.surfaceY;
+    for (let col = 2; col < surfaces.length; col += 9) {
+      const ground = surfaces[col];
+      if (ground === null || ground === undefined) {
+        continue;
+      }
+      const x = col * 16 + 8;
+      this.add.image(x, ground, 'trunk').setOrigin(0.5, 1).setDepth(1);
+      if (col % 18 === 2) {
+        this.add.image(x + 18, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
+      }
     }
-    for (let x = -48; x < this.level.width + 64; x += 96) {
-      this.add
-        .image(x, GAME_HEIGHT - 8, 'para-trees')
-        .setOrigin(0, 1)
-        .setScrollFactor(0.22)
-        .setDepth(-2);
-    }
-  }
-
-  private syncPlayerAnim(body: Phaser.Physics.Arcade.Body): void {
-    if (this.knockbackLeft > 0) {
-      this.player.anims.play('commando-hurt', true);
-      return;
-    }
-    const onGround = body.blocked.down || body.touching.down;
-    if (!onGround) {
-      const key = body.velocity.y < 0 ? 'commando-jump' : 'commando-fall';
-      this.player.anims.play(key, true);
-      return;
-    }
-    if (Math.abs(body.velocity.x) > 20) {
-      this.player.anims.play('commando-run', true);
-      return;
-    }
-    this.player.anims.play('commando-idle', true);
   }
 
   private createTiles(): void {
@@ -473,7 +643,7 @@ export class PlayScene extends Phaser.Scene {
   ): void {
     const half = 12;
     this.spawnCenterY = this.level.player.y - half;
-    this.player = this.physics.add.sprite(this.level.player.x, this.spawnCenterY, 'commando', 0);
+    this.player = this.physics.add.sprite(this.level.player.x, this.spawnCenterY, 'player');
     this.player.setCollideWorldBounds(true);
     this.player.setMaxVelocity(RUN_SPEED, 800);
     this.player.setDepth(5);
@@ -923,9 +1093,7 @@ export class PlayScene extends Phaser.Scene {
       const pixels = 1 + Math.floor(Math.random() * def.spreadPx);
       y += Math.random() < 0.5 ? -pixels : pixels;
     }
-    const bulletKey =
-      def.id === 'deagle' ? 'bullet-deagle' : def.id === 'ak47' ? 'bullet-ak' : 'bullet-minigun';
-    const spawned = this.bullets.get(x, y, bulletKey) as
+    const spawned = this.bullets.get(x, y, 'bullet') as
       | Phaser.GameObjects.GameObject
       | null;
     if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
@@ -1116,7 +1284,7 @@ export class PlayScene extends Phaser.Scene {
     oneWays: Phaser.Physics.Arcade.StaticGroup,
   ): void {
     this.enemies = this.physics.add.group({
-      defaultKey: 'soldier',
+      defaultKey: 'enemy',
       allowGravity: true,
     });
     this.physics.add.collider(this.enemies, solids);
@@ -1146,7 +1314,7 @@ export class PlayScene extends Phaser.Scene {
   private spawnSoldier(spawn: SpawnPoint): boolean {
     const x = spawn.x;
     const y = spawn.y - ENEMY_H / 2;
-    const spawned = this.enemies.get(x, y, 'soldier') as Phaser.GameObjects.GameObject | null;
+    const spawned = this.enemies.get(x, y, 'enemy') as Phaser.GameObjects.GameObject | null;
     if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
       return false;
     }
@@ -1158,7 +1326,6 @@ export class PlayScene extends Phaser.Scene {
     spawned.setData('flash', 0);
     spawned.setData('stand', spawn.stand);
     spawned.setFlipX(x > this.player.x);
-    spawned.anims.play('soldier-idle', true);
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
     if (!(body instanceof Phaser.Physics.Arcade.Body)) {
@@ -1187,17 +1354,11 @@ export class PlayScene extends Phaser.Scene {
       if (child.getData('stand') === true) {
         body.setVelocityX(0);
         child.setFlipX(child.x > this.player.x);
-        child.anims.play('soldier-idle', true);
         continue;
       }
       const dir = child.x <= this.player.x ? 1 : -1;
       body.setVelocityX(dir * ENEMY_SPEED);
       child.setFlipX(dir < 0);
-      if (Math.abs(body.velocity.x) > 0) {
-        child.anims.play('soldier-run', true);
-      } else {
-        child.anims.play('soldier-idle', true);
-      }
     }
   }
 
@@ -1265,8 +1426,6 @@ export class PlayScene extends Phaser.Scene {
     this.sfx.play('enemyDeath');
     this.juice.triggerHitStop();
     this.juice.deathPuff(enemy.x, enemy.y - 4);
-    enemy.anims.stop();
-    enemy.setFrame(SOLDIER_FRAME.death);
     enemy.setData('dying', true);
     const body = enemy.body;
     if (body instanceof Phaser.Physics.Arcade.Body) {
@@ -1887,11 +2046,8 @@ export class PlayScene extends Phaser.Scene {
 
       if (age < COIN_POP_MS) {
         child.setAlpha(1);
-        child.setFrame(String(Math.floor(time / 90) % 4));
         continue;
       }
-
-      child.setFrame(String(Math.floor(time / 90) % 4));
 
       body.setVelocity(0, 0);
       const dx = targetX - child.x;

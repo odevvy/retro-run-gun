@@ -1,5 +1,4 @@
 import Phaser from 'phaser';
-import { BOSS_FRAME } from '../pixel/data/bossFrames';
 
 const TEX = 'boss';
 const SHOT = 'foe-shot';
@@ -245,15 +244,6 @@ export class BossFight {
   }
 
   private paint(time: number): void {
-    if (this.state !== 'dead') {
-      let frame: number = BOSS_FRAME.idle;
-      if (this.enraged || this.state === 'dying') {
-        frame = BOSS_FRAME.enraged;
-      } else if (this.state === 'windup') {
-        frame = BOSS_FRAME.telegraph;
-      }
-      this.sprite.setFrame(frame);
-    }
     if (this.hitFlash > 0) {
       this.sprite.setTintFill(0xffffff);
       return;
@@ -294,13 +284,76 @@ export class BossFight {
 }
 
 export function ensureFoeShotTexture(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(SHOT)) {
-    throw new Error('Missing foe-shot texture; call registerPixelArt first');
+  if (scene.textures.exists(SHOT)) {
+    return;
   }
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  g.fillStyle(0xff5a32);
+  g.fillRect(1, 0, 3, 1);
+  g.fillRect(0, 1, 5, 3);
+  g.fillRect(1, 4, 3, 1);
+  g.fillStyle(0xfff0c4);
+  g.fillRect(2, 2, 1, 1);
+  g.generateTexture(SHOT, 5, 5);
+  g.destroy();
 }
 
 function ensureBossTexture(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(TEX)) {
-    throw new Error('Missing boss texture; call registerPixelArt first');
+  if (scene.textures.exists(TEX)) {
+    return;
   }
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+
+  g.fillStyle(0x8a939c);
+  g.fillRect(30, 2, 2, 8);
+  g.fillStyle(0xe23d3d);
+  g.fillRect(29, 0, 4, 3);
+
+  g.fillStyle(0x3d4752);
+  g.fillRect(18, 8, 18, 12);
+  g.fillStyle(0x2a3138);
+  g.fillRect(18, 8, 18, 3);
+  g.fillStyle(0x14181c);
+  g.fillRect(22, 12, 8, 4);
+  g.fillStyle(0xff5a3c);
+  g.fillRect(24, 13, 4, 2);
+
+  g.fillStyle(0x4e5966);
+  g.fillRect(8, 18, 32, 18);
+  g.fillStyle(0x2c343c);
+  g.fillRect(8, 18, 32, 4);
+  g.fillStyle(0x6a7580);
+  g.fillRect(10, 24, 28, 2);
+  g.fillStyle(0xc47a3a);
+  g.fillRect(12, 28, 10, 3);
+  g.fillStyle(0xd7c15a);
+  g.fillRect(14, 29, 2, 1);
+  g.fillRect(18, 29, 2, 1);
+  g.fillRect(34, 22, 2, 2);
+  g.fillRect(34, 30, 2, 2);
+
+  // Cannon points left, toward the side the player enters from.
+  g.fillStyle(0x8a4e22);
+  g.fillRect(0, 21, 20, 2);
+  g.fillStyle(0xc47a3a);
+  g.fillRect(0, 23, 20, 4);
+  g.fillStyle(0x2a3138);
+  g.fillRect(0, 23, 3, 4);
+  g.fillStyle(0x6a7580);
+  g.fillRect(16, 20, 4, 8);
+
+  g.fillStyle(0x2a3138);
+  g.fillRect(14, 36, 8, 6);
+  g.fillRect(28, 36, 8, 6);
+  g.fillStyle(0x1a1e24);
+  g.fillRect(8, 42, 32, 6);
+  g.fillStyle(0x3a414a);
+  g.fillRect(10, 43, 12, 4);
+  g.fillRect(26, 43, 12, 4);
+  g.fillStyle(0x6a737c);
+  g.fillRect(12, 44, 3, 2);
+  g.fillRect(28, 44, 3, 2);
+
+  g.generateTexture(TEX, BOSS_W, BOSS_H);
+  g.destroy();
 }
