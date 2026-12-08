@@ -36,10 +36,11 @@ export type ProofControls = {
   teleportToPreBossHealthPack(): void;
   /** Proof: collect the rightmost health pack. */
   forceCollectHealthPack(): void;
-  /** Zoom on the level 1 AK chest for crisp pickup screenshots. */
-  chestCloseup(): void;
-  /** Undo {@link chestCloseup}. */
-  resetCameraZoom(): void;
+  /** Stand next to the AK chest and center the camera on it. */
+  standBesideAkChest(): void;
+  resumeCameraFollow(): void;
+  /** 8× nearest-neighbor crop of the AK chest from the game canvas. */
+  chestZoomPng8x(): string | null;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };
