@@ -17,9 +17,10 @@ Open http://127.0.0.1:5173
 - Jump: Space or K, only while on the ground
 - Aim up (while held): W or Up
 - Release jump early for a shorter hop
-- Shoot: J or X. The pistol is one shot per press. The AK47 and the minigun fire while the key is held
+- Shoot: L or X. The pistol is one shot per press. The AK47 and the minigun fire while the key is held
 - Reload: R, or shoot with an empty magazine. The minigun has no reload
 - Switch gun: Q cycles, or 1 / 2 / 3
+- Upgrade shop (Tab or U): W/S move, J buys, Esc/Tab/U close
 - After game over or level clear: R or Enter plays again
 
 The pistol is always carried, with infinite reserve: 7 rounds, about three shots a second, one second to reload. The AK47 and the minigun are pickups on the level. Touching one equips it. The HUD shows the gun name and ammo. An empty AK47 reserve or an empty minigun belt drops that gun and returns the pistol. You cannot fire while reloading.

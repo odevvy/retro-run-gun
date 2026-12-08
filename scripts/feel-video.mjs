@@ -80,7 +80,7 @@ async function main() {
 
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(300);
-    await page.keyboard.press('KeyJ');
+    await page.keyboard.press('KeyL');
     await page.waitForTimeout(180);
     await page.keyboard.up('ArrowRight');
 
@@ -88,14 +88,14 @@ async function main() {
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(220);
     await page.keyboard.up('ArrowRight');
-    await page.keyboard.down('KeyJ');
+    await page.keyboard.down('KeyL');
     await page.waitForTimeout(420);
-    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyL');
 
     await page.evaluate(() => window.__proof.teleportTo(2840));
-    await page.keyboard.down('KeyJ');
+    await page.keyboard.down('KeyL');
     await page.waitForTimeout(820);
-    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyL');
 
     await page.evaluate(() => window.__proof.teleportTo(820));
     await page.keyboard.down('ArrowRight');
@@ -104,11 +104,11 @@ async function main() {
 
     await page.evaluate(() => window.__proof.teleportTo(3112));
     await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
-    await page.keyboard.down('KeyJ');
+    await page.keyboard.down('KeyL');
     for (let i = 0; i < 18; i += 1) {
       await page.waitForTimeout(110);
     }
-    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyL');
     await page.waitForTimeout(500);
 
     await page.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
@@ -118,16 +118,16 @@ async function main() {
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(400);
     await page.keyboard.up('ArrowRight');
-    await page.keyboard.down('KeyJ');
+    await page.keyboard.down('KeyL');
     await page.waitForTimeout(350);
-    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyL');
     await page.evaluate(() => window.__proof.teleportTo(3112));
     await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
-    await page.keyboard.down('KeyJ');
+    await page.keyboard.down('KeyL');
     for (let i = 0; i < 28; i += 1) {
       await page.waitForTimeout(100);
     }
-    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyL');
     await page.waitForTimeout(600);
   } finally {
     const video = page.video();
