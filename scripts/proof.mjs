@@ -156,7 +156,7 @@ async function main() {
       window.__proof.teleportTo(720);
       window.__proof.dropCoins();
     });
-    await page.waitForTimeout(350);
+    await page.waitForTimeout(180);
     await shot(page, '07-coins-drop.png');
 
     await page.evaluate(() => {
