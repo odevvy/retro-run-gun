@@ -54,6 +54,11 @@ export type ProofControls = {
   snapshotStuckWatch(markerX: number): void;
   /** Compare to the snapshot; list chase enemies that barely moved. */
   reportStuckWatch(): readonly FrozenEnemyReport[];
+  resetSoldierJumpProbe(): void;
+  soldierJumpCount(): number;
+  prepFlatChaseProbe(x: number): void;
+  /** Place the player beyond the spot so soldiers chase through it. */
+  prepRegressionStuckSpot(x: number): void;
 };
 
 export type FrozenEnemyReport = {

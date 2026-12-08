@@ -31,8 +31,12 @@ export const ENEMY_MAX_PIT_TILES = 4;
 /** No horizontal progress this long → brief retreat. */
 export const ENEMY_STUCK_MS = 1000;
 export const ENEMY_RETREAT_MS = 650;
-/** Hard unstick hop if horizontal progress is still zero after retreat cycles. */
-export const ENEMY_FORCE_UNSTICK_MS = 2000;
+/** After this long with no progress, a terrain-only hop may be allowed. */
+export const ENEMY_FORCE_UNSTICK_MS = 1000;
+/** Min ms between forced terrain unstick hops on one soldier. */
+export const ENEMY_UNSTICK_JUMP_COOLDOWN_MS = 1400;
+/** Smallest ledge rise (px) that counts as a step — not flat ground. */
+export const ENEMY_MIN_STEP_RISE_PX = 8;
 
 /** Scout drone cruise, dive, and climb (−30% from 74 / 120 / 100). */
 export const FLYER_CRUISE_SPEED = 52;
