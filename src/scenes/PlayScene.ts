@@ -36,6 +36,7 @@ import { Flyer, FLYER_LEAD } from '../enemies/flyer';
 import {
   resetSoldierNavMetrics,
   soldierInAir,
+  soldierNavSnapshot,
   updateSoldierNav,
   type SoldierNavMetrics,
 } from '../enemies/soldierNav';
@@ -224,6 +225,11 @@ export class PlayScene extends Phaser.Scene {
   private soldierNavMetrics: SoldierNavMetrics = resetSoldierNavMetrics();
   private soldierHits = ENEMY_HITS;
   private soldierSpeed = ENEMY_SPEED;
+  private stuckWatch: {
+    markerX: number;
+    soldiers: Map<string, number>;
+    flyers: Map<string, number>;
+  } | null = null;
 
   constructor() {
     super('play');
@@ -447,7 +453,164 @@ export class PlayScene extends Phaser.Scene {
         );
         return off.toDataURL('image/png');
       },
+      spawnMarkers: () => {
+        const soldiers = this.level.spawns.map((s) => ({
+          kind: 'soldier' as const,
+          x: s.x,
+          stand: s.stand,
+        }));
+        const flyers = levelDef(this.levelIndex).flyers.map((f) => ({
+          kind: 'flyer' as const,
+          x: f.x,
+          stand: false,
+        }));
+        return [...soldiers, ...flyers];
+      },
+      prepEnemyMarker: (markerX) => {
+        this.proofTeleport(Math.max(16, markerX - 56), null);
+      },
+      snapshotStuckWatch: (markerX) => {
+        const soldiers = new Map<string, number>();
+        let slot = 0;
+        for (const child of this.enemies.getChildren()) {
+          if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+            continue;
+          }
+          if (child.getData('dying') === true) {
+            continue;
+          }
+          child.setData('proofSlot', slot);
+          soldiers.set(String(slot), child.x);
+          slot += 1;
+        }
+        const flyers = new Map<string, number>();
+        for (const flyer of this.flyers) {
+          const sprite = flyer.sprite;
+          if (!sprite.active || sprite.getData('dying') !== true) {
+            continue;
+          }
+          sprite.setData('proofSlot', slot);
+          flyers.set(String(slot), sprite.x);
+          slot += 1;
+        }
+        this.stuckWatch = { markerX, soldiers, flyers };
+      },
+      reportStuckWatch: () => this.reportStuckWatch(),
     });
+  }
+
+  private tileContext(worldX: number, worldY: number): string {
+    const c = Math.floor(worldX / 16);
+    const surf = this.level.surfaceY[c];
+    let plankTop: number | null = null;
+    const tileX = c * 16;
+    for (const ledge of this.level.oneWays) {
+      if (tileX < ledge.x || tileX >= ledge.x + ledge.w) {
+        continue;
+      }
+      plankTop = plankTop === null ? ledge.y : Math.min(plankTop, ledge.y);
+    }
+    return `col${c} surf=${surf ?? 'pit'} plankY=${plankTop ?? 'none'} feet≈${Math.round(worldY + 12)}`;
+  }
+
+  private reportStuckWatch(): import('../proofHook').FrozenEnemyReport[] {
+    const watch = this.stuckWatch;
+    this.stuckWatch = null;
+    if (!watch) {
+      return [];
+    }
+    const range = 420;
+    const moveEps = 4;
+    const out: import('../proofHook').FrozenEnemyReport[] = [];
+    const time = this.time.now;
+  const playerX = this.player.x;
+
+    for (const child of this.enemies.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      if (child.getData('dying') === true) {
+        continue;
+      }
+      const stand = child.getData('stand') === true;
+      if (stand) {
+        continue;
+      }
+      if (Math.abs(child.x - playerX) > range) {
+        continue;
+      }
+      const slot = child.getData('proofSlot');
+      if (typeof slot !== 'number') {
+        continue;
+      }
+      const startX = watch.soldiers.get(String(slot));
+      if (startX === undefined) {
+        continue;
+      }
+      const deltaX = Math.abs(child.x - startX);
+      if (deltaX > moveEps) {
+        continue;
+      }
+      const body = child.body;
+      if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+        continue;
+      }
+      const vx = Math.round(body.velocity.x);
+      const vy = Math.round(body.velocity.y);
+      const snap = soldierNavSnapshot(child, time);
+      if (Math.abs(vy) > 28) {
+        continue;
+      }
+      if (snap.stuckMs < 900) {
+        continue;
+      }
+      out.push({
+        level: this.levelIndex,
+        kind: 'soldier',
+        x: Math.round(child.x),
+        stand: false,
+        deltaX,
+        tile: this.tileContext(child.x, child.y),
+        nav: `mode=${snap.mode} stuckMs=${Math.round(snap.stuckMs)} vx=${vx}`,
+      });
+    }
+
+    for (const flyer of this.flyers) {
+      const sprite = flyer.sprite;
+      if (!sprite.active || sprite.getData('dying') === true) {
+        continue;
+      }
+      if (Math.abs(sprite.x - playerX) > range) {
+        continue;
+      }
+      const slot = sprite.getData('proofSlot');
+      if (typeof slot !== 'number') {
+        continue;
+      }
+      const startX = watch.flyers.get(String(slot));
+      if (startX === undefined) {
+        continue;
+      }
+      const body = sprite.body;
+      if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+        continue;
+      }
+      const deltaX = Math.abs(sprite.x - startX);
+      if (deltaX > 8) {
+        continue;
+      }
+      out.push({
+        level: this.levelIndex,
+        kind: 'flyer',
+        x: Math.round(sprite.x),
+        stand: false,
+        deltaX,
+        tile: this.tileContext(sprite.x, sprite.y),
+        nav: 'flyer-cruise',
+      });
+    }
+
+    return out;
   }
 
   update(time: number, delta: number): void {

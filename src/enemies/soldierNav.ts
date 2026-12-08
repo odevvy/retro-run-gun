@@ -2,6 +2,7 @@ import type Phaser from 'phaser';
 import type { BuiltLevel } from '../levels/types';
 import {
   ENEMY_JUMP_VY,
+  ENEMY_FORCE_UNSTICK_MS,
   ENEMY_MAX_PIT_TILES,
   ENEMY_MAX_STEP_UP,
   ENEMY_RETREAT_MS,
@@ -77,10 +78,23 @@ function standingOnPlank(sprite: Phaser.Physics.Arcade.Sprite, level: BuiltLevel
   return Math.abs(feet - plank) <= GROUND_EPS + 4;
 }
 
-/** Solid # lip one tile up in the travel direction (not one-way catwalks). */
-function solidStepBetween(level: BuiltLevel, fromCol: number, dir: number): number | null {
-  const here = solidY(level, fromCol);
-  const ahead = solidY(level, fromCol + dir);
+/** Top walk surface at a column: lowest of solid # or one-way `=`. */
+function walkSurfaceY(level: BuiltLevel, c: number): number | null {
+  const solid = solidY(level, c);
+  const plank = plankY(level, c);
+  if (solid === null) {
+    return plank;
+  }
+  if (plank === null) {
+    return solid;
+  }
+  return Math.min(solid, plank);
+}
+
+/** Rise onto the next tile when chasing (solid or plank). */
+function stepUpBetween(level: BuiltLevel, fromCol: number, dir: number): number | null {
+  const here = walkSurfaceY(level, fromCol);
+  const ahead = walkSurfaceY(level, fromCol + dir);
   if (here === null || ahead === null) {
     return null;
   }
@@ -100,14 +114,14 @@ function nearSolidLip(spriteX: number, fromCol: number, dir: number): boolean {
 
 /** Pit with solid landing on the far side, similar height. */
 function pitCrossAhead(level: BuiltLevel, fromCol: number, dir: number): boolean {
-  const here = solidY(level, fromCol);
+  const here = walkSurfaceY(level, fromCol);
   if (here === null) {
     return false;
   }
   let gap = 0;
   for (let i = 1; i <= ENEMY_MAX_PIT_TILES; i += 1) {
     const c = fromCol + dir * i;
-    const land = solidY(level, c);
+    const land = walkSurfaceY(level, c);
     if (land !== null) {
       const dy = Math.abs(here - land);
       return gap > 0 && dy <= ENEMY_MAX_STEP_UP;
@@ -118,8 +132,8 @@ function pitCrossAhead(level: BuiltLevel, fromCol: number, dir: number): boolean
 }
 
 function pitAhead(level: BuiltLevel, fromCol: number, dir: number): boolean {
-  const next = solidY(level, fromCol + dir);
-  const here = solidY(level, fromCol);
+  const next = walkSurfaceY(level, fromCol + dir);
+  const here = walkSurfaceY(level, fromCol);
   return here !== null && next === null;
 }
 
@@ -154,6 +168,22 @@ function state(sprite: Phaser.Physics.Arcade.Sprite, time: number): NavState {
     states.set(sprite, nav);
   }
   return nav;
+}
+
+/** Proof: nav mode and timers for a chase soldier. */
+export function soldierNavSnapshot(
+  sprite: Phaser.Physics.Arcade.Sprite,
+  time: number,
+): { mode: NavMode; stuckMs: number; jumpLockedMs: number } {
+  const nav = states.get(sprite);
+  if (!nav) {
+    return { mode: 'chase', stuckMs: 0, jumpLockedMs: 0 };
+  }
+  return {
+    mode: nav.mode,
+    stuckMs: Math.max(0, time - nav.stuckSince),
+    jumpLockedMs: Math.max(0, nav.jumpLockUntil - time),
+  };
 }
 
 export function resetSoldierNavMetrics(): SoldierNavMetrics {
@@ -208,7 +238,7 @@ export function updateSoldierNav(
   if (onGround && time >= nav.jumpLockUntil && nav.mode === 'chase') {
     const blocked =
       (chaseDir > 0 && body.blocked.right) || (chaseDir < 0 && body.blocked.left);
-    const rise = solidStepBetween(level, fromCol, chaseDir);
+    const rise = stepUpBetween(level, fromCol, chaseDir);
 
     if (rise !== null && (blocked || nearSolidLip(sprite.x, fromCol, chaseDir))) {
       body.setVelocityY(ENEMY_JUMP_VY);
@@ -230,7 +260,7 @@ export function updateSoldierNav(
     }
 
     const onPlank = standingOnPlank(sprite, level);
-    const hereSurf = solidY(level, fromCol) ?? plankY(level, fromCol) ?? feetY(sprite);
+    const hereSurf = walkSurfaceY(level, fromCol) ?? feetY(sprite);
     const playerBelow = playerY > feetY(sprite) + 8;
     if (
       playerBelow &&
@@ -243,8 +273,50 @@ export function updateSoldierNav(
     }
   }
 
+  const blockedMove =
+    (moveDir > 0 && body.blocked.right) || (moveDir < 0 && body.blocked.left);
+  if (
+    blockedMove &&
+    onGround &&
+    time >= nav.jumpLockUntil &&
+    childChaseNotStanding(sprite)
+  ) {
+    body.setVelocityY(ENEMY_JUMP_VY);
+    body.setVelocityX(moveDir * speed);
+    nav.jumpLockUntil = time + 420;
+    nav.stuckSince = time;
+    nav.lastX = sprite.x;
+    sprite.setFlipX(moveDir < 0);
+    return;
+  }
+
   body.setVelocityX(moveDir * speed);
   sprite.setFlipX(moveDir < 0);
+
+  const wedged = body.blocked.left && body.blocked.right;
+  const stuckFor = time - nav.stuckSince;
+  const intentButStill =
+    Math.abs(body.velocity.x) > speed * 0.35 && progress < 1;
+  if (
+    onGround &&
+    time >= nav.jumpLockUntil &&
+    childChaseNotStanding(sprite) &&
+    (intentButStill ||
+      (wedged && stuckFor >= ENEMY_STUCK_MS) ||
+      stuckFor >= ENEMY_FORCE_UNSTICK_MS)
+  ) {
+    body.setVelocityY(ENEMY_JUMP_VY);
+    body.setVelocityX(chaseDir * speed);
+    nav.jumpLockUntil = time + 480;
+    nav.stuckSince = time;
+    nav.lastX = sprite.x;
+    nav.mode = 'chase';
+    sprite.setFlipX(chaseDir < 0);
+  }
+}
+
+function childChaseNotStanding(sprite: Phaser.Physics.Arcade.Sprite): boolean {
+  return sprite.getData('stand') !== true;
 }
 
 export function soldierInAir(sprites: readonly Phaser.Physics.Arcade.Sprite[]): boolean {
