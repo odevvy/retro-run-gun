@@ -15,9 +15,10 @@ import {
 } from './level2';
 
 export type LevelTheme = 'jungle' | 'yard';
-export type BossKind = 'walker' | 'gunship';
 
-export type LevelDef = {
+type BossKind = 'walker' | 'gunship';
+
+type LevelDef = {
   index: 1 | 2;
   rows: () => readonly string[];
   flyers: readonly FlyerTrigger[];
@@ -29,7 +30,7 @@ export type LevelDef = {
   soldierSpeed: number;
 };
 
-export const LEVEL_DEFS: readonly [LevelDef, LevelDef] = [
+const LEVEL_DEFS: readonly [LevelDef, LevelDef] = [
   {
     index: 1,
     rows: level1Rows,
@@ -53,8 +54,6 @@ export const LEVEL_DEFS: readonly [LevelDef, LevelDef] = [
     soldierSpeed: LEVEL2_SOLDIER_SPEED,
   },
 ];
-
-export const LEVEL_COUNT = LEVEL_DEFS.length;
 
 export function levelDef(index: 1 | 2): LevelDef {
   const def = LEVEL_DEFS[index - 1];

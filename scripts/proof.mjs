@@ -298,11 +298,7 @@ async function main() {
     await pageL2.waitForTimeout(280);
     await shot(pageL2, '18-level2-yard.png');
 
-    const arenaX = await pageL2.evaluate(() => {
-      window.__proof.teleportTo(3112);
-      return 3112;
-    });
-    void arenaX;
+    await pageL2.evaluate(() => window.__proof.teleportTo(3112));
     await pageL2.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
     await pageL2.evaluate(() => window.__proof.alignUnderBoss());
     await pageL2.waitForTimeout(200);

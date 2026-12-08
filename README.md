@@ -1,6 +1,6 @@
 # retro-run-gun
 
-Retro pixel-art side-scrolling run-and-gun. TypeScript, Vite, and Phaser 3 with arcade physics. The view is 384×216. Level 1 is a jungle outpost about nine screens wide: steps, platforms, three pits, drones, and a walker at the end.
+Retro pixel-art side-scrolling run-and-gun. TypeScript, Vite, and Phaser 3 with arcade physics. The view is 384×216. A two-level campaign: jungle outpost (nine screens, walker boss) then an industrial yard (gunship boss). Flyers appear in level 2.
 
 ## Run
 
@@ -25,11 +25,11 @@ Open http://127.0.0.1:5173
 
 The pistol is always carried, with infinite reserve: 7 rounds, about three shots a second, one second to reload. The AK47 and the minigun are pickups on the level. Touching one equips it. The HUD shows the gun name and ammo. An empty AK47 reserve or an empty minigun belt drops that gun and returns the pistol. You cannot fire while reloading.
 
-You have 3 hearts. Touching a soldier or a drone costs one, knocks you back, and blinks you for about a second. An enemy shot does the same. Falling into a pit costs a heart and puts you back on the last ground you stood on. The last heart ends the run.
+You have 5 hearts. Touching a soldier or a scout drone costs one, knocks you back, and blinks you for about a second. An enemy shot does the same. Falling into a pit costs a heart and puts you back on the last ground you stood on. The last heart ends the run.
 
-A soldier falls on the second bullet and that kill adds 100 points. The first hit flashes them white and shoves them two pixels along the bullet. Runners come in as you reach them. A couple of soldiers stay on the platforms. Drones fly in from the side, bob, and sometimes dive. They take two hits and are worth 150 points. Jump, or stand on a plank, to shoot them.
+A soldier falls on the second bullet and that kill adds 100 points. The first hit flashes them white and shoves them two pixels along the bullet. Runners come in as you reach them. A couple of soldiers stay on the platforms. Level 2 adds drones that fly in from the side, bob, and sometimes dive; they take two hits and are worth 150 points.
 
-The last screen is an arena. The view locks when you step in. The walker there has its own health bar and flashes before it attacks: a slow shot you can jump, a three-shot spread, and two soldiers. At half health it speeds up. Beating it adds 5000 points and shows `LEVEL CLEAR`. The pistol is enough.
+Each level ends in a sealed arena. The view locks when you step in. Level 1’s walker flashes before it attacks, then fires a slow shot, a spread, and summons soldiers. Beating it shows **LEVEL 2** and carries money and guns forward. Level 2’s gunship patrols overhead with bursts, bombs, and drones. Beating it shows **YOU WIN**.
 
 ## Build
 

@@ -23,6 +23,8 @@ Phaser 3.90, TypeScript, and Vite. The view is 384×216 with arcade physics. Pla
 - `src/juice/juiceConfig.ts` — shake and flash strengths
 - `src/juice/juiceFx.ts` — muzzle flash, casings, camera shake, hit-stop
 - `src/pixelText.ts` — 3×5 glyphs for the HUD and cards
+- `src/textures/weaponChestTextures.ts` — 12×8 AK/minigun chest pixel maps
+- `src/pickups/homingLoot.ts` — coin and heart homing texture keys
 - `src/proofHook.ts` — `?proof=1` teleport API, absent in normal play
 - `src/scenes/PlayScene.ts` — two-level campaign, guns, soldiers, drones, bosses
 - `src/enemies/flyer.ts` — scout drones: sine bob, a dive, two hits
@@ -51,7 +53,7 @@ Level 1 boss defeat shows **LEVEL 2** (hearts refill; money, guns, ammo, upgrade
 
 - View `384×216`. Run `200`. Jump velocity `-360`. Gravity `1300`. Early-release jump cut `0.45`.
 - Guns live in `src/weapons.ts`. Pistol: mag `7`, cooldown `300` ms, reload `1000` ms, infinite reserve, no spread. AK47: full auto `100` ms, mag `30`, reload `1500` ms, reserve `120`, spread `2` px. Minigun: spin `400` ms, then `50` ms, belt `300`, run scale `0.75` while firing.
-- Player hearts `5` (`src/tuning.ts`). ~`15%` of soldier/drone kills drop a homing heart (`HEART_DROP_CHANCE`); bosses always drop one. Hearts and coin homing share the same pop-and-home path. Level `H` packs bob in place. Per-level ground soldiers: level 1 `2` hits / `56` px/s; level 2 `3` hits / `67` px/s (`level1.ts`, `level2.ts`, `catalog.ts`). Soldier jump and stuck knobs in `tuning.ts`. Kill score `100`. Drone hits `2`, score `150`. Walker: `40` HP, `5000` score, `10` coin burst. Gunship: `50` HP, `8000` score, `16` coin burst; patrol, five-shot burst, ground bomb, two drones; faster patterns at half health. Boss and player rounds stop on solid terrain (one-ways included for boss bolts and bombs). Coin value `8`.
+- Player hearts `5` (`src/tuning.ts`). ~`15%` of soldier/drone kills drop a homing heart (`HEART_DROP_CHANCE`); bosses always drop one. Hearts and coin homing share the same pop-and-home path. Level `H` packs bob in place. Weapon chests (`A` / `M`) sit static on the ground. Per-level ground soldiers: level 1 `2` hits / `56` px/s; level 2 `3` hits / `67` px/s (`level1.ts`, `level2.ts`, `catalog.ts`). Soldier jump and stuck knobs in `tuning.ts`. Kill score `100`. Drone hits `2`, score `150`. Walker: `40` HP, `5000` score, `10` coin burst. Gunship: `50` HP, `8000` score, `16` coin burst; patrol, five-shot burst, ground bomb, two drones; faster patterns at half health. Boss and player rounds stop on solid terrain (one-ways included for boss bolts and bombs). Coin value `8`.
 
 ## Controls
 
@@ -63,4 +65,4 @@ English names and comments. Strict TypeScript. Textures and SFX generated in cod
 
 ## Proof
 
-`npm run proof` opens `/?proof=1`, exercises level 1, captures the level 2 card after `toExit()`, then `/?proof=1&level=2` for yard and gunship boss shots (`18-`, `19-`, `20-`). `window.__proof.teleportTo(x)` stands on the ground at that x. `toExit()` finishes the current level (advance or win card). `bossReady` and `bossTelegraph` gate boss screenshots.
+`npm run proof` opens `/?proof=1`, exercises level 1 (including chest shots `33-` / `34-`), captures the level 2 card after `toExit()`, then `/?proof=1&level=2` for yard and gunship boss shots (`18-`–`24-`). `window.__proof.teleportTo(x)` stands on the ground at that x. `toExit()` finishes the current level (advance or win card). `bossReady` and `bossTelegraph` gate boss screenshots.

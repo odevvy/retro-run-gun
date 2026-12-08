@@ -3,8 +3,8 @@ import type { BossArena } from '../levels/types';
 import type { BossController } from './bossController';
 
 const TEX = 'gunship-boss';
-export const GUNSHIP_W = 52;
-export const GUNSHIP_H = 28;
+const GUNSHIP_W = 52;
+const GUNSHIP_H = 28;
 
 const MAX_HP = 50;
 const SCORE = 8000;
