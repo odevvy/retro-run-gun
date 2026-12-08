@@ -14,6 +14,8 @@ export const HEART_FULL_SCORE_BONUS = 25;
 export const LEVEL2_START_CREDITS = 3;
 /** Invulnerability after spending a credit (ms). */
 export const CREDIT_RESPAWN_INVULN_MS = 2000;
+/** Center banner duration after spending a credit (ms). */
+export const CREDIT_CONTINUE_BANNER_MS = 1500;
 
 /** Ground soldiers and arena summons (−30% from the original 80 px/s). */
 export const ENEMY_SPEED = 56;

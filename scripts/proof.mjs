@@ -1,4 +1,4 @@
-import { spawn } from 'node:child_process';
+import { execSync, spawn } from 'node:child_process';
 import { access, mkdir, stat, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
@@ -98,6 +98,9 @@ async function main() {
     console.log('dist/ is missing, running the build first.');
     await run('npm', ['run', 'build']);
   }
+
+  console.log('level climb check…');
+  execSync('npx --yes tsx scripts/check-level-climbs.ts', { stdio: 'inherit' });
 
   preview = spawn(
     'npm',
@@ -341,8 +344,30 @@ async function main() {
       window.__proof.setHealth(1);
       window.__proof.forceLethalDamage();
     });
-    await pageCredits.waitForTimeout(450);
+    await pageCredits.waitForTimeout(220);
     await shot(pageCredits, '36-credit-respawn.png');
+
+    await pageCredits.evaluate(() => {
+      window.__proof.grantWeapon('minigun');
+      window.__proof.equipWeapon('minigun');
+      window.__proof.setCredits(2);
+      window.__proof.setHealth(1);
+      window.__proof.forceLethalDamage();
+    });
+    await pageCredits.waitForTimeout(350);
+    await shot(pageCredits, '38-credit-keeps-weapons.png');
+
+    const pageStep = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    pageStep.on('pageerror', (error) => {
+      pageErrors.push(error instanceof Error ? error.message : String(error));
+    });
+    await pageStep.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
+    await pageStep.waitForFunction(() => '__proof' in window, { timeout: 10000 });
+    await pageStep.click('canvas');
+    await pageStep.evaluate(() => window.__proof.teleportTo(2144));
+    await pageStep.waitForTimeout(280);
+    await shot(pageStep, '39-level2-step-fixed.png');
+    await pageStep.close();
 
     const pageGameOver = await browser.newPage({ viewport: { width: 1152, height: 648 } });
     pageGameOver.on('pageerror', (error) => {

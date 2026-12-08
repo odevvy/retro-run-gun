@@ -37,6 +37,8 @@ export type ProofControls = {
   creditsRemaining(): number;
   /** Spend a heart and apply lethal damage (credit continue or game over). */
   forceLethalDamage(): void;
+  grantWeapon(id: 'ak47' | 'minigun'): void;
+  equipWeapon(id: 'ak47' | 'minigun' | 'deagle'): void;
   teleportToPreBossHealthPack(): void;
   /** Proof: collect the rightmost health pack. */
   forceCollectHealthPack(): void;
