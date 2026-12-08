@@ -4,6 +4,12 @@ export type ProofControls = {
   teleportTo(x: number): void;
   /** Stand on the exit so the clear card can show. */
   toExit(): void;
+  /** Add run money without collecting a coin. */
+  addMoney(amount: number): void;
+  /** Open or close the upgrade menu. */
+  toggleMenu(): void;
+  /** Spawn coins like an enemy death at the player. */
+  dropCoins(): void;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };
