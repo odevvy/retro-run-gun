@@ -32,6 +32,7 @@ import { buildLevel } from '../levels/buildLevel';
 import { level1Rows } from '../levels/level1';
 import type { BuiltLevel, Rect, SpawnPoint } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
+import { attachProofHook } from '../proofHook';
 
 type OverlapTarget =
   | Phaser.Types.Physics.Arcade.GameObjectWithBody
@@ -154,6 +155,14 @@ export class PlayScene extends Phaser.Scene {
     camera.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       camera.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
+    });
+    attachProofHook({
+      teleportTo: (x) => {
+        this.proofTeleport(x, null);
+      },
+      toExit: () => {
+        this.proofTeleport(this.level.exit.x, this.level.exit.y);
+      },
     });
   }
 
@@ -426,6 +435,48 @@ export class PlayScene extends Phaser.Scene {
 
     this.physics.add.collider(this.player, solids);
     this.physics.add.collider(this.player, oneWays);
+  }
+
+  /**
+   * Proof-only placement. `feet` is the surface y, or null to use the
+   * solid ground in that column. The camera jumps there so a screenshot
+   * does not wait on the follow lerp.
+   */
+  private proofTeleport(x: number, feet: number | null): void {
+    const clamped = Phaser.Math.Clamp(Math.round(x), 16, this.level.width - 16);
+    const col = Phaser.Math.Clamp(
+      Math.floor(clamped / 16),
+      0,
+      this.level.surfaceY.length - 1,
+    );
+    const surface = feet ?? this.proofSurface(col);
+    const y = surface - 12;
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.reset(clamped, y);
+    }
+    this.safeX = clamped;
+    this.safeY = y;
+    const maxScroll = Math.max(0, this.level.width - GAME_WIDTH);
+    this.cameras.main.scrollX = Phaser.Math.Clamp(clamped - GAME_WIDTH / 2, 0, maxScroll);
+  }
+
+  private proofSurface(col: number): number {
+    const direct = this.level.surfaceY[col];
+    if (typeof direct === 'number') {
+      return direct;
+    }
+    for (let distance = 1; distance < this.level.surfaceY.length; distance += 1) {
+      const left = this.level.surfaceY[col - distance];
+      const right = this.level.surfaceY[col + distance];
+      if (typeof left === 'number') {
+        return left;
+      }
+      if (typeof right === 'number') {
+        return right;
+      }
+    }
+    return this.level.player.y;
   }
 
   private bindKeys(): void {

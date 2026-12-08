@@ -30,4 +30,7 @@ A soldier falls on the second pistol hit and that kill adds 100 points. The firs
 
 ```bash
 npm run build
+npm run proof
 ```
+
+`npm run proof` serves the build and writes four screenshots to `proof/`. Set `PROOF_DIR` to choose another folder.
