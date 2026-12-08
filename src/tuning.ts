@@ -3,6 +3,12 @@
  */
 
 export const MAX_HEALTH = 5;
+/** Chance a soldier or drone kill also drops a homing heart. */
+export const HEART_DROP_CHANCE = 0.15;
+/** Hearts restored by drops and level packs. */
+export const HEART_HEAL_AMOUNT = 1;
+/** Score when a heart is picked at full health. */
+export const HEART_FULL_SCORE_BONUS = 25;
 
 /** Ground soldiers and arena summons (−30% from the original 80 px/s). */
 export const ENEMY_SPEED = 56;

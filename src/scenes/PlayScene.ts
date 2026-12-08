@@ -44,6 +44,7 @@ import { levelDef, type LevelTheme } from '../levels/catalog';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
+import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
   WEAPON_ORDER,
@@ -52,6 +53,11 @@ import {
   type WeaponAmmo,
   type WeaponId,
 } from '../weapons';
+import {
+  HEART_DROP_CHANCE,
+  HEART_FULL_SCORE_BONUS,
+  HEART_HEAL_AMOUNT,
+} from '../tuning';
 import { GameSfx } from '../audio/gameSfx';
 import { JUICE } from '../juice/juiceConfig';
 import { JuiceFx } from '../juice/juiceFx';
@@ -161,7 +167,9 @@ export class PlayScene extends Phaser.Scene {
   /** True while J or X is held. Read by movement before the weapon step. */
   private fireHeld = false;
   private pickups: Phaser.Physics.Arcade.Sprite[] = [];
-  private coins!: Phaser.Physics.Arcade.Group;
+  private homingLoot!: Phaser.Physics.Arcade.Group;
+  private healthPackSprites: Phaser.Physics.Arcade.Sprite[] = [];
+  private heartsFlashLeft = 0;
   private money = 0;
   private upgrades = new Map<WeaponId, UpgradeLevels>();
   private menuOpen = false;
@@ -234,7 +242,8 @@ export class PlayScene extends Phaser.Scene {
     this.juice.create();
     this.createWeapon();
     this.wireBulletTerrain(solids);
-    this.createCoins();
+    this.createHomingLoot();
+    this.createHealthPacks();
     this.createUpgradeMenu();
     this.createEnemies(solids, oneWays);
     this.createFlyers();
@@ -293,6 +302,28 @@ export class PlayScene extends Phaser.Scene {
       alignUnderBoss: () => {
         this.proofTeleport(this.boss.sprite.x, null);
       },
+      spawnHomingHeart: () => {
+        this.spawnHomingLoot('heart', this.player.x + 40, this.player.y - 10);
+      },
+      setHealth: (hearts) => {
+        this.health = Phaser.Math.Clamp(Math.floor(hearts), 0, MAX_HEALTH);
+        this.refreshHud();
+      },
+      playerHealth: () => this.health,
+      teleportToPreBossHealthPack: () => {
+        const pack = [...this.level.healthPacks].sort((a, b) => a.x - b.x).at(-1);
+        if (pack) {
+          this.proofTeleport(pack.x, null);
+        }
+      },
+      forceCollectHealthPack: () => {
+        const sprite = [...this.healthPackSprites]
+          .filter((s) => s.active)
+          .sort((a, b) => b.x - a.x)[0];
+        if (sprite) {
+          this.collectHealthPack(sprite);
+        }
+      },
       refillHearts: () => {
         this.health = MAX_HEALTH;
         this.gameOver = false;
@@ -308,7 +339,12 @@ export class PlayScene extends Phaser.Scene {
 
   update(time: number, delta: number): void {
     this.juice.update(delta);
-    this.updateCoins(time, delta);
+    this.updateHomingLoot(time, delta);
+    this.updateHealthPacks();
+    if (this.heartsFlashLeft > 0) {
+      this.heartsFlashLeft = Math.max(0, this.heartsFlashLeft - delta);
+      this.refreshHud();
+    }
 
     if (this.gameOver || this.levelClear) {
       this.pollRestart();
@@ -631,6 +667,26 @@ export class PlayScene extends Phaser.Scene {
     g.fillStyle(0xfff3b0);
     g.fillRect(2, 2, 2, 1);
     g.generateTexture('coin', 6, 6);
+    g.clear();
+
+    g.fillStyle(0xe23d3d);
+    g.fillRect(1, 0, 2, 1);
+    g.fillRect(4, 0, 2, 1);
+    g.fillRect(0, 1, 7, 2);
+    g.fillRect(1, 3, 5, 1);
+    g.fillRect(2, 4, 3, 1);
+    g.fillRect(3, 5, 1, 1);
+    g.generateTexture('heart-drop', 7, 6);
+    g.clear();
+
+    g.fillStyle(0xffffff, 1);
+    g.fillRect(1, 0, 6, 8);
+    g.fillStyle(0xe23d3d, 1);
+    g.fillRect(2, 1, 4, 1);
+    g.fillRect(1, 2, 6, 3);
+    g.fillRect(2, 5, 4, 1);
+    g.fillRect(3, 6, 2, 1);
+    g.generateTexture('heart-pack', 8, 8);
     g.clear();
 
     g.fillStyle(0xf2d56b);
@@ -1422,8 +1478,10 @@ export class PlayScene extends Phaser.Scene {
     this.hud.clear();
     drawPixelText(this.hud, label, 6, 6, 0xf4f4f4);
     const heartsX = 8 + pixelTextWidth(label);
+    const heartFlash =
+      this.heartsFlashLeft > 0 && Math.floor(this.time.now / 80) % 2 === 0;
     for (let i = 0; i < MAX_HEALTH; i += 1) {
-      this.drawHeart(heartsX + i * 9, 5, i < this.health);
+      this.drawHeart(heartsX + i * 9, 5, i < this.health, heartFlash);
     }
     const scoreLabel = `SCORE ${this.score}`;
     drawPixelText(
@@ -1451,8 +1509,14 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** 7×6 heart. Filled while that heart remains, dim once it is lost. */
-  private drawHeart(x: number, y: number, filled: boolean): void {
-    this.hud.fillStyle(filled ? 0xe23d3d : 0x3a2c32, 1);
+  private drawHeart(x: number, y: number, filled: boolean, flash = false): void {
+    let color = filled ? 0xe23d3d : 0x3a2c32;
+    if (flash && filled) {
+      color = 0xffffff;
+    } else if (flash && !filled) {
+      color = 0x8fce62;
+    }
+    this.hud.fillStyle(color, 1);
     this.hud.fillRect(x + 1, y, 2, 1);
     this.hud.fillRect(x + 4, y, 2, 1);
     this.hud.fillRect(x, y + 1, 7, 2);
@@ -1560,6 +1624,8 @@ export class PlayScene extends Phaser.Scene {
     this.arenaLocked = false;
     this.endCard = 'none';
     this.soldierNavMetrics = resetSoldierNavMetrics();
+    this.heartsFlashLeft = 0;
+    this.healthPackSprites = [];
     this.levelIndex = 1;
     this.theme = 'jungle';
     this.bossBarLabel = 'WALKER';
@@ -1724,7 +1790,12 @@ export class PlayScene extends Phaser.Scene {
   /** Score, coins, and anything else that should run on every enemy kill. */
   private onEnemyDeath(enemy: Phaser.Physics.Arcade.Sprite): void {
     const burst = readCount(enemy, 'coinBurst', 1);
-    this.dropCoinBurst(enemy.x, enemy.y - 8, burst);
+    const x = enemy.x;
+    const y = enemy.y - 8;
+    this.dropCoinBurst(x, y, burst);
+    if (Math.random() < HEART_DROP_CHANCE) {
+      this.spawnHomingLoot('heart', x, y);
+    }
   }
 
   /** Any enemy type should call this once its health reaches zero. */
@@ -1818,7 +1889,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.menuOpen) {
       this.toggleUpgradeMenu();
     }
-    this.settleCoins();
+    this.settleHomingLoot();
     this.gameOver = true;
     this.invulnLeft = 0;
     this.knockbackLeft = 0;
@@ -1851,7 +1922,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.menuOpen) {
       this.toggleUpgradeMenu();
     }
-    this.settleCoins();
+    this.settleHomingLoot();
     this.levelClear = true;
     this.invulnLeft = 0;
     this.knockbackLeft = 0;
@@ -2125,6 +2196,7 @@ export class PlayScene extends Phaser.Scene {
       onDefeated: (points: number) => {
         const burst = def.boss === 'gunship' ? BOSS_GUNSHIP_COIN_BURST : BOSS_COIN_BURST;
         this.dropCoinBurst(this.boss.sprite.x, this.boss.sprite.y, burst);
+        this.spawnHomingLoot('heart', this.boss.sprite.x, this.boss.sprite.y - 4);
         this.score += points;
         this.refreshHud();
         this.finishLevel();
@@ -2441,12 +2513,72 @@ export class PlayScene extends Phaser.Scene {
     camera.scrollY = Math.round(this.camScrollY);
   }
 
-  private createCoins(): void {
-    this.coins = this.physics.add.group({
-      defaultKey: 'coin',
-      maxSize: 48,
+  private createHomingLoot(): void {
+    this.homingLoot = this.physics.add.group({
+      maxSize: 56,
       allowGravity: false,
     });
+  }
+
+  private createHealthPacks(): void {
+    for (const pack of this.level.healthPacks) {
+      const sprite = this.physics.add.sprite(pack.x, pack.y, 'heart-pack');
+      sprite.setDepth(3);
+      sprite.setData('baseY', pack.y);
+      const body = sprite.body;
+      if (body instanceof Phaser.Physics.Arcade.Body) {
+        body.setAllowGravity(false);
+        body.setSize(10, 10, true);
+      }
+      this.physics.add.overlap(this.player, sprite, () => {
+        this.collectHealthPack(sprite);
+      });
+      this.healthPackSprites.push(sprite);
+    }
+  }
+
+  private updateHealthPacks(): void {
+    if (this.gameOver || this.levelClear) {
+      return;
+    }
+    const t = this.time.now;
+    for (const sprite of this.healthPackSprites) {
+      if (!sprite.active) {
+        continue;
+      }
+      const baseY = readCount(sprite, 'baseY', sprite.y);
+      const y = baseY + Math.sin(t / 220) * 2;
+      sprite.y = y;
+      const body = sprite.body;
+      if (body instanceof Phaser.Physics.Arcade.Body) {
+        body.reset(sprite.x, y);
+      }
+      const dx = Math.abs(this.player.x - sprite.x);
+      const dy = Math.abs(this.player.y + 4 - sprite.y);
+      if (dx < 16 && dy < 40) {
+        this.collectHealthPack(sprite);
+      }
+    }
+  }
+
+  private collectHealthPack(sprite: Phaser.Physics.Arcade.Sprite): void {
+    if (!sprite.active || this.gameOver || this.levelClear) {
+      return;
+    }
+    sprite.disableBody(true, true);
+    sprite.setVisible(false);
+    this.grantHeart(HEART_HEAL_AMOUNT);
+  }
+
+  private grantHeart(amount: number): void {
+    if (this.health >= MAX_HEALTH) {
+      this.score += HEART_FULL_SCORE_BONUS;
+    } else {
+      this.health = Math.min(MAX_HEALTH, this.health + amount);
+      this.heartsFlashLeft = 320;
+    }
+    this.sfx.play('heal');
+    this.refreshHud();
   }
 
   private dropCoinBurst(x: number, y: number, count: number): void {
@@ -2454,21 +2586,25 @@ export class PlayScene extends Phaser.Scene {
     for (let i = 0; i < n; i += 1) {
       const spread = (i - (n - 1) / 2) * 5;
       const lift = (i % 2) * -3;
-      this.spawnCoin(x + spread, y + lift);
+      this.spawnHomingLoot('coin', x + spread, y + lift);
     }
   }
 
-  private spawnCoin(x: number, y: number): void {
-    const spawned = this.coins.get(x, y, 'coin') as Phaser.GameObjects.GameObject | null;
+  private spawnHomingLoot(kind: HomingLootKind, x: number, y: number): void {
+    const tex = HOMING_TEXTURE[kind];
+    const spawned = this.homingLoot.get(x, y, tex) as Phaser.GameObjects.GameObject | null;
     if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
       return;
     }
     const now = this.time.now;
     spawned.setDepth(3);
     spawned.setAlpha(1);
+    spawned.setData('kind', kind);
     spawned.setData('spawned', now);
-    spawned.setData('value', COIN_VALUE);
     spawned.setData('speed', COIN_HOME_SPEED_START);
+    if (kind === 'coin') {
+      spawned.setData('value', COIN_VALUE);
+    }
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
     if (body instanceof Phaser.Physics.Arcade.Body) {
@@ -2477,12 +2613,17 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private collectCoin(coin: Phaser.Physics.Arcade.Sprite): void {
-    if (!coin.active) {
+  private collectHomingLoot(loot: Phaser.Physics.Arcade.Sprite): void {
+    if (!loot.active) {
       return;
     }
-    this.money += readCount(coin, 'value', COIN_VALUE);
-    coin.disableBody(true, true);
+    const kind = loot.getData('kind') as HomingLootKind | undefined;
+    loot.disableBody(true, true);
+    if (kind === 'heart') {
+      this.grantHeart(HEART_HEAL_AMOUNT);
+      return;
+    }
+    this.money += readCount(loot, 'value', COIN_VALUE);
     this.sfx.play('coin');
     this.refreshHud();
     if (this.menuOpen) {
@@ -2490,16 +2631,16 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  /** Game over and level clear skip the homing tween; money still lands. */
-  private settleCoins(): void {
-    for (const child of this.coins.getChildren()) {
+  /** Game over and level clear skip the homing tween; loot still lands. */
+  private settleHomingLoot(): void {
+    for (const child of this.homingLoot.getChildren()) {
       if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
-        this.collectCoin(child);
+        this.collectHomingLoot(child);
       }
     }
   }
 
-  private updateCoins(time: number, delta: number): void {
+  private updateHomingLoot(time: number, delta: number): void {
     if (this.gameOver || this.levelClear) {
       return;
     }
@@ -2507,7 +2648,7 @@ export class PlayScene extends Phaser.Scene {
     const targetX = this.player.x;
     const targetY = this.player.y - 4;
 
-    for (const child of this.coins.getChildren()) {
+    for (const child of this.homingLoot.getChildren()) {
       if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
         continue;
       }
@@ -2528,7 +2669,7 @@ export class PlayScene extends Phaser.Scene {
       const dy = targetY - child.y;
       const dist = Math.hypot(dx, dy);
       if (dist < 8) {
-        this.collectCoin(child);
+        this.collectHomingLoot(child);
         continue;
       }
 

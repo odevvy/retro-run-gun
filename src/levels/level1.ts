@@ -11,6 +11,7 @@
  * `S` runner soldier, same
  * `G` soldier who stands on that surface
  * `A` AK47 pickup  `M` minigun pickup
+ * `H` health pack (+1 heart, walk to collect)
  * `E` exit marker. The arena boss clears the level, not this tile.
  *
  * Flyers and the closing arena are data under the screens. Another level
@@ -76,7 +77,7 @@ const SCREENS: readonly (readonly string[])[] = [
     EMPTY,
     EMPTY,
     '.......========.........',
-    '...S..............A.....',
+    '...S....H.........A.....',
     '#########....###########',
     '#########....###########',
     '#########....###########',
@@ -115,8 +116,8 @@ const SCREENS: readonly (readonly string[])[] = [
     EMPTY,
     EMPTY,
     EMPTY,
-    EMPTY,
     '####....................',
+    '...H....................',
     '########........########',
     '########...S....########',
     HASH,
@@ -138,7 +139,7 @@ const SCREENS: readonly (readonly string[])[] = [
   // Yard. Crates, planks, two runners, and the minigun before the arena.
   screen([
     EMPTY,
-    EMPTY,
+    '........H...............',
     '...........###.=====....',
     '#####..S.M.###....S.....',
     HASH,

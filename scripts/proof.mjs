@@ -175,6 +175,21 @@ async function main() {
     await page.waitForTimeout(180);
     await shot(page, '07-coins-drop.png');
 
+    await page.evaluate(() => window.__proof.setHealth(3));
+    await page.evaluate(() => window.__proof.spawnHomingHeart());
+    await page.waitForTimeout(320);
+    await shot(page, '25-heart-homing.png');
+    await page.waitForTimeout(400);
+    await page.evaluate(() => {
+      window.__proof.setHealth(3);
+      window.__proof.teleportToPreBossHealthPack();
+    });
+    await page.waitForTimeout(200);
+    await page.evaluate(() => window.__proof.forceCollectHealthPack());
+    await page.waitForTimeout(120);
+    await shot(page, '26-health-pack.png');
+    await page.evaluate(() => window.__proof.refillHearts());
+
     await page.evaluate(() => {
       window.__proof.addMoney(200);
     });

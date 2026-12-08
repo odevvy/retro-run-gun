@@ -29,6 +29,12 @@ export type PickupPoint = {
   id: PickupId;
 };
 
+/** Static +1 heart. Center of the floating icon tile. */
+export type HealthPackPoint = {
+  x: number;
+  y: number;
+};
+
 export type BuiltLevel = {
   width: number;
   height: number;
@@ -39,6 +45,7 @@ export type BuiltLevel = {
   pits: Rect[];
   spawns: SpawnPoint[];
   pickups: PickupPoint[];
+  healthPacks: HealthPackPoint[];
   /** Feet of the exit marker. */
   exit: { x: number; y: number };
   /** Feet of the player start. */

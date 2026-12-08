@@ -41,7 +41,7 @@ Phaser 3.90, TypeScript, and Vite. The view is 384×216 with arcade physics. Pla
 
 ## Levels
 
-Each level is screens of 24 columns. Each screen body is 10 rows; six sky rows are added above. Tiles are 16px. `.` empty, `#` solid, `=` one-way plank (steel catwalk on level 2), `P` start, `S` runner, `G` soldier who stays put, `A` AK47, `M` minigun, `E` exit marker. `buildLevel` checks the grid. `levelDef(index)` in `catalog.ts` picks rows, `LEVELn_FLYERS`, arena, theme, and boss. Level 1 has no flyers. Level 2 is the first level with drones. The last screen of each level is a sealed boss arena.
+Each level is screens of 24 columns. Each screen body is 10 rows; six sky rows are added above. Tiles are 16px. `.` empty, `#` solid, `=` one-way plank (steel catwalk on level 2), `P` start, `S` runner, `G` soldier who stays put, `A` AK47, `M` minigun, `H` health pack, `E` exit marker. `buildLevel` checks the grid. `levelDef(index)` in `catalog.ts` picks rows, `LEVELn_FLYERS`, arena, theme, and boss. Level 1 has no flyers. Level 2 is the first level with drones. The last screen of each level is a sealed boss arena.
 
 ## Campaign flow
 
@@ -51,7 +51,7 @@ Level 1 boss defeat shows **LEVEL 2** (hearts refill; money, guns, ammo, upgrade
 
 - View `384×216`. Run `200`. Jump velocity `-360`. Gravity `1300`. Early-release jump cut `0.45`.
 - Guns live in `src/weapons.ts`. Pistol: mag `7`, cooldown `300` ms, reload `1000` ms, infinite reserve, no spread. AK47: full auto `100` ms, mag `30`, reload `1500` ms, reserve `120`, spread `2` px. Minigun: spin `400` ms, then `50` ms, belt `300`, run scale `0.75` while firing.
-- Player hearts `5` (`src/tuning.ts`). Per-level ground soldiers: level 1 `2` hits / `56` px/s; level 2 `3` hits / `67` px/s (`level1.ts`, `level2.ts`, `catalog.ts`). Soldier jump and stuck knobs in `tuning.ts`. Kill score `100`. Drone hits `2`, score `150`. Walker: `40` HP, `5000` score, `10` coin burst. Gunship: `50` HP, `8000` score, `16` coin burst; patrol, five-shot burst, ground bomb, two drones; faster patterns at half health. Boss and player rounds stop on solid terrain (one-ways included for boss bolts and bombs). Coin value `8`.
+- Player hearts `5` (`src/tuning.ts`). ~`15%` of soldier/drone kills drop a homing heart (`HEART_DROP_CHANCE`); bosses always drop one. Hearts and coin homing share the same pop-and-home path. Level `H` packs bob in place. Per-level ground soldiers: level 1 `2` hits / `56` px/s; level 2 `3` hits / `67` px/s (`level1.ts`, `level2.ts`, `catalog.ts`). Soldier jump and stuck knobs in `tuning.ts`. Kill score `100`. Drone hits `2`, score `150`. Walker: `40` HP, `5000` score, `10` coin burst. Gunship: `50` HP, `8000` score, `16` coin burst; patrol, five-shot burst, ground bomb, two drones; faster patterns at half health. Boss and player rounds stop on solid terrain (one-ways included for boss bolts and bombs). Coin value `8`.
 
 ## Controls
 

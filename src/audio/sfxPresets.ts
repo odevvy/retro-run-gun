@@ -22,6 +22,7 @@ export type SfxId =
   | 'jump'
   | 'land'
   | 'coin'
+  | 'heal'
   | 'shopOpen'
   | 'shopClose'
   | 'shopBuy'
@@ -138,6 +139,14 @@ export const SFX_PRESETS: Record<SfxId, SfxPreset> = {
     duration: 0.1,
     attack: 0.003,
     gain: 0.1,
+  },
+  heal: {
+    wave: 'triangle',
+    freq0: 360,
+    freq1: 540,
+    duration: 0.14,
+    attack: 0.004,
+    gain: 0.11,
   },
   shopOpen: {
     wave: 'triangle',
