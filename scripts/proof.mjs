@@ -252,7 +252,22 @@ async function main() {
     });
     void arenaX;
     await pageL2.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
+    await pageL2.evaluate(() => window.__proof.alignUnderBoss());
     await pageL2.waitForTimeout(200);
+    await pageL2.keyboard.down('KeyW');
+    await pageL2.keyboard.down('KeyJ');
+    await pageL2.waitForTimeout(140);
+    await shot(pageL2, '23-aim-up.png');
+    for (let i = 0; i < 24; i += 1) {
+      await pageL2.waitForTimeout(100);
+    }
+    await pageL2.waitForFunction(
+      () => window.__proof.bossHp() < window.__proof.bossMaxHp(),
+      { timeout: 10000 },
+    );
+    await shot(pageL2, '24-gunship-upward-hit.png');
+    await pageL2.keyboard.up('KeyJ');
+    await pageL2.keyboard.up('KeyW');
     await shot(pageL2, '19-gunship-arena.png');
     await pageL2.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 8000 });
     await shot(pageL2, '20-gunship-telegraph.png');

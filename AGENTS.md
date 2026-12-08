@@ -51,11 +51,11 @@ Level 1 boss defeat shows **LEVEL 2** (hearts refill; money, guns, ammo, upgrade
 
 - View `384×216`. Run `200`. Jump velocity `-360`. Gravity `1300`. Early-release jump cut `0.45`.
 - Guns live in `src/weapons.ts`. Pistol: mag `7`, cooldown `300` ms, reload `1000` ms, infinite reserve, no spread. AK47: full auto `100` ms, mag `30`, reload `1500` ms, reserve `120`, spread `2` px. Minigun: spin `400` ms, then `50` ms, belt `300`, run scale `0.75` while firing.
-- Player hearts `5` (`src/tuning.ts`). Soldier hits `2`. Soldier speed `56` px/s. Soldier jump and stuck knobs in `tuning.ts` (`ENEMY_JUMP_VY`, pit/step limits, retreat). Kill score `100`. Drone hits `2`, score `150`. Walker: `40` HP, `5000` score, `10` coin burst. Gunship: `50` HP, `8000` score, `16` coin burst; patrol, five-shot burst, ground bomb, two drones; faster patterns at half health. Boss and player rounds stop on solid terrain (one-ways included for boss bolts and bombs). Coin value `8`.
+- Player hearts `5` (`src/tuning.ts`). Per-level ground soldiers: level 1 `2` hits / `56` px/s; level 2 `3` hits / `67` px/s (`level1.ts`, `level2.ts`, `catalog.ts`). Soldier jump and stuck knobs in `tuning.ts`. Kill score `100`. Drone hits `2`, score `150`. Walker: `40` HP, `5000` score, `10` coin burst. Gunship: `50` HP, `8000` score, `16` coin burst; patrol, five-shot burst, ground bomb, two drones; faster patterns at half health. Boss and player rounds stop on solid terrain (one-ways included for boss bolts and bombs). Coin value `8`.
 
 ## Controls
 
-Left/Right or A/D run. Space, W, or Up jumps; release early for a shorter hop. J or X fires. R reloads. Q cycles owned guns. 1–3 select them. M mutes SFX. Tab or U opens upgrades (pauses); Esc/Tab/U closes. Shop: W/S move, J buys. Pit costs a heart and returns you to last solid ground. R or Enter continues after cards or restarts from game over.
+Left/Right or A/D run. **Space** jumps (release early for a shorter hop). **W or Up** aims straight up while held; J or X fires in the aim direction (horizontal or up). R reloads. Q cycles owned guns. 1–3 select them. M mutes SFX. Tab or U opens upgrades (pauses); Esc/Tab/U closes. Shop: W/S move, J buys. Player bullets stop on solid `#` terrain; one-way planks still pass through. Pit costs a heart and returns you to last solid ground. R or Enter continues after cards or restarts from game over.
 
 ## Conventions
 

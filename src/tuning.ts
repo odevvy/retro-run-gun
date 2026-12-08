@@ -6,6 +6,8 @@ export const MAX_HEALTH = 5;
 
 /** Ground soldiers and arena summons (−30% from the original 80 px/s). */
 export const ENEMY_SPEED = 56;
+/** Level 2 yard soldiers (+20%). */
+export const ENEMY_SPEED_L2 = Math.round(ENEMY_SPEED * 1.2);
 
 /** Soldier hop onto solid steps (one tile in both levels). */
 export const ENEMY_JUMP_VY = -292;

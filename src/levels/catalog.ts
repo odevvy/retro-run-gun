@@ -1,6 +1,18 @@
 import type { BossArena, FlyerTrigger } from './types';
-import { LEVEL1_ARENA, LEVEL1_FLYERS, level1Rows } from './level1';
-import { LEVEL2_ARENA, LEVEL2_FLYERS, level2Rows } from './level2';
+import {
+  LEVEL1_ARENA,
+  LEVEL1_FLYERS,
+  LEVEL1_SOLDIER_HITS,
+  LEVEL1_SOLDIER_SPEED,
+  level1Rows,
+} from './level1';
+import {
+  LEVEL2_ARENA,
+  LEVEL2_FLYERS,
+  LEVEL2_SOLDIER_HITS,
+  LEVEL2_SOLDIER_SPEED,
+  level2Rows,
+} from './level2';
 
 export type LevelTheme = 'jungle' | 'yard';
 export type BossKind = 'walker' | 'gunship';
@@ -13,6 +25,8 @@ export type LevelDef = {
   theme: LevelTheme;
   boss: BossKind;
   bossBarLabel: string;
+  soldierHits: number;
+  soldierSpeed: number;
 };
 
 export const LEVEL_DEFS: readonly [LevelDef, LevelDef] = [
@@ -24,6 +38,8 @@ export const LEVEL_DEFS: readonly [LevelDef, LevelDef] = [
     theme: 'jungle',
     boss: 'walker',
     bossBarLabel: 'WALKER',
+    soldierHits: LEVEL1_SOLDIER_HITS,
+    soldierSpeed: LEVEL1_SOLDIER_SPEED,
   },
   {
     index: 2,
@@ -33,6 +49,8 @@ export const LEVEL_DEFS: readonly [LevelDef, LevelDef] = [
     theme: 'yard',
     boss: 'gunship',
     bossBarLabel: 'GUNSHIP',
+    soldierHits: LEVEL2_SOLDIER_HITS,
+    soldierSpeed: LEVEL2_SOLDIER_SPEED,
   },
 ];
 
