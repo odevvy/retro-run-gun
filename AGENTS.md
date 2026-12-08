@@ -14,7 +14,6 @@ Phaser 3.90, TypeScript, and Vite. The view is 384×216 with arcade physics. Pla
 - `index.html` — page shell and pixelated canvas
 - `src/main.ts` — Phaser game config and scale
 - `src/constants.ts` — movement, soldiers, camera, score
-- `src/pixel/` — shared palette, ASCII pixel maps, texture registration at boot
 - `src/weapons.ts` — pistol, AK47, and minigun stats in one table
 - `src/upgrades.ts` — per-gun upgrade levels and effective stats
 - `src/audio/sfxPresets.ts` — procedural SFX preset table
@@ -49,7 +48,7 @@ Left/Right or A/D run. Space, W, or Up jumps; release early for a shorter hop. J
 
 ## Conventions
 
-English names and comments. Strict TypeScript. Sprites, tiles, and SFX are generated in code from pixel maps and a shared palette. One small playable step per PR. Squash-merge into `main` after `npm run build` and `npm run proof` pass, then delete the branch. Record a short video only when the step is about feel (`npm run feel-video` writes a webm under `proof/`).
+English names and comments. Strict TypeScript. Textures and SFX are generated in code. One small playable step per PR. Squash-merge into `main` after `npm run build` and `npm run proof` pass, then delete the branch. Record a short video only when the step is about feel (`npm run feel-video` writes a webm under `proof/`).
 
 ## Proof
 

@@ -2,6 +2,8 @@ import Phaser from 'phaser';
 import type { FlyerTrigger } from '../levels/types';
 
 const TEX = 'flyer';
+const W = 22;
+const H = 14;
 /** Inset so a graze on a wing does not count. */
 const BODY_W = 16;
 const BODY_H = 12;
@@ -76,7 +78,6 @@ export class Flyer {
     created.setData('hp', FLYER_HITS);
     created.setData('flash', 0);
     created.setData('points', FLYER_SCORE);
-    created.anims.play('flyer-hover', true);
     created.setFlipX(dir < 0);
     created.enableBody(true, spawnX, spec.y, true, true);
     const body = created.body;
@@ -197,7 +198,30 @@ function approach(current: number, target: number, step: number): number {
 }
 
 function ensureFlyerTexture(scene: Phaser.Scene): void {
-  if (!scene.textures.exists(TEX)) {
-    throw new Error('Missing flyer texture; call registerPixelArt first');
+  if (scene.textures.exists(TEX)) {
+    return;
   }
+  const g = scene.make.graphics({ x: 0, y: 0 }, false);
+  // Tail and a small fin. The nose, on the right, is where flipX aims.
+  g.fillStyle(0x3e4750);
+  g.fillRect(0, 6, 6, 2);
+  g.fillRect(1, 4, 2, 2);
+  g.fillStyle(0x5c6772);
+  g.fillRect(4, 4, 13, 7);
+  g.fillStyle(0x2c343c);
+  g.fillRect(4, 4, 13, 2);
+  g.fillStyle(0xc47a3a);
+  g.fillRect(15, 5, 7, 4);
+  g.fillStyle(0x1a1e24);
+  g.fillRect(12, 6, 4, 3);
+  g.fillStyle(0xe23d3d);
+  g.fillRect(14, 7, 2, 1);
+  g.fillStyle(0x9aa4ae);
+  g.fillRect(6, 1, 10, 2);
+  g.fillStyle(0xd7c15a);
+  g.fillRect(10, 0, 2, 4);
+  g.fillStyle(0x8a939c);
+  g.fillRect(6, 11, 8, 2);
+  g.generateTexture(TEX, W, H);
+  g.destroy();
 }
