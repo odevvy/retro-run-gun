@@ -159,7 +159,7 @@ async function main() {
     await page.keyboard.up('Space');
     await page.waitForTimeout(220);
     await page.keyboard.up('ArrowRight');
-    await page.keyboard.press('KeyJ');
+    await page.keyboard.press('KeyL');
     await page.waitForTimeout(180);
     await shot(page, '01-run-jump-shoot.png');
 
@@ -252,20 +252,20 @@ async function main() {
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(280);
     await page.keyboard.up('ArrowRight');
-    await page.keyboard.down('KeyJ');
+    await page.keyboard.down('KeyL');
     await page.waitForTimeout(280);
     await shot(page, '05-ak47-firing.png');
-    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyL');
 
     // Minigun sits on open ground in the yard. Spin-up is 0.4s, then the belt fires.
     await page.evaluate(() => {
       window.__proof.teleportTo(2840);
     });
     await page.waitForTimeout(200);
-    await page.keyboard.down('KeyJ');
+    await page.keyboard.down('KeyL');
     await page.waitForTimeout(700);
     await shot(page, '06-minigun-firing.png');
-    await page.keyboard.up('KeyJ');
+    await page.keyboard.up('KeyL');
 
     await page.evaluate(() => {
       window.__proof.teleportTo(3112);
@@ -307,7 +307,7 @@ async function main() {
     await pageL2.evaluate(() => window.__proof.alignUnderBoss());
     await pageL2.waitForTimeout(200);
     await pageL2.keyboard.down('KeyW');
-    await pageL2.keyboard.down('KeyJ');
+    await pageL2.keyboard.down('KeyL');
     await pageL2.waitForTimeout(140);
     await shot(pageL2, '23-aim-up.png');
     for (let i = 0; i < 24; i += 1) {
@@ -318,7 +318,7 @@ async function main() {
       { timeout: 10000 },
     );
     await shot(pageL2, '24-gunship-upward-hit.png');
-    await pageL2.keyboard.up('KeyJ');
+    await pageL2.keyboard.up('KeyL');
     await pageL2.keyboard.up('KeyW');
     await shot(pageL2, '19-gunship-arena.png');
     await pageL2.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 8000 });

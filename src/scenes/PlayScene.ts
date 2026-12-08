@@ -140,6 +140,7 @@ export class PlayScene extends Phaser.Scene {
   private keyK!: Phaser.Input.Keyboard.Key;
   private keyW!: Phaser.Input.Keyboard.Key;
   private keyS!: Phaser.Input.Keyboard.Key;
+  private keyL!: Phaser.Input.Keyboard.Key;
   private keyJ!: Phaser.Input.Keyboard.Key;
   private keyX!: Phaser.Input.Keyboard.Key;
   private keyR!: Phaser.Input.Keyboard.Key;
@@ -169,7 +170,7 @@ export class PlayScene extends Phaser.Scene {
   private nextShotAt = 0;
   private recoilMs = 0;
   private spinMs = 0;
-  /** True while J or X is held. Read by movement before the weapon step. */
+  /** True while L or X is held. Read by movement before the weapon step. */
   private fireHeld = false;
   private pickups: Phaser.Physics.Arcade.Sprite[] = [];
   private homingLoot!: Phaser.Physics.Arcade.Group;
@@ -449,7 +450,7 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
-    this.fireHeld = this.keyJ.isDown || this.keyX.isDown;
+    this.fireHeld = this.keyL.isDown || this.keyX.isDown;
 
     // Knockback owns horizontal speed briefly. Run and jump below are unchanged.
     if (this.knockbackLeft > 0) {
@@ -1031,6 +1032,7 @@ export class PlayScene extends Phaser.Scene {
     this.keyK = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.K);
     this.keyW = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
     this.keyS = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
+    this.keyL = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.L);
     this.keyJ = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
     this.keyX = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X);
     this.keyR = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
@@ -1061,6 +1063,7 @@ export class PlayScene extends Phaser.Scene {
       Phaser.Input.Keyboard.KeyCodes.DOWN,
       Phaser.Input.Keyboard.KeyCodes.A,
       Phaser.Input.Keyboard.KeyCodes.D,
+      Phaser.Input.Keyboard.KeyCodes.L,
       Phaser.Input.Keyboard.KeyCodes.J,
       Phaser.Input.Keyboard.KeyCodes.X,
       Phaser.Input.Keyboard.KeyCodes.R,
@@ -1225,7 +1228,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     const pressed =
-      Phaser.Input.Keyboard.JustDown(this.keyJ) ||
+      Phaser.Input.Keyboard.JustDown(this.keyL) ||
       Phaser.Input.Keyboard.JustDown(this.keyX);
     const spunUp = def.spinMs <= 0 || this.spinMs >= def.spinMs;
     const wantsShot = def.auto ? this.fireHeld && spunUp : pressed;
