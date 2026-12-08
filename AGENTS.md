@@ -36,7 +36,7 @@ Phaser 3.90, TypeScript, and Vite. The view is 384×216 with arcade physics. Pla
 
 - View `384×216`. Run `200`. Jump velocity `-360`. Gravity `1300`. Early-release jump cut `0.45`.
 - Guns live in `src/weapons.ts`. Pistol: mag `7`, cooldown `300` ms, reload `1000` ms, infinite reserve, no spread. AK47: full auto `100` ms, mag `30`, reload `1500` ms, reserve `120`, spread `2` px. Minigun: spin `400` ms, then `50` ms, belt `300`, run scale `0.75` while firing.
-- Player hearts `3`. Soldier hits `2`. Soldier speed `80`. Kill score `100`. Drone hits `2`, score `150`. Boss hits `40`, score `5000`, phase two at half health. Each bullet is one hit. Player rounds and boss bolts stop on solid terrain with a short puff; one-way planks are ignored. Coin value `8`, life `6` s, magnet range `56` px.
+- Player hearts `3`. Soldier hits `2`. Soldier speed `80`. Kill score `100`. Drone hits `2`, score `150`. Boss hits `40`, score `5000`, phase two at half health. Each bullet is one hit. Player rounds and boss bolts stop on solid terrain with a short puff; one-way planks are ignored. Coin value `8`, `0.25` s pop then auto-homes to the player; boss drops `10` coins.
 
 ## Controls
 

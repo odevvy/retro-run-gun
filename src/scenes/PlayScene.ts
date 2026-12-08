@@ -7,10 +7,11 @@ import {
   ENEMY_DEATH_MS,
   ENEMY_HIT_FLASH_MS,
   ENEMY_HIT_KNOCK_PX,
-  COIN_BLINK_MS,
-  COIN_LIFE_MS,
-  COIN_MAGNET_PX,
-  COIN_MAGNET_SPEED,
+  BOSS_COIN_BURST,
+  COIN_HOME_ACCEL,
+  COIN_HOME_SPEED_MAX,
+  COIN_HOME_SPEED_START,
+  COIN_POP_MS,
   COIN_VALUE,
   ENEMY_HITS,
   ENEMY_SPEED,
@@ -230,7 +231,7 @@ export class PlayScene extends Phaser.Scene {
         this.toggleUpgradeMenu();
       },
       dropCoins: () => {
-        this.spawnCoins(this.player.x, this.player.y - 8);
+        this.dropCoinBurst(this.player.x + 28, this.player.y - 12, 3);
       },
       wallShot: () => {
         this.proofWallShot();
@@ -239,6 +240,8 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    this.updateCoins(time, delta);
+
     if (this.gameOver || this.levelClear) {
       this.pollRestart();
       return;
@@ -283,7 +286,6 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     this.updatePickups(time);
-    this.updateCoins(time, delta);
     this.updateWeapon(time, delta);
   }
 
@@ -1324,7 +1326,8 @@ export class PlayScene extends Phaser.Scene {
 
   /** Score, coins, and anything else that should run on every enemy kill. */
   private onEnemyDeath(enemy: Phaser.Physics.Arcade.Sprite): void {
-    this.spawnCoins(enemy.x, enemy.y - 8);
+    const burst = readCount(enemy, 'coinBurst', 1);
+    this.dropCoinBurst(enemy.x, enemy.y - 8, burst);
   }
 
   /** Any enemy type should call this once its health reaches zero. */
@@ -1413,6 +1416,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.menuOpen) {
       this.toggleUpgradeMenu();
     }
+    this.settleCoins();
     this.gameOver = true;
     this.invulnLeft = 0;
     this.knockbackLeft = 0;
@@ -1439,6 +1443,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.menuOpen) {
       this.toggleUpgradeMenu();
     }
+    this.settleCoins();
     this.levelClear = true;
     this.invulnLeft = 0;
     this.knockbackLeft = 0;
@@ -1649,6 +1654,7 @@ export class PlayScene extends Phaser.Scene {
         this.clearFoes();
       },
       onDefeated: (points) => {
+        this.dropCoinBurst(this.boss.sprite.x, this.boss.sprite.y, BOSS_COIN_BURST);
         this.score += points;
         this.refreshHud();
         this.enterLevelClear();
@@ -1847,69 +1853,100 @@ export class PlayScene extends Phaser.Scene {
   private createCoins(): void {
     this.coins = this.physics.add.group({
       defaultKey: 'coin',
-      maxSize: 32,
+      maxSize: 48,
       allowGravity: false,
-    });
-    this.physics.add.overlap(this.player, this.coins, (player, coin) => {
-      if (player !== this.player) {
-        return;
-      }
-      const sprite = asSprite(coin);
-      if (!sprite || !sprite.active) {
-        return;
-      }
-      this.money += COIN_VALUE;
-      sprite.disableBody(true, true);
-      this.refreshHud();
     });
   }
 
-  private spawnCoins(x: number, y: number): void {
+  private dropCoinBurst(x: number, y: number, count: number): void {
+    const n = Math.max(1, Math.floor(count));
+    for (let i = 0; i < n; i += 1) {
+      const spread = (i - (n - 1) / 2) * 5;
+      const lift = (i % 2) * -3;
+      this.spawnCoin(x + spread, y + lift);
+    }
+  }
+
+  private spawnCoin(x: number, y: number): void {
     const spawned = this.coins.get(x, y, 'coin') as Phaser.GameObjects.GameObject | null;
     if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
       return;
     }
+    const now = this.time.now;
     spawned.setDepth(3);
     spawned.setAlpha(1);
-    spawned.setData('spawned', this.time.now);
+    spawned.setData('spawned', now);
+    spawned.setData('value', COIN_VALUE);
+    spawned.setData('speed', COIN_HOME_SPEED_START);
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
     if (body instanceof Phaser.Physics.Arcade.Body) {
       body.setAllowGravity(false);
-      body.setVelocity(0, -40);
+      body.setVelocity((Math.random() - 0.5) * 30, -48 - Math.random() * 20);
+    }
+  }
+
+  private collectCoin(coin: Phaser.Physics.Arcade.Sprite): void {
+    if (!coin.active) {
+      return;
+    }
+    this.money += readCount(coin, 'value', COIN_VALUE);
+    coin.disableBody(true, true);
+    this.refreshHud();
+    if (this.menuOpen) {
+      this.drawUpgradeMenu();
+    }
+  }
+
+  /** Game over and level clear skip the homing tween; money still lands. */
+  private settleCoins(): void {
+    for (const child of this.coins.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
+        this.collectCoin(child);
+      }
     }
   }
 
   private updateCoins(time: number, delta: number): void {
-    const scale = delta / 1000;
+    if (this.gameOver || this.levelClear) {
+      return;
+    }
+    const scale = Math.min(delta, 50) / 1000;
+    const targetX = this.player.x;
+    const targetY = this.player.y - 4;
+
     for (const child of this.coins.getChildren()) {
       if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
         continue;
       }
       const spawned = readCount(child, 'spawned', time);
       const age = time - spawned;
-      if (age >= COIN_LIFE_MS) {
-        child.disableBody(true, true);
-        continue;
-      }
-      const blinkIn = COIN_LIFE_MS - COIN_BLINK_MS;
-      if (age >= blinkIn) {
-        child.setAlpha(Math.floor((age - blinkIn) / 80) % 2 === 0 ? 1 : 0.25);
-      } else {
-        child.setAlpha(1);
-      }
-      const dx = this.player.x - child.x;
-      const dy = this.player.y - child.y;
-      const dist = Math.hypot(dx, dy);
       const body = child.body;
-      if (!(body instanceof Phaser.Physics.Arcade.Body) || dist > COIN_MAGNET_PX) {
+      if (!(body instanceof Phaser.Physics.Arcade.Body)) {
         continue;
       }
-      if (dist < 6) {
+
+      if (age < COIN_POP_MS) {
+        child.setAlpha(1);
         continue;
       }
-      const pull = COIN_MAGNET_SPEED * scale;
-      body.setVelocity((dx / dist) * pull, (dy / dist) * pull);
+
+      body.setVelocity(0, 0);
+      const dx = targetX - child.x;
+      const dy = targetY - child.y;
+      const dist = Math.hypot(dx, dy);
+      if (dist < 8) {
+        this.collectCoin(child);
+        continue;
+      }
+
+      let speed = readCount(child, 'speed', COIN_HOME_SPEED_START);
+      speed = Math.min(COIN_HOME_SPEED_MAX, speed + COIN_HOME_ACCEL * scale);
+      child.setData('speed', speed);
+      const step = speed * scale;
+      child.x += (dx / dist) * step;
+      child.y += (dy / dist) * step;
+      body.reset(child.x, child.y);
     }
   }
 

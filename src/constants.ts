@@ -46,10 +46,12 @@ export const KNOCKBACK_X = 170;
 export const KNOCKBACK_Y = -130;
 export const KILL_SCORE = 100;
 
-/** Coins pop out of any enemy kill. */
+/** Coins pop out of any enemy kill, then fly to the player. */
 export const COIN_VALUE = 8;
-export const COIN_LIFE_MS = 6000;
-/** Blink for this long before the coin vanishes. */
-export const COIN_BLINK_MS = 1000;
-export const COIN_MAGNET_PX = 56;
-export const COIN_MAGNET_SPEED = 280;
+/** Pop upward before homing begins. */
+export const COIN_POP_MS = 250;
+export const COIN_HOME_SPEED_START = 100;
+export const COIN_HOME_ACCEL = 720;
+export const COIN_HOME_SPEED_MAX = 520;
+/** Walker defeat showers more coins than a soldier. */
+export const BOSS_COIN_BURST = 10;
