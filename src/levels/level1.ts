@@ -10,6 +10,7 @@
  * `P` player start, in the air cell above the ground
  * `S` runner soldier, same
  * `G` soldier who stands on that surface
+ * `A` AK47 pickup  `M` minigun pickup
  * `E` level exit
  *
  * Another level is another screen list passed to `buildLevel`.
@@ -67,7 +68,7 @@ const SCREENS: readonly (readonly string[])[] = [
     EMPTY,
     EMPTY,
     '.......========.........',
-    '...S....................',
+    '...S..............A.....',
     '#########....###########',
     '#########....###########',
     '#########....###########',
@@ -144,7 +145,7 @@ const SCREENS: readonly (readonly string[])[] = [
     EMPTY,
     EMPTY,
     EMPTY,
-    '.....S............E.....',
+    '.....S......M.....E.....',
     HASH,
     HASH,
     HASH,

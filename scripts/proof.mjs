@@ -138,6 +138,30 @@ async function main() {
     await page.waitForTimeout(200);
     await shot(page, '03-trench.png');
 
+    // AK47 sits on the ground past the first pit. Walk into it, then hold fire.
+    await page.evaluate(() => {
+      window.__proof.teleportTo(1024);
+    });
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(280);
+    await page.keyboard.up('ArrowRight');
+    await page.keyboard.down('KeyJ');
+    await page.waitForTimeout(280);
+    await shot(page, '05-ak47-firing.png');
+    await page.keyboard.up('KeyJ');
+
+    // Minigun is just before the gate. Spin-up is 0.4s, then the belt fires.
+    await page.evaluate(() => {
+      window.__proof.teleportTo(3320);
+    });
+    await page.keyboard.down('ArrowLeft');
+    await page.waitForTimeout(280);
+    await page.keyboard.up('ArrowLeft');
+    await page.keyboard.down('KeyJ');
+    await page.waitForTimeout(700);
+    await shot(page, '06-minigun-firing.png');
+    await page.keyboard.up('KeyJ');
+
     await page.evaluate(() => {
       window.__proof.toExit();
     });
