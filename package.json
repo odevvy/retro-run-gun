@@ -7,7 +7,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
-    "proof": "node scripts/proof.mjs"
+    "proof": "node scripts/proof.mjs",
+    "feel-video": "node scripts/feel-video.mjs"
   },
   "dependencies": {
     "phaser": "3.90.0"

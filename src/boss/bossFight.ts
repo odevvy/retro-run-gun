@@ -26,6 +26,10 @@ export type BossHooks = {
   /** The walker just fell. Clear shots and extra soldiers. */
   onCollapse: () => void;
   onDefeated: (points: number) => void;
+  /** Wind-up flash before a pattern fires. */
+  onTelegraph?: () => void;
+  onBossHit?: () => void;
+  onBossDying?: () => void;
 };
 
 /**
@@ -121,6 +125,7 @@ export class BossFight {
       return true;
     }
     this.hp -= 1;
+    this.hooks.onBossHit?.();
     this.hitFlash = 80;
     if (!this.enraged && this.hp <= MAX_HP / 2) {
       this.enraged = true;
@@ -128,6 +133,7 @@ export class BossFight {
     }
     if (this.hp <= 0) {
       this.hp = 0;
+      this.hooks.onBossDying?.();
       this.enter('dying');
     }
     return true;
@@ -182,6 +188,7 @@ export class BossFight {
     this.state = state;
     if (state === 'windup') {
       this.fastBurst = this.enraged;
+      this.hooks.onTelegraph?.();
     }
     this.timer = this.duration(state);
   }

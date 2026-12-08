@@ -16,6 +16,10 @@ Phaser 3.90, TypeScript, and Vite. The view is 384×216 with arcade physics. Pla
 - `src/constants.ts` — movement, soldiers, camera, score
 - `src/weapons.ts` — pistol, AK47, and minigun stats in one table
 - `src/upgrades.ts` — per-gun upgrade levels and effective stats
+- `src/audio/sfxPresets.ts` — procedural SFX preset table
+- `src/audio/gameSfx.ts` — Web Audio playback and voice limiting
+- `src/juice/juiceConfig.ts` — shake and flash strengths
+- `src/juice/juiceFx.ts` — muzzle flash, casings, camera shake, hit-stop
 - `src/pixelText.ts` — 3×5 glyphs for the HUD and cards
 - `src/proofHook.ts` — `?proof=1` teleport API, absent in normal play
 - `src/scenes/PlayScene.ts` — run, guns, soldiers, drones, pits, and the boss arena
@@ -40,11 +44,11 @@ Phaser 3.90, TypeScript, and Vite. The view is 384×216 with arcade physics. Pla
 
 ## Controls
 
-Left/Right or A/D run. Space, W, or Up jumps; release early for a shorter hop. J or X fires (tap for the pistol, hold for the AK47 and the minigun). R reloads. Q cycles owned guns. 1, 2, and 3 select them. Tab or U opens the upgrade shop (pauses the run); Esc, Tab, or U closes it. In the shop, W/S or arrows move, J or Enter buys. Money shows as `$N` on the HUD and resets on restart. A pit costs a heart and returns you to the last solid ground. Drones bob in the air and sometimes dive; a plank or a jump puts a straight shot on them. Touching one costs a heart, same as a soldier or an enemy bolt. The arena walker flashes before it fires a slow aimed shot, a three-bolt spread, or two soldiers. At half health those come out faster. Beating it shows `LEVEL CLEAR` with the score. The pistol alone can win. R or Enter plays again after game over or clear.
+Left/Right or A/D run. Space, W, or Up jumps; release early for a shorter hop. J or X fires (tap for the pistol, hold for the AK47 and the minigun). R reloads. Q cycles owned guns. 1, 2, and 3 select them. M mutes procedural SFX (audio unlocks on the first key press). Tab or U opens the upgrade shop (pauses the run); Esc, Tab, or U closes it. In the shop, W/S or arrows move, J or Enter buys. Money shows as `$N` on the HUD and resets on restart. A pit costs a heart and returns you to the last solid ground. Drones bob in the air and sometimes dive; a plank or a jump puts a straight shot on them. Touching one costs a heart, same as a soldier or an enemy bolt. The arena walker flashes before it fires a slow aimed shot, a three-bolt spread, or two soldiers. At half health those come out faster. Beating it shows `LEVEL CLEAR` with the score. The pistol alone can win. R or Enter plays again after game over or clear.
 
 ## Conventions
 
-English names and comments. Strict TypeScript. Textures are generated in code. One small playable step per PR. Squash-merge into `main` after `npm run build` and `npm run proof` pass, then delete the branch. Record a short video only when the step is about feel.
+English names and comments. Strict TypeScript. Textures and SFX are generated in code. One small playable step per PR. Squash-merge into `main` after `npm run build` and `npm run proof` pass, then delete the branch. Record a short video only when the step is about feel (`npm run feel-video` writes a webm under `proof/`).
 
 ## Proof
 
