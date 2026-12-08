@@ -175,6 +175,7 @@ export class PlayScene extends Phaser.Scene {
     this.createPlayer(solids, oneWays);
     this.bindKeys();
     this.createWeapon();
+    this.wireBulletTerrain(solids);
     this.createCoins();
     this.createUpgradeMenu();
     this.createEnemies(solids, oneWays);
@@ -213,6 +214,9 @@ export class PlayScene extends Phaser.Scene {
       },
       dropCoins: () => {
         this.spawnCoins(this.player.x, this.player.y - 8);
+      },
+      wallShot: () => {
+        this.proofWallShot();
       },
     });
   }
@@ -611,6 +615,15 @@ export class PlayScene extends Phaser.Scene {
    * solid ground in that column. The camera jumps there so a screenshot
    * does not wait on the follow lerp.
    */
+  /** Face a step on screen 2 and fire once for the wall-impact proof shot. */
+  private proofWallShot(): void {
+    this.proofTeleport(592, null);
+    this.player.setFlipX(false);
+    const def = weaponById(this.weaponId);
+    const stats = this.weaponStats(this.weaponId);
+    this.spawnBullet(def, stats.damage);
+  }
+
   private proofTeleport(x: number, feet: number | null): void {
     const clamped = Phaser.Math.Clamp(Math.round(x), 16, this.level.width - 16);
     const col = Phaser.Math.Clamp(
@@ -705,6 +718,43 @@ export class PlayScene extends Phaser.Scene {
 
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(20);
     this.refreshHud();
+  }
+
+  /** One overlap hook for every weapon bullet against full solids (not one-way planks). */
+  private wireBulletTerrain(solids: Phaser.Physics.Arcade.StaticGroup): void {
+    this.physics.add.overlap(this.bullets, solids, (bullet) => {
+      this.onBulletHitTerrain(bullet);
+    });
+  }
+
+  private onBulletHitTerrain(bulletObj: OverlapTarget): void {
+    const bullet = asSprite(bulletObj);
+    if (!bullet || !bullet.active) {
+      return;
+    }
+    const { x, y } = bullet;
+    bullet.disableBody(true, true);
+    this.spawnImpact(x, y);
+  }
+
+  private spawnImpact(x: number, y: number): void {
+    const puff = this.add.graphics().setDepth(8).setPosition(x, y);
+    puff.fillStyle(0xffffff, 1);
+    puff.fillRect(-3, -3, 6, 6);
+    puff.fillStyle(0xf4d35e, 1);
+    puff.fillRect(-1, -3, 2, 1);
+    puff.fillRect(3, -1, 1, 2);
+    puff.fillRect(-4, -1, 1, 2);
+    this.tweens.add({
+      targets: puff,
+      alpha: 0,
+      scale: 1.4,
+      duration: 90,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        puff.destroy();
+      },
+    });
   }
 
   private createPickups(): void {

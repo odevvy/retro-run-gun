@@ -108,7 +108,8 @@ async function main() {
         typeof window.__proof.toExit === 'function' &&
         typeof window.__proof.addMoney === 'function' &&
         typeof window.__proof.toggleMenu === 'function' &&
-        typeof window.__proof.dropCoins === 'function',
+        typeof window.__proof.dropCoins === 'function' &&
+        typeof window.__proof.wallShot === 'function',
       { timeout: 10000 },
     );
     if (pageErrors.length > 0) {
@@ -126,6 +127,12 @@ async function main() {
     await page.keyboard.press('KeyJ');
     await page.waitForTimeout(180);
     await shot(page, '01-run-jump-shoot.png');
+
+    await page.evaluate(() => {
+      window.__proof.wallShot();
+    });
+    await page.waitForTimeout(110);
+    await shot(page, '10-bullet-wall-impact.png');
 
     // First pit and the plank over it sit around x 880–990.
     await page.evaluate(() => {

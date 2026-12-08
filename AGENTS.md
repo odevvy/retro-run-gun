@@ -34,7 +34,7 @@ Phaser 3.90, TypeScript, and Vite. The view is 384×216 with arcade physics. Pla
 
 - View `384×216`. Run `200`. Jump velocity `-360`. Gravity `1300`. Early-release jump cut `0.45`.
 - Guns live in `src/weapons.ts`. Pistol: mag `7`, cooldown `300` ms, reload `1000` ms, infinite reserve, no spread. AK47: full auto `100` ms, mag `30`, reload `1500` ms, reserve `120`, spread `2` px. Minigun: spin `400` ms, then `50` ms, belt `300`, run scale `0.75` while firing.
-- Player hearts `3`. Soldier hits `2`. Soldier speed `80`. Kill score `100`. Each bullet is one hit. Coin value `8`, life `6` s, magnet range `56` px.
+- Player hearts `3`. Soldier hits `2`. Soldier speed `80`. Kill score `100`. Each bullet is one hit. Bullets stop on solid terrain with a short puff; one-way planks are ignored. Coin value `8`, life `6` s, magnet range `56` px.
 
 ## Controls
 
@@ -46,4 +46,4 @@ English names and comments. Strict TypeScript. Textures are generated in code. O
 
 ## Proof
 
-`npm run proof` serves the preview build, opens `/?proof=1`, runs right, jumps, and shoots, then teleports to the pit, the trench, coin and upgrade UI shots, the AK47, the minigun, and the gate. It writes PNGs to `proof/` (gitignored) or `$PROOF_DIR`, and exits non-zero on a page error. `window.__proof.teleportTo(x)` stands on the ground at that x. `window.__proof.toExit()` stands on the gate. `addMoney`, `toggleMenu`, and `dropCoins` support money and shop screenshots. System Chrome is used when Playwright can launch it, otherwise Playwright's Chromium (`npx playwright install chromium`).
+`npm run proof` serves the preview build, opens `/?proof=1`, runs right, jumps, and shoots, captures a bullet hitting a wall, then teleports to the pit, the trench, coin and upgrade UI shots, the AK47, the minigun, and the gate. It writes PNGs to `proof/` (gitignored) or `$PROOF_DIR`, and exits non-zero on a page error. `window.__proof.teleportTo(x)` stands on the ground at that x. `window.__proof.toExit()` stands on the gate. `addMoney`, `toggleMenu`, and `dropCoins` support money and shop screenshots. System Chrome is used when Playwright can launch it, otherwise Playwright's Chromium (`npx playwright install chromium`).
