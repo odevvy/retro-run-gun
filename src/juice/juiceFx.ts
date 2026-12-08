@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { JUICE } from './juiceConfig';
 
 type Shell = {
@@ -138,6 +139,50 @@ export class JuiceFx {
       vx: -dir * spd * (0.6 + Math.random() * 0.4),
       vy: -spd * (0.4 + Math.random() * 0.3),
       life: JUICE.shellLifeMs,
+    });
+  }
+
+  /** Brief full-view white flash (credit continue, etc.). */
+  flashWhite(durationMs: number, alpha = 0.72): void {
+    const g = this.scene.add
+      .rectangle(GAME_WIDTH / 2, GAME_HEIGHT / 2, GAME_WIDTH + 4, GAME_HEIGHT + 4, 0xffffff, alpha)
+      .setScrollFactor(0)
+      .setDepth(42);
+    this.scene.tweens.add({
+      targets: g,
+      alpha: 0,
+      duration: durationMs,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        g.destroy();
+      },
+    });
+  }
+
+  respawnSparkle(worldX: number, worldY: number): void {
+    const g = this.scene.add.graphics().setDepth(12).setPosition(Math.round(worldX), Math.round(worldY));
+    const colors = [0xfff6c8, 0xffffff, 0x7ee0f2, 0xffe14a] as const;
+    for (let i = 0; i < 10; i += 1) {
+      const angle = (i / 10) * Math.PI * 2;
+      const dist = 4 + (i % 3) * 2;
+      g.fillStyle(colors[i % colors.length] ?? 0xffffff, 1);
+      g.fillRect(
+        Math.round(Math.cos(angle) * dist) - 1,
+        Math.round(Math.sin(angle) * dist) - 1,
+        2,
+        2,
+      );
+    }
+    this.scene.tweens.add({
+      targets: g,
+      alpha: 0,
+      scaleX: 1.6,
+      scaleY: 1.6,
+      duration: 420,
+      ease: 'Quad.easeOut',
+      onComplete: () => {
+        g.destroy();
+      },
     });
   }
 

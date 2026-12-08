@@ -55,6 +55,7 @@ import {
   type WeaponId,
 } from '../weapons';
 import {
+  CREDIT_CONTINUE_BANNER_MS,
   CREDIT_RESPAWN_INVULN_MS,
   HEART_DROP_CHANCE,
   HEART_FULL_SCORE_BONUS,
@@ -181,6 +182,8 @@ export class PlayScene extends Phaser.Scene {
   private heartsFlashLeft = 0;
   private creditsFlashLeft = 0;
   private credits = 0;
+  private creditBannerLeft = 0;
+  private creditBannerGfx: Phaser.GameObjects.Graphics | null = null;
   /** Proof-only: spawnBullet treats W/Up as held without keyboard. */
   private proofAimUp = false;
   private money = 0;
@@ -339,6 +342,16 @@ export class PlayScene extends Phaser.Scene {
         this.health = 1;
         this.hurtPlayer(this.player.x + 48);
       },
+      grantWeapon: (id) => {
+        const stats = this.weaponStats(id);
+        this.carry.set(id, ammoFromEffective(stats.magSize, stats.reserve));
+        this.refreshHud();
+      },
+      equipWeapon: (id) => {
+        if (this.carry.has(id)) {
+          this.equip(id);
+        }
+      },
       teleportToPreBossHealthPack: () => {
         const pack = [...this.level.healthPacks].sort((a, b) => a.x - b.x).at(-1);
         if (pack) {
@@ -448,6 +461,13 @@ export class PlayScene extends Phaser.Scene {
     if (this.creditsFlashLeft > 0) {
       this.creditsFlashLeft = Math.max(0, this.creditsFlashLeft - delta);
       this.refreshHud();
+    }
+    if (this.creditBannerLeft > 0) {
+      this.creditBannerLeft = Math.max(0, this.creditBannerLeft - delta);
+      if (this.creditBannerLeft <= 0) {
+        this.creditBannerGfx?.destroy();
+        this.creditBannerGfx = null;
+      }
     }
 
     if (this.gameOver || this.levelClear) {
@@ -1323,12 +1343,12 @@ export class PlayScene extends Phaser.Scene {
       if (ammo.reserve > 0) {
         this.startReload();
       } else {
-        this.removeWeapon(this.weaponId);
+        this.sfx.play('empty');
       }
       return;
     }
     if (stats.magSize <= 0 && ammo.reserve <= 0) {
-      this.removeWeapon(this.weaponId);
+      this.sfx.play('empty');
       return;
     }
     if (time < this.nextShotAt) {
@@ -1342,10 +1362,6 @@ export class PlayScene extends Phaser.Scene {
       ammo.mag -= 1;
     } else {
       ammo.reserve -= 1;
-      if (ammo.reserve <= 0) {
-        this.removeWeapon(def.id);
-        return;
-      }
     }
     this.nextShotAt = time + stats.cooldownMs;
     this.recoilMs = def.recoilMs;
@@ -1383,22 +1399,6 @@ export class PlayScene extends Phaser.Scene {
       const take = Math.min(need, ammo.reserve);
       ammo.reserve -= take;
       ammo.mag += take;
-    }
-    this.refreshHud();
-  }
-
-  /** Drops a collected gun once its rounds are gone and returns to the pistol. */
-  private removeWeapon(id: WeaponId): void {
-    if (id === 'deagle') {
-      return;
-    }
-    this.carry.delete(id);
-    if (this.weaponId === id) {
-      this.weaponId = 'deagle';
-      this.reloading = false;
-      this.reloadLeft = 0;
-      this.spinMs = 0;
-      this.recoilMs = 0;
     }
     this.refreshHud();
   }
@@ -2006,7 +2006,9 @@ export class PlayScene extends Phaser.Scene {
     this.creditsFlashLeft = 1400;
     this.health = MAX_HEALTH;
     this.sfx.play('playerHurt');
-    this.juice.addShake(JUICE.shakeHurt, 180);
+    this.juice.addShake(JUICE.shakeHurt * 0.9, 160);
+    this.juice.flashWhite(140);
+    this.showCreditContinueBanner();
 
     let x = deathX;
     let y = deathY;
@@ -2036,10 +2038,51 @@ export class PlayScene extends Phaser.Scene {
     this.invulnLeft = CREDIT_RESPAWN_INVULN_MS;
     this.knockbackLeft = 0;
     this.jumpCut = true;
-    this.blinkAcc = BLINK_MS;
+    this.blinkAcc = 0;
     this.player.setAlpha(1);
     this.gun.setAlpha(1);
+    this.juice.respawnSparkle(x, y - 4);
+    const maxScroll = Math.max(0, this.level.width - GAME_WIDTH);
+    this.cameras.main.scrollX = Phaser.Math.Clamp(x - GAME_WIDTH / 2, 0, maxScroll);
     this.refreshHud();
+  }
+
+  private showCreditContinueBanner(): void {
+    this.creditBannerGfx?.destroy();
+    this.creditBannerLeft = CREDIT_CONTINUE_BANNER_MS;
+    const lines = [
+      { text: 'CONTINUE', color: 0x8fce62 },
+      { text: `CREDITS ${this.credits}`, color: 0x7ee0f2 },
+    ];
+    const lineH = 12;
+    const top = 78;
+    let widest = 0;
+    for (const line of lines) {
+      widest = Math.max(widest, pixelTextWidth(line.text));
+    }
+    const panelW = widest + 20;
+    const panelH = lines.length * lineH + 12;
+    const panelX = Math.round((GAME_WIDTH - panelW) / 2);
+    const panelY = top - 8;
+    const g = this.add.graphics().setScrollFactor(0).setDepth(38);
+    g.fillStyle(0x0e1016, 0.92);
+    g.fillRect(panelX, panelY, panelW, panelH);
+    g.lineStyle(1, 0xf4f4f4, 1);
+    g.strokeRect(panelX + 0.5, panelY + 0.5, panelW - 1, panelH - 1);
+    for (let i = 0; i < lines.length; i += 1) {
+      const line = lines[i];
+      if (!line) {
+        continue;
+      }
+      drawPixelText(
+        g,
+        line.text,
+        Math.round((GAME_WIDTH - pixelTextWidth(line.text)) / 2),
+        top + i * lineH,
+        line.color,
+      );
+    }
+    this.creditBannerGfx = g;
   }
 
   private deathSpotUnsafe(x: number, y: number): boolean {
