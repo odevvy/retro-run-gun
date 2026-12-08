@@ -44,7 +44,13 @@ export function buildLevel(rows: readonly string[]): BuiltLevel {
         continue;
       }
       const cap = above?.[c] !== '#';
-      tiles.push({ x: c * TILE, y: r * TILE, kind: cap ? 'grass' : 'dirt' });
+      const left = c > 0 && row[c - 1] === '#';
+      const right = c + 1 < widthTiles && row[c + 1] === '#';
+      let kind: 'grass' | 'dirt' | 'stone' = cap ? 'grass' : 'dirt';
+      if (!cap && (!left || !right)) {
+        kind = 'stone';
+      }
+      tiles.push({ x: c * TILE, y: r * TILE, kind });
     }
   }
   for (const rect of oneWays) {

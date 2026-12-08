@@ -7,7 +7,7 @@ export type Rect = {
   h: number;
 };
 
-export type TileKind = 'grass' | 'dirt' | 'plank' | 'pit';
+export type TileKind = 'grass' | 'dirt' | 'stone' | 'plank' | 'pit';
 
 export type LevelTile = {
   x: number;

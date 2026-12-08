@@ -121,7 +121,7 @@ async function main() {
     }
     if (video) {
       const raw = await video.path();
-      const dest = join(outDir, '16-feel-sound-juice.webm');
+      const dest = join(outDir, '17-pixel-art-feel.webm');
       await rename(raw, dest);
       console.log(dest);
     }
