@@ -31,6 +31,12 @@ export const ENEMY_SPEED = 80;
 export const ENEMY_SPAWN_MS = 1800;
 /** Alive soldiers, including one that is still flashing out. */
 export const MAX_ENEMIES = 4;
+/** Pistol hits a soldier takes. The last one kills. */
+export const ENEMY_HITS = 2;
+/** White flash on a hit that leaves the soldier standing. */
+export const ENEMY_HIT_FLASH_MS = 100;
+/** Shove along the bullet on a non-lethal hit, in whole pixels. */
+export const ENEMY_HIT_KNOCK_PX = 2;
 /** White flash before a soldier is removed. Long enough to read at a glance. */
 export const ENEMY_DEATH_MS = 180;
 
