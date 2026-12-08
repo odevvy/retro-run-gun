@@ -24,13 +24,15 @@ export const ENEMY_SPEED_L2 = Math.round(ENEMY_SPEED * 1.2);
 
 /** Soldier hop onto solid steps (one tile in both levels). */
 export const ENEMY_JUMP_VY = -292;
-/** Max # lip rise soldiers will jump up onto (not one-ways). */
-export const ENEMY_MAX_STEP_UP = 16;
+/** Max rise soldiers hop in one jump (two tiles; matches stair steps in levels). */
+export const ENEMY_MAX_STEP_UP = 32;
 /** Max pit width in tiles for a committed leap. */
 export const ENEMY_MAX_PIT_TILES = 4;
 /** No horizontal progress this long → brief retreat. */
 export const ENEMY_STUCK_MS = 1000;
 export const ENEMY_RETREAT_MS = 650;
+/** Hard unstick hop if horizontal progress is still zero after retreat cycles. */
+export const ENEMY_FORCE_UNSTICK_MS = 2000;
 
 /** Scout drone cruise, dive, and climb (−30% from 74 / 120 / 100). */
 export const FLYER_CRUISE_SPEED = 52;

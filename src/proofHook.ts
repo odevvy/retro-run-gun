@@ -47,6 +47,23 @@ export type ProofControls = {
   resumeCameraFollow(): void;
   /** 8× nearest-neighbor crop of the AK chest from the game canvas. */
   chestZoomPng8x(): string | null;
+  spawnMarkers(): readonly { kind: 'soldier' | 'flyer'; x: number; stand: boolean }[];
+  /** Teleport near a spawn/flyer marker so it can activate. */
+  prepEnemyMarker(markerX: number): void;
+  /** Record enemy positions at the start of a stuck probe window. */
+  snapshotStuckWatch(markerX: number): void;
+  /** Compare to the snapshot; list chase enemies that barely moved. */
+  reportStuckWatch(): readonly FrozenEnemyReport[];
+};
+
+export type FrozenEnemyReport = {
+  level: number;
+  kind: 'soldier' | 'flyer';
+  x: number;
+  stand: boolean;
+  deltaX: number;
+  tile: string;
+  nav: string;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };

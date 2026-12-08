@@ -90,6 +90,32 @@ async function chestZoomShot(page, name) {
   console.log(path);
 }
 
+async function auditFrozenEnemies(page, level) {
+  await page.goto(`${base}/?proof=1&level=${level}`, { waitUntil: 'networkidle' });
+  await page.waitForFunction(
+    () =>
+      '__proof' in window &&
+      typeof window.__proof.spawnMarkers === 'function' &&
+      typeof window.__proof.reportStuckWatch === 'function',
+    { timeout: 10000 },
+  );
+  await page.click('canvas');
+  const markers = await page.evaluate(() => window.__proof.spawnMarkers());
+  const frozen = [];
+  for (const marker of markers) {
+    if (marker.stand) {
+      continue;
+    }
+    await page.evaluate((x) => window.__proof.prepEnemyMarker(x), marker.x);
+    await page.waitForTimeout(500);
+    await page.evaluate((x) => window.__proof.snapshotStuckWatch(x), marker.x);
+    await page.waitForTimeout(2100);
+    const hits = await page.evaluate(() => window.__proof.reportStuckWatch());
+    frozen.push(...hits);
+  }
+  return frozen;
+}
+
 async function main() {
   await mkdir(dir, { recursive: true });
   try {
@@ -390,6 +416,33 @@ async function main() {
     await pageGameOver.close();
 
     await pageL2.close();
+
+    const frozen = [];
+    const auditL1 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    frozen.push(...(await auditFrozenEnemies(auditL1, 1)));
+    await auditL1.close();
+    const auditL2 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    frozen.push(...(await auditFrozenEnemies(auditL2, 2)));
+    await auditL2.close();
+    const uniqueFrozen = [];
+    const seen = new Set();
+    for (const hit of frozen) {
+      const key = `${hit.level}|${hit.kind}|${hit.x}`;
+      if (seen.has(key)) {
+        continue;
+      }
+      seen.add(key);
+      uniqueFrozen.push(hit);
+    }
+    if (uniqueFrozen.length > 0) {
+      for (const hit of uniqueFrozen) {
+        console.error(
+          `frozen enemy level ${hit.level} kind=${hit.kind} x=${hit.x} Δx=${hit.deltaX} ${hit.tile} [${hit.nav}]`,
+        );
+      }
+      throw new Error(`${uniqueFrozen.length} frozen chase enemy(s) (see log above)`);
+    }
+    console.log('enemy stuck sweep ok (all chase soldiers/flyers moved)');
 
     const stuckMs = await page.evaluate(() => window.__proof.maxSoldierStuckMs());
     if (stuckMs > 2000) {
