@@ -55,9 +55,11 @@ import {
   type WeaponId,
 } from '../weapons';
 import {
+  CREDIT_RESPAWN_INVULN_MS,
   HEART_DROP_CHANCE,
   HEART_FULL_SCORE_BONUS,
   HEART_HEAL_AMOUNT,
+  LEVEL2_START_CREDITS,
 } from '../tuning';
 import { GameSfx } from '../audio/gameSfx';
 import { JUICE } from '../juice/juiceConfig';
@@ -120,6 +122,7 @@ type PlayBoot = {
   weaponId?: WeaponId;
   carry?: Partial<Record<WeaponId, WeaponAmmo>>;
   upgrades?: Partial<Record<WeaponId, UpgradeLevels>>;
+  credits?: number;
 };
 
 /** Soldier sprite. The body is inset so a graze on the edge does not count. */
@@ -176,6 +179,8 @@ export class PlayScene extends Phaser.Scene {
   private homingLoot!: Phaser.Physics.Arcade.Group;
   private healthPackSprites: Phaser.Physics.Arcade.Sprite[] = [];
   private heartsFlashLeft = 0;
+  private creditsFlashLeft = 0;
+  private credits = 0;
   /** Proof-only: spawnBullet treats W/Up as held without keyboard. */
   private proofAimUp = false;
   private money = 0;
@@ -321,6 +326,19 @@ export class PlayScene extends Phaser.Scene {
         this.refreshHud();
       },
       playerHealth: () => this.health,
+      setCredits: (amount) => {
+        this.credits = Math.max(0, Math.floor(amount));
+        this.refreshHud();
+      },
+      creditsRemaining: () => this.credits,
+      forceLethalDamage: () => {
+        if (this.gameOver || this.levelClear) {
+          return;
+        }
+        this.invulnLeft = 0;
+        this.health = 1;
+        this.hurtPlayer(this.player.x + 48);
+      },
       teleportToPreBossHealthPack: () => {
         const pack = [...this.level.healthPacks].sort((a, b) => a.x - b.x).at(-1);
         if (pack) {
@@ -425,6 +443,10 @@ export class PlayScene extends Phaser.Scene {
     this.updateHealthPacks();
     if (this.heartsFlashLeft > 0) {
       this.heartsFlashLeft = Math.max(0, this.heartsFlashLeft - delta);
+      this.refreshHud();
+    }
+    if (this.creditsFlashLeft > 0) {
+      this.creditsFlashLeft = Math.max(0, this.creditsFlashLeft - delta);
       this.refreshHud();
     }
 
@@ -1555,7 +1577,9 @@ export class PlayScene extends Phaser.Scene {
     const moneyLabel = `$${this.money}`;
     const heartBlink =
       this.heartsFlashLeft > 0 ? Math.floor(this.time.now / 80) % 2 : 0;
-    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}|${this.muteHud}|${heartBlink}`;
+    const creditsBlink =
+      this.creditsFlashLeft > 0 ? Math.floor(this.time.now / 80) % 2 : 0;
+    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}|${this.muteHud}|${heartBlink}|${this.levelIndex}|${this.credits}|${creditsBlink}`;
     if (state === this.hudState) {
       return;
     }
@@ -1587,8 +1611,14 @@ export class PlayScene extends Phaser.Scene {
     } else if (spinning) {
       drawPixelText(this.hud, 'SPIN', 6, 14, 0xf0c14a);
     }
+    if (this.levelIndex >= 2) {
+      const creditsLabel = `CREDITS ${this.credits}`;
+      const creditsColor = creditsBlink === 1 ? 0xffffff : 0x7ee0f2;
+      drawPixelText(this.hud, creditsLabel, 6, 26, creditsColor);
+    }
     if (this.muteHud.length > 0) {
-      drawPixelText(this.hud, this.muteHud, GAME_WIDTH - 6 - pixelTextWidth(this.muteHud), 26, 0x8aa0b5);
+      const muteY = this.levelIndex >= 2 ? 36 : 26;
+      drawPixelText(this.hud, this.muteHud, GAME_WIDTH - 6 - pixelTextWidth(this.muteHud), muteY, 0x8aa0b5);
     }
   }
 
@@ -1614,12 +1644,16 @@ export class PlayScene extends Phaser.Scene {
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search)
         : new URLSearchParams();
-    const proof = params.get('proof') === '1';
     const debugL2 = params.get('level') === '2';
 
     if (this.boot.fresh) {
       this.resetRun();
-      this.levelIndex = debugL2 && !proof ? 2 : 1;
+      if (debugL2) {
+        this.levelIndex = 2;
+        this.credits = LEVEL2_START_CREDITS;
+      } else {
+        this.levelIndex = 1;
+      }
       return;
     }
 
@@ -1631,7 +1665,12 @@ export class PlayScene extends Phaser.Scene {
     }
 
     this.resetRun();
-    this.levelIndex = debugL2 && !proof ? 2 : 1;
+    if (debugL2) {
+      this.levelIndex = 2;
+      this.credits = LEVEL2_START_CREDITS;
+    } else {
+      this.levelIndex = 1;
+    }
   }
 
   private restoreCampaign(boot: PlayBoot): void {
@@ -1658,6 +1697,8 @@ export class PlayScene extends Phaser.Scene {
         }
       }
     }
+    this.credits =
+      typeof boot.credits === 'number' ? boot.credits : LEVEL2_START_CREDITS;
   }
 
   private serializeCarry(): PlayBoot['carry'] {
@@ -1709,6 +1750,8 @@ export class PlayScene extends Phaser.Scene {
     this.endCard = 'none';
     this.soldierNavMetrics = resetSoldierNavMetrics();
     this.heartsFlashLeft = 0;
+    this.creditsFlashLeft = 0;
+    this.credits = 0;
     this.healthPackSprites = [];
     this.levelIndex = 1;
     this.theme = 'jungle';
@@ -1940,13 +1983,115 @@ export class PlayScene extends Phaser.Scene {
     this.jumpCut = true;
 
     if (this.health <= 0) {
-      this.enterGameOver();
+      this.onPlayerLethalDamage(this.player.x, this.player.y);
       return;
     }
 
     this.invulnLeft = INVULN_MS;
     this.knockbackLeft = KNOCKBACK_MS;
     this.blinkAcc = BLINK_MS;
+  }
+
+  /** Level 1 always game over; level 2+ spends a credit to continue when any remain. */
+  private onPlayerLethalDamage(deathX: number, deathY: number): void {
+    if (this.levelIndex >= 2 && this.credits > 0) {
+      this.spendCreditAndRespawn(deathX, deathY);
+      return;
+    }
+    this.enterGameOver();
+  }
+
+  private spendCreditAndRespawn(deathX: number, deathY: number): void {
+    this.credits -= 1;
+    this.creditsFlashLeft = 1400;
+    this.health = MAX_HEALTH;
+    this.sfx.play('playerHurt');
+    this.juice.addShake(JUICE.shakeHurt, 180);
+
+    let x = deathX;
+    let y = deathY;
+    if (this.deathSpotUnsafe(deathX, deathY)) {
+      const safe = this.findSafeRespawnBehind(deathX);
+      x = safe.x;
+      y = safe.y;
+    } else {
+      const col = Phaser.Math.Clamp(
+        Math.floor(deathX / 16),
+        0,
+        this.level.surfaceY.length - 1,
+      );
+      const surface = this.level.surfaceY[col];
+      if (typeof surface === 'number') {
+        y = surface - 12;
+      }
+    }
+
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.reset(x, y);
+      body.setVelocity(0, 0);
+    }
+    this.safeX = x;
+    this.safeY = y;
+    this.invulnLeft = CREDIT_RESPAWN_INVULN_MS;
+    this.knockbackLeft = 0;
+    this.jumpCut = true;
+    this.blinkAcc = BLINK_MS;
+    this.player.setAlpha(1);
+    this.gun.setAlpha(1);
+    this.refreshHud();
+  }
+
+  private deathSpotUnsafe(x: number, y: number): boolean {
+    const feet = y + 12;
+    if (feet > this.level.height - 16) {
+      return true;
+    }
+    const col = Math.floor(x / 16);
+    if (col < 0 || col >= this.level.surfaceY.length) {
+      return true;
+    }
+    const surface = this.level.surfaceY[col];
+    if (surface === null || surface === undefined) {
+      return true;
+    }
+    if (this.playerOverlapsPit(x, feet)) {
+      return true;
+    }
+    if (feet > surface + 20) {
+      return true;
+    }
+    return false;
+  }
+
+  private playerOverlapsPit(x: number, feet: number): boolean {
+    for (const pit of this.level.pits) {
+      if (x < pit.x || x >= pit.x + pit.w) {
+        continue;
+      }
+      if (feet >= pit.y) {
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Walk left from the death column until footing exists outside pit triggers. */
+  private findSafeRespawnBehind(deathX: number): { x: number; y: number } {
+    let col = Math.floor(deathX / 16);
+    col = Phaser.Math.Clamp(col, 0, this.level.surfaceY.length - 1);
+    for (let c = col; c >= 0; c -= 1) {
+      const surface = this.level.surfaceY[c];
+      if (typeof surface !== 'number') {
+        continue;
+      }
+      const x = c * 16 + 8;
+      const y = surface - 12;
+      if (!this.playerOverlapsPit(x, surface)) {
+        return { x, y };
+      }
+    }
+    return { x: this.safeX, y: this.safeY };
   }
 
   private updateInvuln(delta: number): void {
@@ -2129,7 +2274,7 @@ export class PlayScene extends Phaser.Scene {
     this.health -= 1;
     this.refreshHud();
     if (this.health <= 0) {
-      this.enterGameOver();
+      this.onPlayerLethalDamage(this.player.x, this.player.y);
       return;
     }
     this.invulnLeft = INVULN_MS;
@@ -2946,6 +3091,7 @@ export class PlayScene extends Phaser.Scene {
         weaponId: this.weaponId,
         carry: this.serializeCarry(),
         upgrades: this.serializeUpgrades(),
+        credits: LEVEL2_START_CREDITS,
       });
       return;
     }

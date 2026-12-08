@@ -319,6 +319,51 @@ async function main() {
     await shot(pageL2, '19-gunship-arena.png');
     await pageL2.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 8000 });
     await shot(pageL2, '20-gunship-telegraph.png');
+
+    const pageCredits = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    pageCredits.on('pageerror', (error) => {
+      pageErrors.push(error instanceof Error ? error.message : String(error));
+    });
+    await pageCredits.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
+    await pageCredits.waitForFunction(
+      () =>
+        '__proof' in window &&
+        typeof window.__proof.forceLethalDamage === 'function',
+      { timeout: 10000 },
+    );
+    await pageCredits.click('canvas');
+    await pageCredits.waitForTimeout(200);
+    await shot(pageCredits, '35-credits-hud.png');
+
+    await pageCredits.evaluate(() => {
+      window.__proof.teleportTo(900);
+      window.__proof.setCredits(3);
+      window.__proof.setHealth(1);
+      window.__proof.forceLethalDamage();
+    });
+    await pageCredits.waitForTimeout(450);
+    await shot(pageCredits, '36-credit-respawn.png');
+
+    const pageGameOver = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    pageGameOver.on('pageerror', (error) => {
+      pageErrors.push(error instanceof Error ? error.message : String(error));
+    });
+    await pageGameOver.goto(`${base}/?proof=1&level=2`, { waitUntil: 'networkidle' });
+    await pageGameOver.waitForFunction(
+      () => '__proof' in window && typeof window.__proof.forceLethalDamage === 'function',
+      { timeout: 10000 },
+    );
+    await pageGameOver.click('canvas');
+    await pageGameOver.evaluate(() => {
+      window.__proof.setCredits(0);
+      window.__proof.setHealth(1);
+      window.__proof.forceLethalDamage();
+    });
+    await pageGameOver.waitForTimeout(500);
+    await shot(pageGameOver, '37-credits-gameover.png');
+    await pageCredits.close();
+    await pageGameOver.close();
+
     await pageL2.close();
 
     const stuckMs = await page.evaluate(() => window.__proof.maxSoldierStuckMs());
