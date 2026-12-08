@@ -15,7 +15,6 @@ import {
   COIN_POP_MS,
   COIN_VALUE,
   ENEMY_HITS,
-  ENEMY_SPEED,
   GAME_HEIGHT,
   GAME_WIDTH,
   INVULN_MS,
@@ -33,6 +32,12 @@ import type { BossController } from '../boss/bossController';
 import { BossFight, BOSS_H, BOSS_W, ensureFoeShotTexture } from '../boss/bossFight';
 import { ensureBossBombTexture, GunshipBoss } from '../boss/gunshipBoss';
 import { Flyer, FLYER_LEAD } from '../enemies/flyer';
+import {
+  resetSoldierNavMetrics,
+  soldierInAir,
+  updateSoldierNav,
+  type SoldierNavMetrics,
+} from '../enemies/soldierNav';
 import { buildLevel } from '../levels/buildLevel';
 import { levelDef, type LevelTheme } from '../levels/catalog';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
@@ -191,6 +196,7 @@ export class PlayScene extends Phaser.Scene {
   private bossBar!: Phaser.GameObjects.Graphics;
   private bossBarKey = '';
   private arenaLocked = false;
+  private soldierNavMetrics: SoldierNavMetrics = resetSoldierNavMetrics();
 
   constructor() {
     super('play');
@@ -272,6 +278,21 @@ export class PlayScene extends Phaser.Scene {
       wallShot: () => {
         this.proofWallShot();
       },
+      soldierInAir: () => soldierInAir(this.activeChaseSoldiers()),
+      resetSoldierStuckTrack: () => {
+        this.soldierNavMetrics = resetSoldierNavMetrics();
+      },
+      maxSoldierStuckMs: () => this.soldierNavMetrics.maxStuckMs,
+      refillHearts: () => {
+        this.health = MAX_HEALTH;
+        this.gameOver = false;
+        this.levelClear = false;
+        this.endCard = 'none';
+        this.invulnLeft = INVULN_MS;
+        this.physics.resume();
+        this.time.timeScale = 1;
+        this.refreshHud();
+      },
     });
   }
 
@@ -316,7 +337,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     this.updateInvuln(delta);
-    this.updateEnemies();
+    this.updateEnemies(time, delta);
     this.updateSpawns();
     this.updateFlyers(time, delta);
     this.lockArena();
@@ -1469,6 +1490,7 @@ export class PlayScene extends Phaser.Scene {
     this.bossBarKey = '';
     this.arenaLocked = false;
     this.endCard = 'none';
+    this.soldierNavMetrics = resetSoldierNavMetrics();
     this.levelIndex = 1;
     this.theme = 'jungle';
     this.bossBarLabel = 'WALKER';
@@ -1537,7 +1559,17 @@ export class PlayScene extends Phaser.Scene {
     return true;
   }
 
-  private updateEnemies(): void {
+  private activeChaseSoldiers(): Phaser.Physics.Arcade.Sprite[] {
+    const out: Phaser.Physics.Arcade.Sprite[] = [];
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
+        out.push(child);
+      }
+    }
+    return out;
+  }
+
+  private updateEnemies(time: number, delta: number): void {
     for (const child of this.enemies.getChildren()) {
       if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
         continue;
@@ -1554,9 +1586,16 @@ export class PlayScene extends Phaser.Scene {
         child.setFlipX(child.x > this.player.x);
         continue;
       }
-      const dir = child.x <= this.player.x ? 1 : -1;
-      body.setVelocityX(dir * ENEMY_SPEED);
-      child.setFlipX(dir < 0);
+      updateSoldierNav(
+        child,
+        body,
+        this.player.x,
+        this.player.y,
+        this.level,
+        delta,
+        time,
+        this.soldierNavMetrics,
+      );
     }
   }
 

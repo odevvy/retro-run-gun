@@ -7,6 +7,16 @@ export const MAX_HEALTH = 5;
 /** Ground soldiers and arena summons (−30% from the original 80 px/s). */
 export const ENEMY_SPEED = 56;
 
+/** Soldier hop onto solid steps (one tile in both levels). */
+export const ENEMY_JUMP_VY = -292;
+/** Max # lip rise soldiers will jump up onto (not one-ways). */
+export const ENEMY_MAX_STEP_UP = 16;
+/** Max pit width in tiles for a committed leap. */
+export const ENEMY_MAX_PIT_TILES = 4;
+/** No horizontal progress this long → brief retreat. */
+export const ENEMY_STUCK_MS = 1000;
+export const ENEMY_RETREAT_MS = 650;
+
 /** Scout drone cruise, dive, and climb (−30% from 74 / 120 / 100). */
 export const FLYER_CRUISE_SPEED = 52;
 export const FLYER_DIVE_SPEED = 84;
