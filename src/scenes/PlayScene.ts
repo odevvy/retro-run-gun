@@ -7,6 +7,11 @@ import {
   ENEMY_DEATH_MS,
   ENEMY_HIT_FLASH_MS,
   ENEMY_HIT_KNOCK_PX,
+  COIN_BLINK_MS,
+  COIN_LIFE_MS,
+  COIN_MAGNET_PX,
+  COIN_MAGNET_SPEED,
+  COIN_VALUE,
   ENEMY_HITS,
   ENEMY_SPEED,
   GAME_HEIGHT,
@@ -28,13 +33,26 @@ import type { BuiltLevel, Rect, SpawnPoint } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
 import {
-  freshAmmo,
+  ammoFromEffective,
   WEAPON_ORDER,
   WEAPONS,
   weaponById,
   type WeaponAmmo,
   type WeaponId,
 } from '../weapons';
+import {
+  effectiveWeapon,
+  emptyUpgrades,
+  levelsFor,
+  MAX_UPGRADE_LEVEL,
+  upgradeApplies,
+  upgradeCost,
+  UPGRADE_KINDS,
+  UPGRADE_LABEL,
+  weaponName,
+  type UpgradeKind,
+  type UpgradeLevels,
+} from '../upgrades';
 
 type OverlapTarget =
   | Phaser.Types.Physics.Arcade.GameObjectWithBody
@@ -86,6 +104,7 @@ export class PlayScene extends Phaser.Scene {
   private keyA!: Phaser.Input.Keyboard.Key;
   private keyD!: Phaser.Input.Keyboard.Key;
   private keyW!: Phaser.Input.Keyboard.Key;
+  private keyS!: Phaser.Input.Keyboard.Key;
   private keyJ!: Phaser.Input.Keyboard.Key;
   private keyX!: Phaser.Input.Keyboard.Key;
   private keyR!: Phaser.Input.Keyboard.Key;
@@ -94,6 +113,9 @@ export class PlayScene extends Phaser.Scene {
   private key2!: Phaser.Input.Keyboard.Key;
   private key3!: Phaser.Input.Keyboard.Key;
   private keyEnter!: Phaser.Input.Keyboard.Key;
+  private keyTab!: Phaser.Input.Keyboard.Key;
+  private keyU!: Phaser.Input.Keyboard.Key;
+  private keyEsc!: Phaser.Input.Keyboard.Key;
   /** True after an early jump release has already shortened this hop. */
   private jumpCut = false;
   private gun!: Phaser.GameObjects.Image;
@@ -110,6 +132,12 @@ export class PlayScene extends Phaser.Scene {
   /** True while J or X is held. Read by movement before the weapon step. */
   private fireHeld = false;
   private pickups: Phaser.Physics.Arcade.Sprite[] = [];
+  private coins!: Phaser.Physics.Arcade.Group;
+  private money = 0;
+  private upgrades = new Map<WeaponId, UpgradeLevels>();
+  private menuOpen = false;
+  private menuGfx!: Phaser.GameObjects.Graphics;
+  private menuCursor = 0;
   private enemies!: Phaser.Physics.Arcade.Group;
   private health = MAX_HEALTH;
   private score = 0;
@@ -147,6 +175,8 @@ export class PlayScene extends Phaser.Scene {
     this.createPlayer(solids, oneWays);
     this.bindKeys();
     this.createWeapon();
+    this.createCoins();
+    this.createUpgradeMenu();
     this.createEnemies(solids, oneWays);
     this.createPits();
     this.createExit();
@@ -171,12 +201,32 @@ export class PlayScene extends Phaser.Scene {
       toExit: () => {
         this.proofTeleport(this.level.exit.x, this.level.exit.y);
       },
+      addMoney: (amount) => {
+        this.money += amount;
+        this.refreshHud();
+        if (this.menuOpen) {
+          this.drawUpgradeMenu();
+        }
+      },
+      toggleMenu: () => {
+        this.toggleUpgradeMenu();
+      },
+      dropCoins: () => {
+        this.spawnCoins(this.player.x, this.player.y - 8);
+      },
     });
   }
 
   update(time: number, delta: number): void {
     if (this.gameOver || this.levelClear) {
       this.pollRestart();
+      return;
+    }
+
+    this.pollUpgradeMenuKeys();
+
+    if (this.menuOpen) {
+      this.pollUpgradeMenuBuy();
       return;
     }
 
@@ -203,7 +253,30 @@ export class PlayScene extends Phaser.Scene {
     this.updateEnemies();
     this.updateSpawns();
     this.updatePickups(time);
+    this.updateCoins(time, delta);
     this.updateWeapon(time, delta);
+  }
+
+  private weaponStats(id: WeaponId) {
+    const def = weaponById(id);
+    return effectiveWeapon(def, levelsFor(this.upgrades, id));
+  }
+
+  private ownedWeapons(): WeaponId[] {
+    return WEAPON_ORDER.filter((id) => this.carry.has(id));
+  }
+
+  private upgradeRows(): { weaponId: WeaponId; kind: UpgradeKind }[] {
+    const rows: { weaponId: WeaponId; kind: UpgradeKind }[] = [];
+    for (const weaponId of this.ownedWeapons()) {
+      const def = weaponById(weaponId);
+      for (const kind of UPGRADE_KINDS) {
+        if (upgradeApplies(def, kind)) {
+          rows.push({ weaponId, kind });
+        }
+      }
+    }
+    return rows;
   }
 
   /** Run and jump. Same rules as before soldiers existed. */
@@ -424,6 +497,15 @@ export class PlayScene extends Phaser.Scene {
     g.generateTexture('pick-mini', 12, 8);
     g.clear();
 
+    g.fillStyle(0xf2c14a);
+    g.fillRect(0, 1, 6, 4);
+    g.fillStyle(0xd9a82e);
+    g.fillRect(1, 2, 4, 2);
+    g.fillStyle(0xfff3b0);
+    g.fillRect(2, 2, 2, 1);
+    g.generateTexture('coin', 6, 6);
+    g.clear();
+
     g.fillStyle(0xf2d56b);
     g.fillRect(0, 0, BULLET_W, BULLET_H);
     g.generateTexture('bullet', BULLET_W, BULLET_H);
@@ -576,6 +658,7 @@ export class PlayScene extends Phaser.Scene {
     this.keyA = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.A);
     this.keyD = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.D);
     this.keyW = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.W);
+    this.keyS = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.S);
     this.keyJ = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
     this.keyX = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X);
     this.keyR = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
@@ -584,12 +667,17 @@ export class PlayScene extends Phaser.Scene {
     this.key2 = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO);
     this.key3 = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.THREE);
     this.keyEnter = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
+    this.keyTab = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TAB);
+    this.keyU = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.U);
+    this.keyEsc = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ESC);
     keyboard.addCapture([
       Phaser.Input.Keyboard.KeyCodes.SPACE,
       Phaser.Input.Keyboard.KeyCodes.UP,
       Phaser.Input.Keyboard.KeyCodes.LEFT,
       Phaser.Input.Keyboard.KeyCodes.RIGHT,
       Phaser.Input.Keyboard.KeyCodes.W,
+      Phaser.Input.Keyboard.KeyCodes.S,
+      Phaser.Input.Keyboard.KeyCodes.DOWN,
       Phaser.Input.Keyboard.KeyCodes.A,
       Phaser.Input.Keyboard.KeyCodes.D,
       Phaser.Input.Keyboard.KeyCodes.J,
@@ -600,6 +688,9 @@ export class PlayScene extends Phaser.Scene {
       Phaser.Input.Keyboard.KeyCodes.TWO,
       Phaser.Input.Keyboard.KeyCodes.THREE,
       Phaser.Input.Keyboard.KeyCodes.ENTER,
+      Phaser.Input.Keyboard.KeyCodes.TAB,
+      Phaser.Input.Keyboard.KeyCodes.U,
+      Phaser.Input.Keyboard.KeyCodes.ESC,
     ]);
   }
 
@@ -664,7 +755,11 @@ export class PlayScene extends Phaser.Scene {
     }
     icon.disableBody(true, true);
     const def = weaponById(kind);
-    this.carry.set(kind, freshAmmo(def));
+    if (!this.upgrades.has(kind)) {
+      this.upgrades.set(kind, emptyUpgrades());
+    }
+    const stats = effectiveWeapon(def, levelsFor(this.upgrades, kind));
+    this.carry.set(kind, ammoFromEffective(stats.magSize, stats.reserve));
     this.equip(kind);
   }
 
@@ -751,11 +846,12 @@ export class PlayScene extends Phaser.Scene {
 
   private tryFire(time: number): void {
     const def = weaponById(this.weaponId);
+    const stats = this.weaponStats(this.weaponId);
     const ammo = this.carry.get(this.weaponId);
     if (!ammo || this.reloading) {
       return;
     }
-    if (def.magSize > 0 && ammo.mag <= 0) {
+    if (stats.magSize > 0 && ammo.mag <= 0) {
       if (ammo.reserve > 0) {
         this.startReload();
       } else {
@@ -763,18 +859,18 @@ export class PlayScene extends Phaser.Scene {
       }
       return;
     }
-    if (def.magSize <= 0 && ammo.reserve <= 0) {
+    if (stats.magSize <= 0 && ammo.reserve <= 0) {
       this.removeWeapon(this.weaponId);
       return;
     }
     if (time < this.nextShotAt) {
       return;
     }
-    if (!this.spawnBullet(def)) {
+    if (!this.spawnBullet(def, stats.damage)) {
       return;
     }
 
-    if (def.magSize > 0) {
+    if (stats.magSize > 0) {
       ammo.mag -= 1;
     } else {
       ammo.reserve -= 1;
@@ -783,27 +879,27 @@ export class PlayScene extends Phaser.Scene {
         return;
       }
     }
-    this.nextShotAt = time + def.cooldownMs;
+    this.nextShotAt = time + stats.cooldownMs;
     this.recoilMs = def.recoilMs;
     this.refreshHud();
   }
 
   private startReload(): void {
-    const def = weaponById(this.weaponId);
+    const stats = this.weaponStats(this.weaponId);
     const ammo = this.carry.get(this.weaponId);
-    if (!ammo || def.reloadMs <= 0 || this.reloading || ammo.mag >= def.magSize) {
+    if (!ammo || stats.reloadMs <= 0 || this.reloading || ammo.mag >= stats.magSize) {
       return;
     }
     if (ammo.reserve <= 0) {
       return;
     }
     this.reloading = true;
-    this.reloadLeft = def.reloadMs;
+    this.reloadLeft = stats.reloadMs;
     this.refreshHud();
   }
 
   private finishReload(): void {
-    const def = weaponById(this.weaponId);
+    const stats = this.weaponStats(this.weaponId);
     const ammo = this.carry.get(this.weaponId);
     this.reloading = false;
     this.reloadLeft = 0;
@@ -811,9 +907,9 @@ export class PlayScene extends Phaser.Scene {
       this.refreshHud();
       return;
     }
-    const need = def.magSize - ammo.mag;
+    const need = stats.magSize - ammo.mag;
     if (ammo.reserve === Number.POSITIVE_INFINITY) {
-      ammo.mag = def.magSize;
+      ammo.mag = stats.magSize;
     } else {
       const take = Math.min(need, ammo.reserve);
       ammo.reserve -= take;
@@ -839,7 +935,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Spawns one pooled bullet at the muzzle, flying the way the player faces. */
-  private spawnBullet(def: ReturnType<typeof weaponById>): boolean {
+  private spawnBullet(def: ReturnType<typeof weaponById>, damage: number): boolean {
     const dir = this.player.flipX ? -1 : 1;
     const x = Math.round(
       this.player.x + dir * (def.offsetX + def.gunW / 2 + BULLET_W / 2),
@@ -857,6 +953,7 @@ export class PlayScene extends Phaser.Scene {
     }
 
     spawned.setDepth(4);
+    spawned.setData('damage', damage);
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
     if (!(body instanceof Phaser.Physics.Arcade.Body)) {
@@ -912,15 +1009,16 @@ export class PlayScene extends Phaser.Scene {
 
   private ammoLabel(): string {
     const def = weaponById(this.weaponId);
+    const stats = this.weaponStats(this.weaponId);
     const ammo = this.carry.get(this.weaponId);
     if (!ammo) {
       return def.name;
     }
-    if (def.magSize <= 0) {
+    if (stats.magSize <= 0) {
       return `${def.name} ${ammo.reserve}`;
     }
     if (ammo.reserve === Number.POSITIVE_INFINITY) {
-      return `${def.name} ${ammo.mag}/${def.magSize}`;
+      return `${def.name} ${ammo.mag}/${stats.magSize}`;
     }
     return `${def.name} ${ammo.mag}/${ammo.reserve}`;
   }
@@ -929,7 +1027,8 @@ export class PlayScene extends Phaser.Scene {
     const def = weaponById(this.weaponId);
     const spinning = def.spinMs > 0 && this.fireHeld && this.spinMs < def.spinMs;
     const label = this.ammoLabel();
-    const state = `${label}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}`;
+    const moneyLabel = `$${this.money}`;
+    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}`;
     if (state === this.hudState) {
       return;
     }
@@ -947,6 +1046,13 @@ export class PlayScene extends Phaser.Scene {
       GAME_WIDTH - 6 - pixelTextWidth(scoreLabel),
       6,
       0xf4f4f4,
+    );
+    drawPixelText(
+      this.hud,
+      moneyLabel,
+      GAME_WIDTH - 6 - pixelTextWidth(moneyLabel),
+      16,
+      0xf2c14a,
     );
     if (this.reloading) {
       drawPixelText(this.hud, 'RELOADING', 6, 14, 0xf0c14a);
@@ -970,7 +1076,13 @@ export class PlayScene extends Phaser.Scene {
     this.jumpCut = false;
     this.hudState = '';
     this.weaponId = 'deagle';
-    this.carry = new Map([['deagle', freshAmmo(PISTOL)]]);
+    this.upgrades = new Map([['deagle', emptyUpgrades()]]);
+    this.money = 0;
+    this.menuOpen = false;
+    this.menuCursor = 0;
+    this.carry = new Map([
+      ['deagle', ammoFromEffective(PISTOL.magSize, PISTOL.reserve)],
+    ]);
     this.reloading = false;
     this.reloadLeft = 0;
     this.nextShotAt = 0;
@@ -1085,7 +1197,8 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
-    const hp = readCount(enemy, 'hp', ENEMY_HITS) - 1;
+    const damage = readCount(bullet, 'damage', 1);
+    const hp = readCount(enemy, 'hp', ENEMY_HITS) - damage;
     enemy.setData('hp', hp);
     if (hp > 0) {
       this.reactToHit(enemy, bullet);
@@ -1123,8 +1236,14 @@ export class PlayScene extends Phaser.Scene {
     });
   }
 
-  /** Second hit. Same removal, flash, and score as a kill used to be. */
+  /** Score, coins, and anything else that should run on every enemy kill. */
+  private onEnemyDeath(enemy: Phaser.Physics.Arcade.Sprite): void {
+    this.spawnCoins(enemy.x, enemy.y - 8);
+  }
+
+  /** Any enemy type should call this once its health reaches zero. */
   private killEnemy(enemy: Phaser.Physics.Arcade.Sprite): void {
+    this.onEnemyDeath(enemy);
     enemy.setData('dying', true);
     const body = enemy.body;
     if (body instanceof Phaser.Physics.Arcade.Body) {
@@ -1196,6 +1315,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private enterGameOver(): void {
+    if (this.menuOpen) {
+      this.toggleUpgradeMenu();
+    }
     this.gameOver = true;
     this.invulnLeft = 0;
     this.knockbackLeft = 0;
@@ -1218,6 +1340,9 @@ export class PlayScene extends Phaser.Scene {
   private enterLevelClear(): void {
     if (this.levelClear || this.gameOver) {
       return;
+    }
+    if (this.menuOpen) {
+      this.toggleUpgradeMenu();
     }
     this.levelClear = true;
     this.invulnLeft = 0;
@@ -1369,6 +1494,237 @@ export class PlayScene extends Phaser.Scene {
     }
     this.camScrollY += (this.camTargetY - this.camScrollY) * 0.12;
     camera.scrollY = Math.round(this.camScrollY);
+  }
+
+  private createCoins(): void {
+    this.coins = this.physics.add.group({
+      defaultKey: 'coin',
+      maxSize: 32,
+      allowGravity: false,
+    });
+    this.physics.add.overlap(this.player, this.coins, (player, coin) => {
+      if (player !== this.player) {
+        return;
+      }
+      const sprite = asSprite(coin);
+      if (!sprite || !sprite.active) {
+        return;
+      }
+      this.money += COIN_VALUE;
+      sprite.disableBody(true, true);
+      this.refreshHud();
+    });
+  }
+
+  private spawnCoins(x: number, y: number): void {
+    const spawned = this.coins.get(x, y, 'coin') as Phaser.GameObjects.GameObject | null;
+    if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
+      return;
+    }
+    spawned.setDepth(3);
+    spawned.setAlpha(1);
+    spawned.setData('spawned', this.time.now);
+    spawned.enableBody(true, x, y, true, true);
+    const body = spawned.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setAllowGravity(false);
+      body.setVelocity(0, -40);
+    }
+  }
+
+  private updateCoins(time: number, delta: number): void {
+    const scale = delta / 1000;
+    for (const child of this.coins.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      const spawned = readCount(child, 'spawned', time);
+      const age = time - spawned;
+      if (age >= COIN_LIFE_MS) {
+        child.disableBody(true, true);
+        continue;
+      }
+      const blinkIn = COIN_LIFE_MS - COIN_BLINK_MS;
+      if (age >= blinkIn) {
+        child.setAlpha(Math.floor((age - blinkIn) / 80) % 2 === 0 ? 1 : 0.25);
+      } else {
+        child.setAlpha(1);
+      }
+      const dx = this.player.x - child.x;
+      const dy = this.player.y - child.y;
+      const dist = Math.hypot(dx, dy);
+      const body = child.body;
+      if (!(body instanceof Phaser.Physics.Arcade.Body) || dist > COIN_MAGNET_PX) {
+        continue;
+      }
+      if (dist < 6) {
+        continue;
+      }
+      const pull = COIN_MAGNET_SPEED * scale;
+      body.setVelocity((dx / dist) * pull, (dy / dist) * pull);
+    }
+  }
+
+  private createUpgradeMenu(): void {
+    this.menuGfx = this.add.graphics().setScrollFactor(0).setDepth(28).setVisible(false);
+  }
+
+  private toggleUpgradeMenu(): void {
+    if (this.gameOver || this.levelClear) {
+      return;
+    }
+    this.menuOpen = !this.menuOpen;
+    if (this.menuOpen) {
+      this.menuCursor = 0;
+      this.physics.pause();
+      this.time.timeScale = 0;
+      this.menuGfx.setVisible(true);
+      this.drawUpgradeMenu();
+      return;
+    }
+    this.menuGfx.setVisible(false);
+    this.menuGfx.clear();
+    this.time.timeScale = 1;
+    this.physics.resume();
+  }
+
+  private pollUpgradeMenuKeys(): void {
+    const toggle =
+      Phaser.Input.Keyboard.JustDown(this.keyTab) ||
+      Phaser.Input.Keyboard.JustDown(this.keyU);
+    if (toggle) {
+      this.toggleUpgradeMenu();
+      return;
+    }
+    if (this.menuOpen && Phaser.Input.Keyboard.JustDown(this.keyEsc)) {
+      this.toggleUpgradeMenu();
+    }
+  }
+
+  private pollUpgradeMenuBuy(): void {
+    const rows = this.upgradeRows();
+    if (rows.length === 0) {
+      return;
+    }
+    this.menuCursor = Phaser.Math.Clamp(this.menuCursor, 0, rows.length - 1);
+    const up =
+      Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
+      Phaser.Input.Keyboard.JustDown(this.keyW);
+    const down =
+      Phaser.Input.Keyboard.JustDown(this.cursors.down) ||
+      Phaser.Input.Keyboard.JustDown(this.keyS);
+    if (up) {
+      this.menuCursor = (this.menuCursor - 1 + rows.length) % rows.length;
+      this.drawUpgradeMenu();
+    }
+    if (down) {
+      this.menuCursor = (this.menuCursor + 1) % rows.length;
+      this.drawUpgradeMenu();
+    }
+    const buy =
+      Phaser.Input.Keyboard.JustDown(this.keyJ) ||
+      Phaser.Input.Keyboard.JustDown(this.keyEnter);
+    if (buy) {
+      this.tryBuyUpgrade();
+    }
+  }
+
+  private tryBuyUpgrade(): void {
+    const rows = this.upgradeRows();
+    const row = rows[this.menuCursor];
+    if (!row) {
+      return;
+    }
+    const def = weaponById(row.weaponId);
+    const levels = levelsFor(this.upgrades, row.weaponId);
+    const level = levels[row.kind];
+    if (level >= MAX_UPGRADE_LEVEL) {
+      return;
+    }
+    const cost = upgradeCost(row.kind, level + 1);
+    if (this.money < cost) {
+      return;
+    }
+    const prev = effectiveWeapon(def, levels);
+    this.money -= cost;
+    levels[row.kind] = level + 1;
+    this.upgrades.set(row.weaponId, levels);
+    const next = effectiveWeapon(def, levels);
+    const ammo = this.carry.get(row.weaponId);
+    if (ammo && row.kind === 'mag') {
+      if (next.magSize > 0) {
+        ammo.mag = Math.min(ammo.mag + (next.magSize - prev.magSize), next.magSize);
+      } else {
+        ammo.reserve = next.reserve;
+      }
+    }
+    if (ammo && row.kind === 'reload' && this.weaponId === row.weaponId && this.reloading) {
+      this.reloadLeft = next.reloadMs;
+    }
+    this.refreshHud();
+    this.drawUpgradeMenu();
+  }
+
+  private drawUpgradeMenu(): void {
+    const g = this.menuGfx;
+    g.clear();
+    const panelX = 16;
+    const panelY = 36;
+    const panelW = GAME_WIDTH - 32;
+    const panelH = 152;
+    g.fillStyle(0xf4f4f4, 1);
+    g.fillRect(panelX, panelY, panelW, panelH);
+    g.fillStyle(0x0e1016, 1);
+    g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
+
+    const title = 'UPGRADES';
+    drawPixelText(
+      g,
+      title,
+      Math.round((GAME_WIDTH - pixelTextWidth(title)) / 2),
+      panelY + 6,
+      0x8fce62,
+    );
+    const money = `$${this.money}`;
+    drawPixelText(g, money, panelX + panelW - 6 - pixelTextWidth(money), panelY + 6, 0xf2c14a);
+
+    const rows = this.upgradeRows();
+    let y = panelY + 22;
+    for (let i = 0; i < rows.length; i += 1) {
+      const row = rows[i];
+      if (!row) {
+        continue;
+      }
+      const levels = levelsFor(this.upgrades, row.weaponId);
+      const level = levels[row.kind];
+      const next = level + 1;
+      const cost = upgradeCost(row.kind, next);
+      const maxed = level >= MAX_UPGRADE_LEVEL;
+      const afford = !maxed && this.money >= cost;
+      const picked = i === this.menuCursor;
+      const name = weaponName(row.weaponId);
+      const label = UPGRADE_LABEL[row.kind];
+      const line = `${name} ${label} L${level}/${MAX_UPGRADE_LEVEL} ${maxed ? 'MAX' : cost}`;
+      const color = maxed ? 0x5a5a5a : afford ? (picked ? 0xf0c14a : 0xf4f4f4) : 0x5a5a5a;
+      if (picked) {
+        g.fillStyle(0x2a3142, 1);
+        g.fillRect(panelX + 4, y - 1, panelW - 8, 11);
+      }
+      drawPixelText(g, picked ? `> ${line}` : `  ${line}`, panelX + 8, y, color);
+      y += 12;
+      if (y > panelY + panelH - 18) {
+        break;
+      }
+    }
+
+    const hint = 'W/S  J BUY  TAB/U CLOSE';
+    drawPixelText(
+      g,
+      hint,
+      Math.round((GAME_WIDTH - pixelTextWidth(hint)) / 2),
+      panelY + panelH - 12,
+      0x8aa0b5,
+    );
   }
 
   /** R or Enter rebuilds the scene. Reload is not handled on this path. */

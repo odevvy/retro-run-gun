@@ -105,7 +105,10 @@ async function main() {
       () =>
         '__proof' in window &&
         typeof window.__proof.teleportTo === 'function' &&
-        typeof window.__proof.toExit === 'function',
+        typeof window.__proof.toExit === 'function' &&
+        typeof window.__proof.addMoney === 'function' &&
+        typeof window.__proof.toggleMenu === 'function' &&
+        typeof window.__proof.dropCoins === 'function',
       { timeout: 10000 },
     );
     if (pageErrors.length > 0) {
@@ -137,6 +140,31 @@ async function main() {
     });
     await page.waitForTimeout(200);
     await shot(page, '03-trench.png');
+
+    await page.evaluate(() => {
+      window.__proof.teleportTo(720);
+      window.__proof.dropCoins();
+    });
+    await page.waitForTimeout(350);
+    await shot(page, '07-coins-drop.png');
+
+    await page.evaluate(() => {
+      window.__proof.addMoney(200);
+    });
+    await page.waitForTimeout(120);
+    await shot(page, '08-hud-money.png');
+
+    await page.evaluate(() => {
+      window.__proof.toggleMenu();
+    });
+    await page.waitForTimeout(150);
+    await page.keyboard.press('KeyJ');
+    await page.waitForTimeout(120);
+    await shot(page, '09-upgrade-menu.png');
+    await page.evaluate(() => {
+      window.__proof.toggleMenu();
+    });
+    await page.waitForTimeout(80);
 
     // AK47 sits on the ground past the first pit. Walk into it, then hold fire.
     await page.evaluate(() => {
