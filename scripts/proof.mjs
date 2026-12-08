@@ -1,5 +1,5 @@
 import { spawn } from 'node:child_process';
-import { access, mkdir, stat } from 'node:fs/promises';
+import { access, mkdir, stat, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const dir = process.env.PROOF_DIR && process.env.PROOF_DIR.length > 0 ? process.env.PROOF_DIR : 'proof';
@@ -71,6 +71,20 @@ async function shot(page, name) {
   await page.screenshot({ path });
   const info = await stat(path);
   if (info.size < 1000) {
+    throw new Error(`${path} is too small (${info.size} bytes)`);
+  }
+  console.log(path);
+}
+
+async function chestZoomShot(page, name) {
+  const dataUrl = await page.evaluate(() => window.__proof.chestZoomPng8x());
+  if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
+    throw new Error('chestZoomPng8x did not return a PNG');
+  }
+  const path = `${dir}/${name}`;
+  await writeFile(path, Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64'));
+  const info = await stat(path);
+  if (info.size < 200) {
     throw new Error(`${path} is too small (${info.size} bytes)`);
   }
   console.log(path);
@@ -163,14 +177,11 @@ async function main() {
     await page.waitForTimeout(260);
     await shot(page, '28-level1-trees.png');
 
-    // Screen 3 AK47 chest pickup.
-    await page.evaluate(() => window.__proof.teleportTo(1064));
-    await page.waitForTimeout(280);
-    await shot(page, '29-chest-pickup.png');
-    await page.evaluate(() => window.__proof.chestCloseup());
-    await page.waitForTimeout(200);
-    await shot(page, '30-chest-crisp.png');
-    await page.evaluate(() => window.__proof.resetCameraZoom());
+    await page.evaluate(() => window.__proof.standBesideAkChest());
+    await page.waitForTimeout(320);
+    await shot(page, '33-chest-in-level.png');
+    await chestZoomShot(page, '34-chest-zoom.png');
+    await page.evaluate(() => window.__proof.resumeCameraFollow());
     await page.waitForTimeout(120);
 
     // First pit and the plank over it sit around x 880–990.

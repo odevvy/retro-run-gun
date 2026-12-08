@@ -44,6 +44,7 @@ import { levelDef, type LevelTheme } from '../levels/catalog';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
+import { registerWeaponChestTextures } from '../textures/weaponChestTextures';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
@@ -343,17 +344,76 @@ export class PlayScene extends Phaser.Scene {
         this.time.timeScale = 1;
         this.refreshHud();
       },
-      chestCloseup: () => {
-        this.proofTeleport(1064, null);
+      standBesideAkChest: () => {
+        const pickup = this.pickups.find(
+          (p) => p.active && p.getData('kind') === 'ak47',
+        );
+        if (!pickup) {
+          return;
+        }
+        this.proofTeleport(Math.round(pickup.x) - 32, null);
         const cam = this.cameras.main;
         cam.stopFollow();
-        cam.setZoom(4);
-        cam.centerOn(1064, this.player.y - 8);
-      },
-      resetCameraZoom: () => {
-        const cam = this.cameras.main;
         cam.setZoom(1);
-        cam.startFollow(this.player, true, CAMERA_LERP_X, 0);
+        const scrollX = Phaser.Math.Clamp(
+          Math.round(pickup.x - GAME_WIDTH / 2),
+          0,
+          Math.max(0, this.level.width - GAME_WIDTH),
+        );
+        cam.setScroll(scrollX, 0);
+      },
+      resumeCameraFollow: () => {
+        this.cameras.main.startFollow(this.player, true, CAMERA_LERP_X, 0);
+      },
+      chestZoomPng8x: (): string | null => {
+        const pickup = this.pickups.find(
+          (p) => p.active && p.getData('kind') === 'ak47',
+        );
+        if (!pickup || !this.textures.exists('pick-ak')) {
+          return null;
+        }
+        const cam = this.cameras.main;
+        const src = this.game.canvas;
+        const off = document.createElement('canvas');
+        off.width = 96;
+        off.height = 64;
+        const ctx = off.getContext('2d');
+        if (!ctx) {
+          return null;
+        }
+        ctx.imageSmoothingEnabled = false;
+        if (src instanceof HTMLCanvasElement) {
+          const scaleX = src.width / GAME_WIDTH;
+          const scaleY = src.height / GAME_HEIGHT;
+          const sx = Math.floor((pickup.x - 6 - cam.scrollX) * scaleX);
+          const sy = Math.floor((pickup.y - 4 - cam.scrollY) * scaleY);
+          const sw = Math.max(1, Math.round(12 * scaleX));
+          const sh = Math.max(1, Math.round(8 * scaleY));
+          ctx.drawImage(src, sx, sy, sw, sh, 0, 0, off.width, off.height);
+          let brightness = 0;
+          const px = ctx.getImageData(0, 0, off.width, off.height).data;
+          for (let i = 0; i < px.length; i += 4) {
+            brightness += px[i] + px[i + 1] + px[i + 2];
+          }
+          if (brightness > 200) {
+            return off.toDataURL('image/png');
+          }
+        }
+        const frame = this.textures.getFrame('pick-ak');
+        const image = frame.source.image as CanvasImageSource;
+        ctx.clearRect(0, 0, off.width, off.height);
+        ctx.drawImage(
+          image,
+          frame.cutX,
+          frame.cutY,
+          frame.width,
+          frame.height,
+          0,
+          0,
+          off.width,
+          off.height,
+        );
+        return off.toDataURL('image/png');
       },
     });
   }
@@ -658,34 +718,7 @@ export class PlayScene extends Phaser.Scene {
     g.generateTexture('minigun', 20, 8);
     g.clear();
 
-    const drawWeaponChest = (hint: 'ak' | 'mini'): void => {
-      g.fillStyle(0x3f2816);
-      g.fillRect(1, 5, 10, 3);
-      g.fillStyle(0xb07840);
-      g.fillRect(0, 0, 12, 3);
-      g.fillStyle(0x7a4f28);
-      g.fillRect(0, 3, 12, 1);
-      g.fillStyle(0x1a1008);
-      g.fillRect(0, 5, 12, 1);
-      g.fillStyle(0xf2d56b);
-      g.fillRect(5, 1, 2, 2);
-      if (hint === 'ak') {
-        g.fillStyle(0xf2c14a);
-        g.fillRect(0, 1, 3, 1);
-      } else {
-        g.fillStyle(0xd0dce8);
-        g.fillRect(9, 1, 2, 1);
-        g.fillRect(6, 1, 2, 1);
-      }
-    };
-    drawWeaponChest('ak');
-    g.generateTexture('pick-ak', 12, 8);
-    this.setGeneratedTextureNearest('pick-ak');
-    g.clear();
-    drawWeaponChest('mini');
-    g.generateTexture('pick-mini', 12, 8);
-    this.setGeneratedTextureNearest('pick-mini');
-    g.clear();
+    registerWeaponChestTextures(this.textures);
 
     g.fillStyle(0xf2c14a);
     g.fillRect(0, 1, 6, 4);
@@ -809,14 +842,6 @@ export class PlayScene extends Phaser.Scene {
     g.clear();
 
     g.destroy();
-  }
-
-  /** Runtime-generated sprites keep NEAREST so small pickups stay crisp. */
-  private setGeneratedTextureNearest(key: string): void {
-    if (!this.textures.exists(key)) {
-      return;
-    }
-    this.textures.get(key).setFilter(Phaser.Textures.FilterMode.NEAREST);
   }
 
   private createBackdrop(): void {
