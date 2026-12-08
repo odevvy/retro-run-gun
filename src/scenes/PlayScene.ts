@@ -27,9 +27,11 @@ import {
   RUN_SPEED,
   SPAWN_LEAD,
 } from '../constants';
+import { BossFight, BOSS_H, BOSS_W, ensureFoeShotTexture } from '../boss/bossFight';
+import { Flyer, FLYER_LEAD } from '../enemies/flyer';
 import { buildLevel } from '../levels/buildLevel';
-import { level1Rows } from '../levels/level1';
-import type { BuiltLevel, Rect, SpawnPoint } from '../levels/types';
+import { LEVEL1_ARENA, LEVEL1_FLYERS, level1Rows } from '../levels/level1';
+import type { BuiltLevel, FlyerTrigger, Rect, SpawnPoint } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
 import {
@@ -94,8 +96,8 @@ const ENEMY_BODY_W = 10;
 const ENEMY_BODY_H = 18;
 
 /**
- * Run, jump, and a heavy starting pistol on one jungle outpost.
- * Soldiers are placed in the level and chase once the player gets close.
+ * Run, jump, and guns on one jungle outpost.
+ * Soldiers and drones are placed in the level. The last screen is a boss arena.
  * Placeholder sprites are drawn in code.
  */
 export class PlayScene extends Phaser.Scene {
@@ -153,6 +155,15 @@ export class PlayScene extends Phaser.Scene {
   private spawnCenterY = 0;
   private camScrollY = 0;
   private camTargetY = 0;
+  private readonly arena = LEVEL1_ARENA;
+  private flyers: Flyer[] = [];
+  private pendingFlyers: FlyerTrigger[] = [];
+  private flyerGroup!: Phaser.Physics.Arcade.Group;
+  private boss!: BossFight;
+  private foeShots!: Phaser.Physics.Arcade.Group;
+  private bossBar!: Phaser.GameObjects.Graphics;
+  private bossBarKey = '';
+  private arenaLocked = false;
 
   constructor() {
     super('play');
@@ -179,6 +190,8 @@ export class PlayScene extends Phaser.Scene {
     this.createCoins();
     this.createUpgradeMenu();
     this.createEnemies(solids, oneWays);
+    this.createFlyers();
+    this.createBoss(solids);
     this.createPits();
     this.createExit();
     this.createPickups();
@@ -201,7 +214,11 @@ export class PlayScene extends Phaser.Scene {
       },
       toExit: () => {
         this.proofTeleport(this.level.exit.x, this.level.exit.y);
+        this.enterLevelClear();
       },
+      bossReady: () =>
+        this.boss.barVisible && Math.abs(this.cameras.main.scrollX - this.arena.x) < 2,
+      bossTelegraph: () => this.boss.barVisible && this.boss.sprite.isTinted,
       addMoney: (amount) => {
         this.money += amount;
         this.refreshHud();
@@ -256,6 +273,15 @@ export class PlayScene extends Phaser.Scene {
     this.updateInvuln(delta);
     this.updateEnemies();
     this.updateSpawns();
+    this.updateFlyers(time, delta);
+    this.lockArena();
+    this.holdArenaCamera();
+    this.boss.update(delta, time, this.player.x, this.player.y);
+    this.drawBossBar();
+    this.cullFoeShots();
+    if (this.gameOver || this.levelClear) {
+      return;
+    }
     this.updatePickups(time);
     this.updateCoins(time, delta);
     this.updateWeapon(time, delta);
@@ -720,9 +746,15 @@ export class PlayScene extends Phaser.Scene {
     this.refreshHud();
   }
 
-  /** One overlap hook for every weapon bullet against full solids (not one-way planks). */
-  private wireBulletTerrain(solids: Phaser.Physics.Arcade.StaticGroup): void {
-    this.physics.add.overlap(this.bullets, solids, (bullet) => {
+  /**
+   * One overlap hook against full solids, not one-way planks.
+   * Player rounds and boss bolts both use it, so both puff and disappear.
+   */
+  private wireBulletTerrain(
+    solids: Phaser.Physics.Arcade.StaticGroup,
+    shots: Phaser.Physics.Arcade.Group = this.bullets,
+  ): void {
+    this.physics.add.overlap(shots, solids, (bullet) => {
       this.onBulletHitTerrain(bullet);
     });
   }
@@ -1148,6 +1180,10 @@ export class PlayScene extends Phaser.Scene {
     this.knockbackLeft = 0;
     this.blinkAcc = 0;
     this.pending = [];
+    this.flyers = [];
+    this.pendingFlyers = [];
+    this.bossBarKey = '';
+    this.arenaLocked = false;
     this.camScrollY = 0;
     this.camTargetY = 0;
   }
@@ -1301,7 +1337,7 @@ export class PlayScene extends Phaser.Scene {
       body.enable = false;
     }
     enemy.setTintFill(0xffffff);
-    this.score += KILL_SCORE;
+    this.score += readCount(enemy, 'points', KILL_SCORE);
     this.refreshHud();
 
     this.time.delayedCall(ENEMY_DEATH_MS, () => {
@@ -1323,12 +1359,21 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
+    this.hurtPlayer(enemy.x);
+  }
+
+  /** One heart, a shove away from `sourceX`, then a blink. Enemy shots use this too. */
+  private hurtPlayer(sourceX: number): void {
+    if (this.gameOver || this.levelClear || this.invulnLeft > 0) {
+      return;
+    }
+
     this.health -= 1;
     this.refreshHud();
 
     const body = this.player.body;
     if (body instanceof Phaser.Physics.Arcade.Body) {
-      const dir = this.player.x < enemy.x ? -1 : 1;
+      const dir = this.player.x < sourceX ? -1 : 1;
       body.setVelocity(dir * KNOCKBACK_X, KNOCKBACK_Y);
     }
     // Do not let the jump-cut rule shorten this hop.
@@ -1510,19 +1555,272 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  /** The flag stays at the back of the arena. The boss, not the flag, ends the level. */
   private createExit(): void {
     const flag = this.add.image(this.level.exit.x, this.level.exit.y, 'flag');
-    flag.setOrigin(0.5, 1).setDepth(4);
-    const zone = this.add.rectangle(this.level.exit.x, this.level.exit.y - 16, 12, 32);
-    zone.setVisible(false);
-    this.physics.add.existing(zone, true);
-    const body = zone.body;
+    flag.setOrigin(0.5, 1).setDepth(3);
+  }
+
+  private createFlyers(): void {
+    this.pendingFlyers = LEVEL1_FLYERS.map((flyer) => ({ ...flyer }));
+    this.flyerGroup = this.physics.add.group({
+      defaultKey: 'flyer',
+      allowGravity: false,
+    });
+    this.physics.add.overlap(this.bullets, this.flyerGroup, (bullet, flyer) => {
+      this.onBulletHitEnemy(bullet, flyer);
+    });
+    this.physics.add.overlap(this.player, this.flyerGroup, (player, flyer) => {
+      this.onEnemyTouch(player, flyer);
+    });
+  }
+
+  private updateFlyers(time: number, delta: number): void {
+    for (let i = this.pendingFlyers.length - 1; i >= 0; i -= 1) {
+      const spec = this.pendingFlyers[i];
+      if (!spec || this.player.x < spec.x - FLYER_LEAD) {
+        continue;
+      }
+      const flyer = Flyer.spawn(this, this.flyerGroup, spec);
+      if (!flyer) {
+        continue;
+      }
+      this.flyers.push(flyer);
+      this.pendingFlyers.splice(i, 1);
+    }
+    for (const flyer of this.flyers) {
+      flyer.update(delta, time, this.player.x, this.player.y, this.flightFloor(flyer.sprite.x));
+    }
+  }
+
+  /** Solid ground, or a plank when that column has one. Null over an open pit. */
+  private flightFloor(x: number): number | null {
+    const col = Math.floor(x / 16);
+    if (col < 0 || col >= this.level.surfaceY.length) {
+      return null;
+    }
+    const ground = this.level.surfaceY[col];
+    let top: number | null = ground === undefined ? null : ground;
+    const tileX = col * 16;
+    for (const ledge of this.level.oneWays) {
+      if (tileX < ledge.x || tileX >= ledge.x + ledge.w) {
+        continue;
+      }
+      if (top === null || ledge.y < top) {
+        top = ledge.y;
+      }
+    }
+    return top;
+  }
+
+  private createBoss(solids: Phaser.Physics.Arcade.StaticGroup): void {
+    ensureFoeShotTexture(this);
+    this.foeShots = this.physics.add.group({
+      defaultKey: 'foe-shot',
+      maxSize: 10,
+      allowGravity: false,
+    });
+    this.wireBulletTerrain(solids, this.foeShots);
+    this.physics.add.overlap(this.foeShots, this.enemies, (shot) => {
+      const sprite = asSprite(shot);
+      if (sprite?.active) {
+        sprite.disableBody(true, true);
+      }
+    });
+    this.physics.add.overlap(this.player, this.foeShots, (_player, shot) => {
+      const sprite = asSprite(shot);
+      if (!sprite?.active) {
+        return;
+      }
+      sprite.disableBody(true, true);
+      this.hurtPlayer(sprite.x);
+    });
+
+    const x = this.arena.x + this.arena.width - BOSS_W / 2 - 4;
+    const y = this.arena.floorY - BOSS_H / 2;
+    this.boss = new BossFight(this, x, y, {
+      fire: (sx, sy, vx, vy) => {
+        this.spawnFoeShot(sx, sy, vx, vy);
+      },
+      summon: () => {
+        this.spawnArenaSoldiers(2);
+      },
+      onCollapse: () => {
+        this.clearFoes();
+      },
+      onDefeated: (points) => {
+        this.score += points;
+        this.refreshHud();
+        this.enterLevelClear();
+      },
+    });
+    this.physics.add.collider(this.player, this.boss.sprite);
+    this.physics.add.collider(this.enemies, this.boss.sprite);
+    // Sprite first. Group-first would hand the callback the boss, then a hit would hide it.
+    this.physics.add.overlap(this.boss.sprite, this.bullets, (_boss, bullet) => {
+      const shot = asSprite(bullet);
+      if (!shot?.active || shot === this.boss.sprite) {
+        return;
+      }
+      if (!this.boss.absorb()) {
+        return;
+      }
+      shot.disableBody(true, true);
+    });
+    this.physics.add.overlap(this.player, this.boss.sprite, () => {
+      if (!this.boss.dangerous) {
+        return;
+      }
+      this.hurtPlayer(this.boss.sprite.x);
+    });
+
+    this.bossBar = this.add.graphics().setScrollFactor(0).setDepth(22);
+  }
+
+  private spawnFoeShot(x: number, y: number, vx: number, vy: number): void {
+    const shot = this.foeShots.get(x, y, 'foe-shot') as Phaser.GameObjects.GameObject | null;
+    if (!(shot instanceof Phaser.Physics.Arcade.Sprite)) {
+      return;
+    }
+    shot.setDepth(5);
+    shot.enableBody(true, Math.round(x), Math.round(y), true, true);
+    const body = shot.body;
+    if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+      shot.disableBody(true, true);
+      return;
+    }
+    body.setAllowGravity(false);
+    body.setVelocity(vx, vy);
+  }
+
+  private soldiersInArena(): number {
+    let count = 0;
+    for (const child of this.enemies.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      if (child.getData('dying') === true || child.x < this.arena.x) {
+        continue;
+      }
+      count += 1;
+    }
+    return count;
+  }
+
+  private spawnArenaSoldiers(count: number): void {
+    const n = Math.min(count, Math.max(0, 2 - this.soldiersInArena()));
+    const spots = [this.arena.x + 96, this.arena.x + 176];
+    for (let i = 0; i < n; i += 1) {
+      const spot = spots[i] ?? this.arena.x + 140;
+      const x = Math.abs(this.player.x - spot) < 22 ? spot + 40 : spot;
+      this.spawnSoldier({ x, y: this.arena.floorY, stand: false });
+    }
+  }
+
+  /** Drop leftover shots and soldiers so the death flash cannot end the run. */
+  private clearFoes(): void {
+    for (const child of this.foeShots.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
+        child.disableBody(true, true);
+      }
+    }
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite && child.active) {
+        child.disableBody(true, true);
+      }
+    }
+  }
+
+  private cullFoeShots(): void {
+    const view = this.cameras.main.worldView;
+    for (const child of this.foeShots.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      const outside =
+        child.x < view.x - 12 ||
+        child.x > view.right + 12 ||
+        child.y < -12 ||
+        child.y > this.level.height + 12;
+      if (outside) {
+        child.disableBody(true, true);
+      }
+    }
+  }
+
+  private lockArena(): void {
+    if (this.arenaLocked || this.gameOver || this.levelClear) {
+      return;
+    }
+    if (this.player.x < this.arena.x + 20) {
+      return;
+    }
+    this.arenaLocked = true;
+    this.cameras.main.stopFollow();
+    this.boss.activate();
+
+    const height = this.level.height;
+    const wall = this.add.rectangle(this.arena.x - 12, height / 2, 16, height);
+    wall.setVisible(false);
+    this.physics.add.existing(wall, true);
+    const body = wall.body;
     if (body instanceof Phaser.Physics.Arcade.StaticBody) {
       body.updateFromGameObject();
     }
-    this.physics.add.overlap(this.player, zone, () => {
-      this.enterLevelClear();
-    });
+    this.physics.add.collider(this.player, wall);
+    this.physics.add.collider(this.enemies, wall);
+  }
+
+  /**
+   * Follow is off, so nothing else writes scroll. Step at least one pixel
+   * or the camera's whole-pixel rounding stalls short of the arena.
+   */
+  private holdArenaCamera(): void {
+    if (!this.arenaLocked) {
+      return;
+    }
+    const cam = this.cameras.main;
+    const target = this.arena.x;
+    const deltaX = target - cam.scrollX;
+    if (Math.abs(deltaX) <= 1) {
+      cam.scrollX = target;
+    } else {
+      const step = Math.max(1, Math.round(Math.abs(deltaX) * 0.22));
+      cam.scrollX += Math.sign(deltaX) * step;
+    }
+    cam.scrollY = 0;
+  }
+
+  private drawBossBar(): void {
+    const visible = this.boss.barVisible;
+    const key = visible ? `${this.boss.health}:${this.boss.raging ? 1 : 0}` : '';
+    if (key === this.bossBarKey) {
+      return;
+    }
+    this.bossBarKey = key;
+    this.bossBar.clear();
+    if (!visible) {
+      return;
+    }
+
+    const label = 'BOSS';
+    const barW = 84;
+    const barH = 5;
+    const gap = 3;
+    const total = pixelTextWidth(label) + gap + barW;
+    const left = Math.round((GAME_WIDTH - total) / 2);
+    const barX = left + pixelTextWidth(label) + gap;
+    const barY = 5;
+    this.bossBar.fillStyle(0xf4f4f4, 1);
+    this.bossBar.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
+    this.bossBar.fillStyle(0x2a2418, 1);
+    this.bossBar.fillRect(barX, barY, barW, barH);
+    const fillW = Math.round(barW * (this.boss.health / this.boss.maxHp));
+    if (fillW > 0) {
+      this.bossBar.fillStyle(this.boss.raging ? 0xe23d3d : 0x8fce62, 1);
+      this.bossBar.fillRect(barX, barY, fillW, barH);
+    }
+    drawPixelText(this.bossBar, label, left, 5, 0xf4f4f4);
   }
 
   /**

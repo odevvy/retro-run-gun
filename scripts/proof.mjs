@@ -141,6 +141,10 @@ async function main() {
     await page.waitForTimeout(300);
     await shot(page, '02-pit-and-platform.png');
 
+    // The drone over this pit flies in from the right. Wait until it is on screen.
+    await page.waitForTimeout(1400);
+    await shot(page, '13-flyer.png');
+
     // Trench floor, screen 5.
     await page.evaluate(() => {
       window.__proof.teleportTo(2048);
@@ -185,17 +189,23 @@ async function main() {
     await shot(page, '05-ak47-firing.png');
     await page.keyboard.up('KeyJ');
 
-    // Minigun is just before the gate. Spin-up is 0.4s, then the belt fires.
+    // Minigun sits on open ground in the yard. Spin-up is 0.4s, then the belt fires.
     await page.evaluate(() => {
-      window.__proof.teleportTo(3320);
+      window.__proof.teleportTo(2840);
     });
-    await page.keyboard.down('ArrowLeft');
-    await page.waitForTimeout(280);
-    await page.keyboard.up('ArrowLeft');
+    await page.waitForTimeout(200);
     await page.keyboard.down('KeyJ');
     await page.waitForTimeout(700);
     await shot(page, '06-minigun-firing.png');
     await page.keyboard.up('KeyJ');
+
+    await page.evaluate(() => {
+      window.__proof.teleportTo(3112);
+    });
+    await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 5000 });
+    await shot(page, '14-boss-arena.png');
+    await page.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 5000 });
+    await shot(page, '15-boss-telegraph.png');
 
     await page.evaluate(() => {
       window.__proof.toExit();

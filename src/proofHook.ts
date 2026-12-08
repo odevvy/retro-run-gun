@@ -12,6 +12,10 @@ export type ProofControls = {
   dropCoins(): void;
   /** Fire once into a solid step for screenshots. */
   wallShot(): void;
+  /** The arena camera is locked and the boss bar is up. */
+  bossReady(): boolean;
+  /** The walker is flashing a telegraph color. */
+  bossTelegraph(): boolean;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };
