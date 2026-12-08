@@ -1,6 +1,6 @@
 /**
  * Level 2 — industrial yard at dusk. Nine screens, same grid rules as level 1.
- * Flyers appear here for the first time in the campaign.
+ * `H` health pack. Flyers appear here for the first time in the campaign.
  */
 
 import { ENEMY_SPEED_L2 } from '../tuning';
@@ -82,7 +82,7 @@ const SCREENS: readonly (readonly string[])[] = [
     EMPTY,
     EMPTY,
     '.....=====..............',
-    '..S.............G.......',
+    '..S.....H.......G.......',
     '#######......###########',
     '#######......###########',
     '#######......###########',
@@ -94,10 +94,10 @@ const SCREENS: readonly (readonly string[])[] = [
     EMPTY,
     EMPTY,
     EMPTY,
-    EMPTY,
     '####....................',
     '########..S...########..',
     '########......########..',
+    '...H....................',
     HASH,
     HASH,
   ]),
@@ -128,7 +128,7 @@ const SCREENS: readonly (readonly string[])[] = [
   screen([
     EMPTY,
     EMPTY,
-    EMPTY,
+    '........H...............',
     '.......................E',
     HASH,
     HASH,

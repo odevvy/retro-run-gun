@@ -28,6 +28,12 @@ export type ProofControls = {
   bossMaxHp(): number;
   /** Stand on the arena floor beneath the boss sprite. */
   alignUnderBoss(): void;
+  spawnHomingHeart(): void;
+  setHealth(hearts: number): void;
+  playerHealth(): number;
+  teleportToPreBossHealthPack(): void;
+  /** Proof: collect the rightmost health pack. */
+  forceCollectHealthPack(): void;
 };
 
 type ProofWindow = Window & { __proof?: ProofControls };
