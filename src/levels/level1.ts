@@ -11,10 +11,13 @@
  * `S` runner soldier, same
  * `G` soldier who stands on that surface
  * `A` AK47 pickup  `M` minigun pickup
- * `E` level exit
+ * `E` exit marker. The arena boss clears the level, not this tile.
  *
- * Another level is another screen list passed to `buildLevel`.
+ * Flyers and the closing arena are data under the screens. Another level
+ * is another screen list passed to `buildLevel`, plus its own lists.
  */
+
+import type { BossArena, FlyerTrigger } from './types';
 
 const SCREEN_W = 24;
 const SKY_ROWS = 6;
@@ -127,12 +130,12 @@ const SCREENS: readonly (readonly string[])[] = [
     '########.....###########',
     '########.....###########',
   ]),
-  // Yard. Crates, planks, two runners.
+  // Yard. Crates, planks, two runners, and the minigun before the arena.
   screen([
     EMPTY,
     EMPTY,
     '...........###.=====....',
-    '#####..S...###....S.....',
+    '#####..S.M.###....S.....',
     HASH,
     HASH,
     HASH,
@@ -140,12 +143,12 @@ const SCREENS: readonly (readonly string[])[] = [
     HASH,
     HASH,
   ]),
-  // Last runner, then the gate.
+  // Arena. Flat floor, gate at the back. The walker stands in front of it.
   screen([
     EMPTY,
     EMPTY,
     EMPTY,
-    '.....S......M.....E.....',
+    '.......................E',
     HASH,
     HASH,
     HASH,
@@ -171,3 +174,23 @@ export function level1Rows(): readonly string[] {
   }
   return rows;
 }
+
+const TILE = 16;
+
+/**
+ * Cruise height sits on the pistol line from a plank, and a jump from
+ * the ground reaches it. Each one enters from the side as you arrive.
+ */
+export const LEVEL1_FLYERS: readonly FlyerTrigger[] = [
+  { x: 440, y: 134, from: 'right' },
+  { x: 940, y: 134, from: 'right' },
+  { x: 1690, y: 134, from: 'right' },
+  { x: 2390, y: 134, from: 'right' },
+];
+
+/** Last screen. The camera locks here and the walker wakes up. */
+export const LEVEL1_ARENA: BossArena = {
+  x: (SCREENS.length - 1) * SCREEN_W * TILE,
+  width: SCREEN_W * TILE,
+  floorY: 10 * TILE,
+};

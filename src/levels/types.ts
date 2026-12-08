@@ -46,3 +46,20 @@ export type BuiltLevel = {
   /** Top of the solid ground in each column, or null where the column is a pit. */
   surfaceY: readonly (number | null)[];
 };
+
+/**
+ * A flyer is released when the player reaches `x`.
+ * `y` is the height it cruises at. Another level can ship its own list.
+ */
+export type FlyerTrigger = {
+  x: number;
+  y: number;
+  from: 'left' | 'right';
+};
+
+/** One screen the camera locks to. The boss stands on `floorY`. */
+export type BossArena = {
+  x: number;
+  width: number;
+  floorY: number;
+};
