@@ -16,15 +16,16 @@ Open http://127.0.0.1:5173
 - Run left / right: Left, Right, A, D
 - Jump: Space, W, or Up, only while on the ground
 - Release jump early for a shorter hop
-- Shoot: J or X, one shot per press
-- Reload: R, or shoot with an empty magazine
+- Shoot: J or X. The pistol is one shot per press. The AK47 and the minigun fire while the key is held
+- Reload: R, or shoot with an empty magazine. The minigun has no reload
+- Switch gun: Q cycles, or 1 / 2 / 3
 - After game over or level clear: R or Enter plays again
 
-The pistol holds 7 rounds, fires about three times a second, and takes a second to reload. You cannot fire while reloading. Ammo, hearts, and score sit along the top of the screen.
+The pistol is always carried, with infinite reserve: 7 rounds, about three shots a second, one second to reload. The AK47 and the minigun are pickups on the level. Touching one equips it. The HUD shows the gun name and ammo. An empty AK47 reserve or an empty minigun belt drops that gun and returns the pistol. You cannot fire while reloading.
 
 You have 3 hearts. Touching a soldier costs one, knocks you back, and blinks you for about a second. Falling into a pit does the same and puts you back on the last ground you stood on. The last heart ends the run.
 
-A soldier falls on the second pistol hit and that kill adds 100 points. The first hit flashes them white and shoves them two pixels along the bullet. Runners come in as you reach them. A couple of soldiers stay on the platforms. The gate at the end shows `LEVEL CLEAR`.
+A soldier falls on the second bullet and that kill adds 100 points. The first hit flashes them white and shoves them two pixels along the bullet. Runners come in as you reach them. A couple of soldiers stay on the platforms. The gate at the end shows `LEVEL CLEAR`.
 
 ## Build
 
@@ -33,4 +34,4 @@ npm run build
 npm run proof
 ```
 
-`npm run proof` serves the build and writes four screenshots to `proof/`. Set `PROOF_DIR` to choose another folder.
+`npm run proof` serves the build and writes screenshots to `proof/`. Set `PROOF_DIR` to choose another folder.

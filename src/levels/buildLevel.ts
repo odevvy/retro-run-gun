@@ -1,7 +1,9 @@
-import type { BuiltLevel, LevelTile, Rect, SpawnPoint } from './types';
+import type { PickupId } from '../weapons';
+import type { BuiltLevel, LevelTile, PickupPoint, Rect, SpawnPoint } from './types';
 
 const TILE = 16;
-const KNOWN = new Set(['.', '#', '=', 'S', 'G', 'E', 'P']);
+const KNOWN = new Set(['.', '#', '=', 'S', 'G', 'E', 'P', 'A', 'M']);
+const PICKUP_ID: Record<string, PickupId> = { A: 'ak47', M: 'minigun' };
 
 /**
  * Turns a tile map into collision rects, props, and spawn points.
@@ -82,6 +84,7 @@ export function buildLevel(rows: readonly string[]): BuiltLevel {
   }
 
   const spawns: SpawnPoint[] = [];
+  const pickups: PickupPoint[] = [];
   let player: { x: number; y: number } | null = null;
   let exit: { x: number; y: number } | null = null;
 
@@ -89,6 +92,11 @@ export function buildLevel(rows: readonly string[]): BuiltLevel {
     const row = rows[r] ?? '';
     for (let c = 0; c < widthTiles; c += 1) {
       const ch = row[c];
+      const pickupId = ch ? PICKUP_ID[ch] : undefined;
+      if (pickupId) {
+        pickups.push({ x: c * TILE + TILE / 2, y: r * TILE + TILE / 2, id: pickupId });
+        continue;
+      }
       if (ch !== 'S' && ch !== 'G' && ch !== 'P' && ch !== 'E') {
         continue;
       }
@@ -125,6 +133,7 @@ export function buildLevel(rows: readonly string[]): BuiltLevel {
     oneWays,
     pits,
     spawns,
+    pickups,
     exit,
     player,
     surfaceY,

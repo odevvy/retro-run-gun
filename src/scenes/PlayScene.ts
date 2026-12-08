@@ -1,7 +1,6 @@
 import Phaser from 'phaser';
 import {
   BLINK_MS,
-  BULLET_SPEED,
   CAMERA_DROP,
   CAMERA_DROP_MARGIN,
   CAMERA_LERP_X,
@@ -10,7 +9,6 @@ import {
   ENEMY_HIT_KNOCK_PX,
   ENEMY_HITS,
   ENEMY_SPEED,
-  FIRE_COOLDOWN_MS,
   GAME_HEIGHT,
   GAME_WIDTH,
   INVULN_MS,
@@ -20,11 +18,7 @@ import {
   KNOCKBACK_MS,
   KNOCKBACK_X,
   KNOCKBACK_Y,
-  MAG_SIZE,
   MAX_HEALTH,
-  RECOIL_MS,
-  RECOIL_PX,
-  RELOAD_MS,
   RUN_SPEED,
   SPAWN_LEAD,
 } from '../constants';
@@ -33,6 +27,14 @@ import { level1Rows } from '../levels/level1';
 import type { BuiltLevel, Rect, SpawnPoint } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
+import {
+  freshAmmo,
+  WEAPON_ORDER,
+  WEAPONS,
+  weaponById,
+  type WeaponAmmo,
+  type WeaponId,
+} from '../weapons';
 
 type OverlapTarget =
   | Phaser.Types.Physics.Arcade.GameObjectWithBody
@@ -62,14 +64,10 @@ function bulletPushDir(bullet: Phaser.Physics.Arcade.Sprite): number {
   return bullet.flipX ? -1 : 1;
 }
 
-/** Placeholder pistol and bullet, in game pixels. Both face right. */
-const GUN_W = 12;
-const GUN_H = 6;
+/** Bullet sprite, in game pixels. Guns are sized by the weapon table. */
 const BULLET_W = 6;
 const BULLET_H = 2;
-/** Gun center relative to the player center, before facing and recoil. */
-const GUN_OFFSET_X = 9;
-const GUN_OFFSET_Y = 2;
+const PISTOL = weaponById('deagle');
 
 /** Soldier sprite. The body is inset so a graze on the edge does not count. */
 const ENEMY_W = 16;
@@ -91,6 +89,10 @@ export class PlayScene extends Phaser.Scene {
   private keyJ!: Phaser.Input.Keyboard.Key;
   private keyX!: Phaser.Input.Keyboard.Key;
   private keyR!: Phaser.Input.Keyboard.Key;
+  private keyQ!: Phaser.Input.Keyboard.Key;
+  private key1!: Phaser.Input.Keyboard.Key;
+  private key2!: Phaser.Input.Keyboard.Key;
+  private key3!: Phaser.Input.Keyboard.Key;
   private keyEnter!: Phaser.Input.Keyboard.Key;
   /** True after an early jump release has already shortened this hop. */
   private jumpCut = false;
@@ -98,11 +100,16 @@ export class PlayScene extends Phaser.Scene {
   private bullets!: Phaser.Physics.Arcade.Group;
   private hud!: Phaser.GameObjects.Graphics;
   private hudState = '';
-  private ammo = MAG_SIZE;
+  private weaponId: WeaponId = 'deagle';
+  private carry = new Map<WeaponId, WeaponAmmo>();
   private reloading = false;
   private reloadLeft = 0;
   private nextShotAt = 0;
   private recoilMs = 0;
+  private spinMs = 0;
+  /** True while J or X is held. Read by movement before the weapon step. */
+  private fireHeld = false;
+  private pickups: Phaser.Physics.Arcade.Sprite[] = [];
   private enemies!: Phaser.Physics.Arcade.Group;
   private health = MAX_HEALTH;
   private score = 0;
@@ -143,6 +150,7 @@ export class PlayScene extends Phaser.Scene {
     this.createEnemies(solids, oneWays);
     this.createPits();
     this.createExit();
+    this.createPickups();
 
     const camera = this.cameras.main;
     camera.setBounds(0, 0, this.level.width, this.level.height);
@@ -177,6 +185,8 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
+    this.fireHeld = this.keyJ.isDown || this.keyX.isDown;
+
     // Knockback owns horizontal speed briefly. Run and jump below are unchanged.
     if (this.knockbackLeft > 0) {
       this.knockbackLeft = Math.max(0, this.knockbackLeft - delta);
@@ -192,6 +202,7 @@ export class PlayScene extends Phaser.Scene {
     this.updateInvuln(delta);
     this.updateEnemies();
     this.updateSpawns();
+    this.updatePickups(time);
     this.updateWeapon(time, delta);
   }
 
@@ -203,11 +214,12 @@ export class PlayScene extends Phaser.Scene {
       this.cursors.up.isDown || this.cursors.space.isDown || this.keyW.isDown;
     const onGround = body.blocked.down || body.touching.down;
 
+    const pace = this.runPace();
     if (left && !right) {
-      body.setVelocityX(-RUN_SPEED);
+      body.setVelocityX(-RUN_SPEED * pace);
       this.player.setFlipX(true);
     } else if (right && !left) {
-      body.setVelocityX(RUN_SPEED);
+      body.setVelocityX(RUN_SPEED * pace);
       this.player.setFlipX(false);
     } else {
       body.setVelocityX(0);
@@ -225,6 +237,26 @@ export class PlayScene extends Phaser.Scene {
       body.setVelocityY(body.velocity.y * JUMP_CUT);
       this.jumpCut = true;
     }
+  }
+
+  /**
+   * 1 for every gun except the minigun while it is actually firing.
+   * Jump velocity is not scaled.
+   */
+  private runPace(): number {
+    const def = weaponById(this.weaponId);
+    if (def.moveScale === 1 || !this.fireHeld) {
+      return 1;
+    }
+    if (def.spinMs > 0 && this.spinMs < def.spinMs) {
+      return 1;
+    }
+    const ammo = this.carry.get(this.weaponId);
+    if (!ammo) {
+      return 1;
+    }
+    const rounds = def.magSize > 0 ? ammo.mag : ammo.reserve;
+    return rounds > 0 ? def.moveScale : 1;
   }
 
   private createTextures(): void {
@@ -329,12 +361,67 @@ export class PlayScene extends Phaser.Scene {
 
     // Pistol, facing right. A slide, a barrel, and a short grip.
     g.fillStyle(0x2c3138);
-    g.fillRect(0, 1, GUN_W, 3);
+    g.fillRect(0, 1, PISTOL.gunW, 3);
     g.fillStyle(0x8b929a);
-    g.fillRect(0, 0, GUN_W - 2, 2);
+    g.fillRect(0, 0, PISTOL.gunW - 2, 2);
     g.fillStyle(0x16181c);
     g.fillRect(1, 4, 3, 2);
-    g.generateTexture('gun', GUN_W, GUN_H);
+    g.generateTexture(PISTOL.texture, PISTOL.gunW, PISTOL.gunH);
+    g.clear();
+
+    // Rifle, facing right. Wood stock, dark barrel, brass magazine.
+    g.fillStyle(0x6b4424);
+    g.fillRect(0, 2, 5, 3);
+    g.fillStyle(0x2c332c);
+    g.fillRect(4, 1, 8, 3);
+    g.fillStyle(0x141816);
+    g.fillRect(12, 1, 6, 2);
+    g.fillStyle(0xc4a05a);
+    g.fillRect(6, 4, 3, 2);
+    g.fillStyle(0x9aa09a);
+    g.fillRect(12, 0, 5, 1);
+    g.generateTexture('ak47', 18, 6);
+    g.clear();
+
+    const drawMinigun = (spin: boolean): void => {
+      g.fillStyle(0x8a6a28);
+      g.fillRect(0, 3, 5, 4);
+      g.fillStyle(0xd7c15a);
+      g.fillRect(1, 4, 3, 2);
+      g.fillStyle(0x3a4044);
+      g.fillRect(4, 1, 8, 6);
+      g.fillStyle(0x1c2024);
+      const shift = spin ? 1 : 0;
+      g.fillRect(12, 1 + shift, 8, 2);
+      g.fillRect(12, 5 - shift, 8, 2);
+      g.fillStyle(0x8d98a0);
+      g.fillRect(14, 2 + shift, 4, 1);
+    };
+    drawMinigun(false);
+    g.generateTexture('minigun', 20, 8);
+    g.clear();
+
+    // Floating pickup icons. A light rim so they read against the sky.
+    g.fillStyle(0xf2d56b);
+    g.fillRect(0, 0, 12, 8);
+    g.fillStyle(0x24180e);
+    g.fillRect(1, 1, 10, 6);
+    g.fillStyle(0xc4a05a);
+    g.fillRect(2, 3, 7, 2);
+    g.fillRect(5, 5, 2, 2);
+    g.generateTexture('pick-ak', 12, 8);
+    g.clear();
+
+    g.fillStyle(0xf2d56b);
+    g.fillRect(0, 0, 12, 8);
+    g.fillStyle(0x1c2024);
+    g.fillRect(1, 1, 10, 6);
+    g.fillStyle(0xd7c15a);
+    g.fillRect(2, 3, 3, 3);
+    g.fillStyle(0x8d98a0);
+    g.fillRect(6, 2, 4, 2);
+    g.fillRect(6, 5, 4, 1);
+    g.generateTexture('pick-mini', 12, 8);
     g.clear();
 
     g.fillStyle(0xf2d56b);
@@ -492,6 +579,10 @@ export class PlayScene extends Phaser.Scene {
     this.keyJ = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.J);
     this.keyX = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.X);
     this.keyR = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.R);
+    this.keyQ = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.Q);
+    this.key1 = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ONE);
+    this.key2 = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.TWO);
+    this.key3 = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.THREE);
     this.keyEnter = keyboard.addKey(Phaser.Input.Keyboard.KeyCodes.ENTER);
     keyboard.addCapture([
       Phaser.Input.Keyboard.KeyCodes.SPACE,
@@ -504,6 +595,10 @@ export class PlayScene extends Phaser.Scene {
       Phaser.Input.Keyboard.KeyCodes.J,
       Phaser.Input.Keyboard.KeyCodes.X,
       Phaser.Input.Keyboard.KeyCodes.R,
+      Phaser.Input.Keyboard.KeyCodes.Q,
+      Phaser.Input.Keyboard.KeyCodes.ONE,
+      Phaser.Input.Keyboard.KeyCodes.TWO,
+      Phaser.Input.Keyboard.KeyCodes.THREE,
       Phaser.Input.Keyboard.KeyCodes.ENTER,
     ]);
   }
@@ -511,22 +606,75 @@ export class PlayScene extends Phaser.Scene {
   private createWeapon(): void {
     this.bullets = this.physics.add.group({
       defaultKey: 'bullet',
-      maxSize: 16,
+      maxSize: 48,
       allowGravity: false,
     });
-    this.gun = this.add.image(0, 0, 'gun').setOrigin(0.5, 0.5).setDepth(6);
+    this.gun = this.add.image(0, 0, PISTOL.texture).setOrigin(0.5, 0.5).setDepth(6);
     this.placeGun();
 
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(20);
     this.refreshHud();
   }
 
+  private createPickups(): void {
+    this.pickups = [];
+    for (const pickup of this.level.pickups) {
+      const key = pickup.id === 'ak47' ? 'pick-ak' : 'pick-mini';
+      const icon = this.physics.add.sprite(pickup.x, pickup.y, key);
+      icon.setDepth(4);
+      icon.setData('kind', pickup.id);
+      icon.setData('baseY', pickup.y);
+      const body = icon.body;
+      if (body instanceof Phaser.Physics.Arcade.Body) {
+        body.setAllowGravity(false);
+        body.setImmovable(true);
+      }
+      this.pickups.push(icon);
+      this.physics.add.overlap(this.player, icon, () => {
+        this.collectPickup(icon);
+      });
+    }
+  }
+
+  private updatePickups(time: number): void {
+    const bob = Math.round(Math.sin(time / 180) * 2);
+    for (const icon of this.pickups) {
+      if (!icon.active) {
+        continue;
+      }
+      const base = icon.getData('baseY');
+      if (typeof base !== 'number') {
+        continue;
+      }
+      icon.y = base + bob;
+      const body = icon.body;
+      if (body instanceof Phaser.Physics.Arcade.Body) {
+        body.updateFromGameObject();
+      }
+    }
+  }
+
+  private collectPickup(icon: Phaser.Physics.Arcade.Sprite): void {
+    if (!icon.active) {
+      return;
+    }
+    const kind = icon.getData('kind');
+    if (kind !== 'ak47' && kind !== 'minigun') {
+      return;
+    }
+    icon.disableBody(true, true);
+    const def = weaponById(kind);
+    this.carry.set(kind, freshAmmo(def));
+    this.equip(kind);
+  }
+
   /**
-   * Shooting, reload, and the gun sprite. Run and jump are left alone.
-   * Recoil offsets the gun image only.
+   * Shooting, reload, and the gun sprite. Recoil offsets the gun image only.
    * A held restart key repeats into the new scene; that repeat is not a reload.
    */
   private updateWeapon(time: number, delta: number): void {
+    this.pollWeaponSwitch();
+
     if (
       Phaser.Input.Keyboard.JustDown(this.keyR) &&
       !this.keyR.originalEvent?.repeat
@@ -534,64 +682,173 @@ export class PlayScene extends Phaser.Scene {
       this.startReload();
     }
 
-    const shoot =
+    const def = weaponById(this.weaponId);
+    if (def.spinMs > 0) {
+      this.spinMs = this.fireHeld ? this.spinMs + delta : 0;
+    } else {
+      this.spinMs = 0;
+    }
+
+    const pressed =
       Phaser.Input.Keyboard.JustDown(this.keyJ) ||
       Phaser.Input.Keyboard.JustDown(this.keyX);
-    if (shoot) {
+    const spunUp = def.spinMs <= 0 || this.spinMs >= def.spinMs;
+    const wantsShot = def.auto ? this.fireHeld && spunUp : pressed;
+    if (wantsShot) {
       this.tryFire(time);
     }
 
     if (this.reloading) {
       this.reloadLeft -= delta;
       if (this.reloadLeft <= 0) {
-        this.reloading = false;
-        this.ammo = MAG_SIZE;
-        this.refreshHud();
+        this.finishReload();
       }
     }
 
     this.recoilMs = Math.max(0, this.recoilMs - delta);
     this.placeGun();
     this.cullBullets();
+    this.refreshHud();
+  }
+
+  private pollWeaponSwitch(): void {
+    if (Phaser.Input.Keyboard.JustDown(this.keyQ)) {
+      const owned = WEAPON_ORDER.filter((id) => this.carry.has(id));
+      const index = owned.indexOf(this.weaponId);
+      const next = owned[(index + 1) % owned.length];
+      if (next) {
+        this.equip(next);
+      }
+    }
+
+    const slot = Phaser.Input.Keyboard.JustDown(this.key1)
+      ? 1
+      : Phaser.Input.Keyboard.JustDown(this.key2)
+        ? 2
+        : Phaser.Input.Keyboard.JustDown(this.key3)
+          ? 3
+          : 0;
+    if (slot === 0) {
+      return;
+    }
+    const picked = WEAPONS.find((weapon) => weapon.slot === slot && this.carry.has(weapon.id));
+    if (picked) {
+      this.equip(picked.id);
+    }
+  }
+
+  private equip(id: WeaponId): void {
+    if (!this.carry.has(id) || this.weaponId === id) {
+      return;
+    }
+    this.weaponId = id;
+    this.reloading = false;
+    this.reloadLeft = 0;
+    this.spinMs = 0;
+    this.recoilMs = 0;
+    this.refreshHud();
   }
 
   private tryFire(time: number): void {
-    if (this.reloading) {
+    const def = weaponById(this.weaponId);
+    const ammo = this.carry.get(this.weaponId);
+    if (!ammo || this.reloading) {
       return;
     }
-    if (this.ammo <= 0) {
-      this.startReload();
+    if (def.magSize > 0 && ammo.mag <= 0) {
+      if (ammo.reserve > 0) {
+        this.startReload();
+      } else {
+        this.removeWeapon(this.weaponId);
+      }
+      return;
+    }
+    if (def.magSize <= 0 && ammo.reserve <= 0) {
+      this.removeWeapon(this.weaponId);
       return;
     }
     if (time < this.nextShotAt) {
       return;
     }
-    if (!this.spawnBullet()) {
+    if (!this.spawnBullet(def)) {
       return;
     }
 
-    this.ammo -= 1;
-    this.nextShotAt = time + FIRE_COOLDOWN_MS;
-    this.recoilMs = RECOIL_MS;
+    if (def.magSize > 0) {
+      ammo.mag -= 1;
+    } else {
+      ammo.reserve -= 1;
+      if (ammo.reserve <= 0) {
+        this.removeWeapon(def.id);
+        return;
+      }
+    }
+    this.nextShotAt = time + def.cooldownMs;
+    this.recoilMs = def.recoilMs;
     this.refreshHud();
   }
 
   private startReload(): void {
-    if (this.reloading || this.ammo >= MAG_SIZE) {
+    const def = weaponById(this.weaponId);
+    const ammo = this.carry.get(this.weaponId);
+    if (!ammo || def.reloadMs <= 0 || this.reloading || ammo.mag >= def.magSize) {
+      return;
+    }
+    if (ammo.reserve <= 0) {
       return;
     }
     this.reloading = true;
-    this.reloadLeft = RELOAD_MS;
+    this.reloadLeft = def.reloadMs;
+    this.refreshHud();
+  }
+
+  private finishReload(): void {
+    const def = weaponById(this.weaponId);
+    const ammo = this.carry.get(this.weaponId);
+    this.reloading = false;
+    this.reloadLeft = 0;
+    if (!ammo) {
+      this.refreshHud();
+      return;
+    }
+    const need = def.magSize - ammo.mag;
+    if (ammo.reserve === Number.POSITIVE_INFINITY) {
+      ammo.mag = def.magSize;
+    } else {
+      const take = Math.min(need, ammo.reserve);
+      ammo.reserve -= take;
+      ammo.mag += take;
+    }
+    this.refreshHud();
+  }
+
+  /** Drops a collected gun once its rounds are gone and returns to the pistol. */
+  private removeWeapon(id: WeaponId): void {
+    if (id === 'deagle') {
+      return;
+    }
+    this.carry.delete(id);
+    if (this.weaponId === id) {
+      this.weaponId = 'deagle';
+      this.reloading = false;
+      this.reloadLeft = 0;
+      this.spinMs = 0;
+      this.recoilMs = 0;
+    }
     this.refreshHud();
   }
 
   /** Spawns one pooled bullet at the muzzle, flying the way the player faces. */
-  private spawnBullet(): boolean {
+  private spawnBullet(def: ReturnType<typeof weaponById>): boolean {
     const dir = this.player.flipX ? -1 : 1;
     const x = Math.round(
-      this.player.x + dir * (GUN_OFFSET_X + GUN_W / 2 + BULLET_W / 2),
+      this.player.x + dir * (def.offsetX + def.gunW / 2 + BULLET_W / 2),
     );
-    const y = Math.round(this.player.y + GUN_OFFSET_Y);
+    let y = Math.round(this.player.y + def.offsetY);
+    if (def.spreadPx > 0) {
+      const pixels = 1 + Math.floor(Math.random() * def.spreadPx);
+      y += Math.random() < 0.5 ? -pixels : pixels;
+    }
     const spawned = this.bullets.get(x, y, 'bullet') as
       | Phaser.GameObjects.GameObject
       | null;
@@ -607,18 +864,24 @@ export class PlayScene extends Phaser.Scene {
       return false;
     }
     body.setAllowGravity(false);
-    body.setVelocity(dir * BULLET_SPEED, 0);
+    body.setVelocity(dir * def.bulletSpeed, 0);
     return true;
   }
 
   private placeGun(): void {
+    const def = weaponById(this.weaponId);
     const dir = this.player.flipX ? -1 : 1;
     const kick =
-      this.recoilMs > RECOIL_MS / 2 ? RECOIL_PX : this.recoilMs > 0 ? 1 : 0;
+      this.recoilMs > def.recoilMs / 2 ? def.recoilPx : this.recoilMs > 0 ? 1 : 0;
+    const spinning = def.spinMs > 0 && this.fireHeld && this.spinMs < def.spinMs;
+    const wobble = spinning && Math.floor(this.time.now / 70) % 2 === 1 ? 1 : 0;
+    if (this.gun.texture.key !== def.texture) {
+      this.gun.setTexture(def.texture);
+    }
     this.gun.setFlipX(dir < 0);
     this.gun.setPosition(
-      Math.round(this.player.x + dir * (GUN_OFFSET_X - kick)),
-      Math.round(this.player.y + GUN_OFFSET_Y),
+      Math.round(this.player.x + dir * (def.offsetX - kick)),
+      Math.round(this.player.y + def.offsetY + wobble),
     );
   }
 
@@ -647,16 +910,35 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
+  private ammoLabel(): string {
+    const def = weaponById(this.weaponId);
+    const ammo = this.carry.get(this.weaponId);
+    if (!ammo) {
+      return def.name;
+    }
+    if (def.magSize <= 0) {
+      return `${def.name} ${ammo.reserve}`;
+    }
+    if (ammo.reserve === Number.POSITIVE_INFINITY) {
+      return `${def.name} ${ammo.mag}/${def.magSize}`;
+    }
+    return `${def.name} ${ammo.mag}/${ammo.reserve}`;
+  }
+
   private refreshHud(): void {
-    const state = `${this.ammo}/${MAG_SIZE}|${this.reloading ? 1 : 0}|${this.health}|${this.score}`;
+    const def = weaponById(this.weaponId);
+    const spinning = def.spinMs > 0 && this.fireHeld && this.spinMs < def.spinMs;
+    const label = this.ammoLabel();
+    const state = `${label}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}`;
     if (state === this.hudState) {
       return;
     }
     this.hudState = state;
     this.hud.clear();
-    drawPixelText(this.hud, `${this.ammo}/${MAG_SIZE}`, 6, 6, 0xf4f4f4);
+    drawPixelText(this.hud, label, 6, 6, 0xf4f4f4);
+    const heartsX = 8 + pixelTextWidth(label);
     for (let i = 0; i < MAX_HEALTH; i += 1) {
-      this.drawHeart(24 + i * 9, 5, i < this.health);
+      this.drawHeart(heartsX + i * 9, 5, i < this.health);
     }
     const scoreLabel = `SCORE ${this.score}`;
     drawPixelText(
@@ -668,6 +950,8 @@ export class PlayScene extends Phaser.Scene {
     );
     if (this.reloading) {
       drawPixelText(this.hud, 'RELOADING', 6, 14, 0xf0c14a);
+    } else if (spinning) {
+      drawPixelText(this.hud, 'SPIN', 6, 14, 0xf0c14a);
     }
   }
 
@@ -685,11 +969,15 @@ export class PlayScene extends Phaser.Scene {
   private resetRun(): void {
     this.jumpCut = false;
     this.hudState = '';
-    this.ammo = MAG_SIZE;
+    this.weaponId = 'deagle';
+    this.carry = new Map([['deagle', freshAmmo(PISTOL)]]);
     this.reloading = false;
     this.reloadLeft = 0;
     this.nextShotAt = 0;
     this.recoilMs = 0;
+    this.spinMs = 0;
+    this.fireHeld = false;
+    this.pickups = [];
     this.health = MAX_HEALTH;
     this.score = 0;
     this.gameOver = false;

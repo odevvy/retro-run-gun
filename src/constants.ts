@@ -17,16 +17,6 @@ export const CAMERA_DROP = 40;
 /** Pixels of that drop kept inside the view, so the shift stays small. */
 export const CAMERA_DROP_MARGIN = 24;
 
-/** Heavy pistol. One shot per press, about 3.3 rounds per second. */
-export const MAG_SIZE = 7;
-export const RELOAD_MS = 1000;
-export const FIRE_COOLDOWN_MS = 300;
-/** Horizontal speed. Bullets are not affected by gravity. */
-export const BULLET_SPEED = 420;
-/** Visual kick on the gun sprite only. The player body is not moved. */
-export const RECOIL_PX = 2;
-export const RECOIL_MS = 80;
-
 /** Soldiers. Slower than the player, so backing up still works. */
 export const ENEMY_SPEED = 80;
 /**

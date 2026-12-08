@@ -1,3 +1,5 @@
+import type { PickupId } from '../weapons';
+
 export type Rect = {
   x: number;
   y: number;
@@ -20,6 +22,13 @@ export type SpawnPoint = {
   stand: boolean;
 };
 
+/** A floating weapon icon. `x` and `y` are the center of its tile. */
+export type PickupPoint = {
+  x: number;
+  y: number;
+  id: PickupId;
+};
+
 export type BuiltLevel = {
   width: number;
   height: number;
@@ -29,6 +38,7 @@ export type BuiltLevel = {
   /** Sensors at the bottom of holes. Overlap costs a heart. */
   pits: Rect[];
   spawns: SpawnPoint[];
+  pickups: PickupPoint[];
   /** Feet of the exit marker. */
   exit: { x: number; y: number };
   /** Feet of the player start. */
