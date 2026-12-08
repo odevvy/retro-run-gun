@@ -163,6 +163,11 @@ async function main() {
     await page.waitForTimeout(260);
     await shot(page, '28-level1-trees.png');
 
+    // Screen 3 AK47 chest pickup.
+    await page.evaluate(() => window.__proof.teleportTo(1064));
+    await page.waitForTimeout(280);
+    await shot(page, '29-chest-pickup.png');
+
     // First pit and the plank over it sit around x 880–990.
     await page.evaluate(() => {
       window.__proof.teleportTo(1000);

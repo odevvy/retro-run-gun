@@ -14,7 +14,8 @@ Open http://127.0.0.1:5173
 ## Controls
 
 - Run left / right: Left, Right, A, D
-- Jump: Space, W, or Up, only while on the ground
+- Jump: Space or K, only while on the ground
+- Aim up (while held): W or Up
 - Release jump early for a shorter hop
 - Shoot: J or X. The pistol is one shot per press. The AK47 and the minigun fire while the key is held
 - Reload: R, or shoot with an empty magazine. The minigun has no reload
