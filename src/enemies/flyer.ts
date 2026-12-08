@@ -20,8 +20,8 @@ const CRUISE_GAP_MS = 2300;
 const ENTER_GAP = 4;
 const PATROL = 56;
 
-export const FLYER_HITS = 2;
-export const FLYER_SCORE = 150;
+const FLYER_HITS = 2;
+const FLYER_SCORE = 150;
 /**
  * The player has to be this close before the flyer comes in from the side.
  * Shorter than the soldier lead, so you see it cross the open air.

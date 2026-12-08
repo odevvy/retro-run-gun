@@ -17,7 +17,7 @@ export const CAMERA_DROP = 40;
 /** Pixels of that drop kept inside the view, so the shift stays small. */
 export const CAMERA_DROP_MARGIN = 24;
 
-export { ENEMY_SPEED, FLYER_CRUISE_SPEED, FLYER_DIVE_SPEED, FLYER_RISE_SPEED, MAX_HEALTH } from './tuning';
+export { ENEMY_SPEED, MAX_HEALTH } from './tuning';
 
 /**
  * A placed soldier appears once the player is this close, in pixels.

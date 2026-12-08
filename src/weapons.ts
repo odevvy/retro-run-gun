@@ -120,10 +120,6 @@ export function weaponById(id: WeaponId): WeaponDef {
   return found;
 }
 
-export function freshAmmo(def: WeaponDef): WeaponAmmo {
-  return { mag: def.magSize, reserve: def.reserve };
-}
-
 /** Builds a full magazine or belt from upgraded sizes. */
 export function ammoFromEffective(magSize: number, reserve: number): WeaponAmmo {
   if (magSize > 0) {
