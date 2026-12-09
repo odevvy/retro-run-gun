@@ -202,27 +202,24 @@ export function registerPlaceholderTextures(scene: Phaser.Scene): void {
   g.generateTexture('bullet', BULLET_W, BULLET_H);
   g.clear();
 
-  // Soldier, facing right. Olive kit, so it does not read as the player.
-  g.fillStyle(0x1c2214);
-  g.fillRect(2, 1, 12, 22);
+  // Soldier / G guard, facing right. Olive kit without a dark silhouette rim.
   g.fillStyle(0x3f4d22);
   g.fillRect(2, 0, 12, 5);
   g.fillStyle(0xc4a06a);
-  g.fillRect(5, 5, 7, 5);
+  g.fillRect(4, 5, 9, 6);
   g.fillStyle(0x14110c);
   g.fillRect(9, 6, 2, 2);
   g.fillStyle(0x7d9340);
-  g.fillRect(3, 10, 10, 7);
+  g.fillRect(2, 10, 12, 7);
+  g.fillRect(1, 11, 1, 5);
+  g.fillRect(14, 11, 1, 4);
   g.fillStyle(0x243018);
   g.fillRect(11, 12, 5, 2);
   g.fillStyle(0x2a2416);
   g.fillRect(3, 16, 10, 2);
   g.fillStyle(0x4a3b24);
-  g.fillRect(4, 18, 3, 4);
-  g.fillRect(9, 18, 3, 4);
-  g.fillStyle(0x14110e);
-  g.fillRect(3, 22, 4, 2);
-  g.fillRect(9, 22, 4, 2);
+  g.fillRect(4, 18, 3, 6);
+  g.fillRect(9, 18, 3, 6);
   g.generateTexture('enemy', ENEMY_W, ENEMY_H);
   g.clear();
 

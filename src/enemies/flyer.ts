@@ -198,18 +198,17 @@ function approach(current: number, target: number, step: number): number {
   return current + Math.sign(delta) * step;
 }
 
-function ensureFlyerTexture(scene: Phaser.Scene): void {
+export function ensureFlyerTexture(scene: Phaser.Scene): void {
   if (scene.textures.exists(TEX)) {
     return;
   }
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
   // Tail and a small fin. The nose, on the right, is where flipX aims.
-  g.fillStyle(0x3e4750);
-  g.fillRect(0, 6, 6, 2);
-  g.fillRect(1, 4, 2, 2);
   g.fillStyle(0x5c6772);
+  g.fillRect(0, 5, 7, 4);
+  g.fillRect(1, 4, 2, 2);
   g.fillRect(4, 4, 13, 7);
-  g.fillStyle(0x2c343c);
+  g.fillStyle(0x4a545c);
   g.fillRect(4, 4, 13, 2);
   g.fillStyle(0xc47a3a);
   g.fillRect(15, 5, 7, 4);

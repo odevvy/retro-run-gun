@@ -32,7 +32,7 @@ import {
 import type { BossController } from '../boss/bossController';
 import { BossFight, BOSS_H, BOSS_W, ensureFoeShotTexture } from '../boss/bossFight';
 import { ensureBossBombTexture, GunshipBoss } from '../boss/gunshipBoss';
-import { Flyer, FLYER_LEAD } from '../enemies/flyer';
+import { ensureFlyerTexture, Flyer, FLYER_LEAD } from '../enemies/flyer';
 import {
   resetSoldierNavMetrics,
   soldierInAir,
@@ -46,6 +46,7 @@ import { levelDef, type LevelTheme } from '../levels/catalog';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
+import { textureZoomDataUrl } from '../proofTextureZoom';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
@@ -492,28 +493,38 @@ export class PlayScene extends Phaser.Scene {
         cam.setScroll(scrollX, 0);
         cam.stopFollow();
       },
-      playerZoomPng8x: (): string | null => {
+      playerZoomPng8x: (): string | null => textureZoomDataUrl(this.textures, 'player', 8),
+      soldierTextureZoomPng8x: (): string | null => textureZoomDataUrl(this.textures, 'enemy', 8),
+      flyerTextureZoomPng8x: (): string | null => {
+        ensureFlyerTexture(this);
+        return textureZoomDataUrl(this.textures, 'flyer', 8);
+      },
+      prepSoldierArtShot: () => {
+        this.proofTeleport(900, null);
         const cam = this.cameras.main;
-        const src = this.game.canvas;
-        const off = document.createElement('canvas');
-        off.width = 16 * 8;
-        off.height = 24 * 8;
-        const ctx = off.getContext('2d');
-        if (!ctx) {
-          return null;
-        }
-        ctx.imageSmoothingEnabled = false;
-        if (!(src instanceof HTMLCanvasElement)) {
-          return null;
-        }
-        const scaleX = src.width / GAME_WIDTH;
-        const scaleY = src.height / GAME_HEIGHT;
-        const sx = Math.floor((this.player.x - 8 - cam.scrollX) * scaleX);
-        const sy = Math.floor((this.player.y - 12 - cam.scrollY) * scaleY);
-        const sw = Math.max(1, Math.round(16 * scaleX));
-        const sh = Math.max(1, Math.round(24 * scaleY));
-        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, off.width, off.height);
-        return off.toDataURL('image/png');
+        cam.setScroll(
+          Phaser.Math.Clamp(900 - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      prepGuardArtShot: () => {
+        this.proofTeleport(1650, null);
+        const cam = this.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(1650 - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      prepFlyerArtShot: () => {
+        this.proofTeleport(1200, null);
+        const cam = this.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(1200 - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
       },
       spawnMarkers: () => {
         const soldiers = this.level.spawns.map((s) => ({
