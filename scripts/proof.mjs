@@ -1,5 +1,5 @@
 import { execSync, spawn } from 'node:child_process';
-import { access, mkdir, stat, writeFile } from 'node:fs/promises';
+import { access, copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const dir = process.env.PROOF_DIR && process.env.PROOF_DIR.length > 0 ? process.env.PROOF_DIR : 'proof';
@@ -88,6 +88,80 @@ async function chestZoomShot(page, name) {
     throw new Error(`${path} is too small (${info.size} bytes)`);
   }
   console.log(path);
+}
+
+async function playerZoomShot(page, name) {
+  const dataUrl = await page.evaluate(() => window.__proof.playerZoomPng8x());
+  if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
+    throw new Error('playerZoomPng8x did not return a PNG');
+  }
+  const path = `${dir}/${name}`;
+  await writeFile(path, Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64'));
+  const info = await stat(path);
+  if (info.size < 200) {
+    throw new Error(`${path} is too small (${info.size} bytes)`);
+  }
+  console.log(path);
+}
+
+/** Fail if opaque edge pixels still read as the old black silhouette (rgb all below 48). */
+async function assertPlayerZoomNoBlackOutline(page, pngPath) {
+  const b64 = (await readFile(pngPath)).toString('base64');
+  const result = await page.evaluate(async (data) => {
+    const blob = await fetch(`data:image/png;base64,${data}`).then((r) => r.blob());
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { ok: false, reason: 'no 2d context' };
+    }
+    ctx.drawImage(bitmap, 0, 0);
+    const { data: px, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let minX = width;
+    let maxX = 0;
+    let minY = height;
+    let maxY = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        const i = (y * width + x) * 4;
+        if (px[i + 3] < 128) {
+          continue;
+        }
+        minX = Math.min(minX, x);
+        maxX = Math.max(maxX, x);
+        minY = Math.min(minY, y);
+        maxY = Math.max(maxY, y);
+      }
+    }
+    let darkEdge = 0;
+    for (let y = minY; y <= maxY; y += 1) {
+      for (let x = minX; x <= maxX; x += 1) {
+        if (x !== minX && x !== maxX && y !== minY && y !== maxY) {
+          continue;
+        }
+        const i = (y * width + x) * 4;
+        if (px[i + 3] < 128) {
+          continue;
+        }
+        const r = px[i];
+        const g = px[i + 1];
+        const b = px[i + 2];
+        // Old player art used 0x1b1f2a as an outer silhouette; boots use a different dark.
+        if (r >= 20 && r <= 35 && g >= 24 && g <= 38 && b >= 35 && b <= 50) {
+          darkEdge += 1;
+        }
+      }
+    }
+    return { ok: darkEdge === 0, darkEdge };
+  }, b64);
+  if (!result.ok) {
+    throw new Error(
+      `player zoom still has ${result.darkEdge} dark outline pixel(s) on opaque edges (${pngPath})`,
+    );
+  }
+  console.log(`player outline check ok (${pngPath})`);
 }
 
 const FLAT_CHASE_X = {
@@ -246,6 +320,14 @@ async function main() {
     await page.keyboard.press('KeyL');
     await page.waitForTimeout(180);
     await shot(page, '01-run-jump-shoot.png');
+
+    await page.evaluate(() => window.__proof.prepPlayerSilhouetteShot());
+    await page.waitForTimeout(250);
+    await shot(page, '42-player-outline-after.png');
+    await playerZoomShot(page, '43-player-outline-zoom-after.png');
+    await assertPlayerZoomNoBlackOutline(page, `${dir}/43-player-outline-zoom-after.png`);
+    await page.evaluate(() => window.__proof.resumeCameraFollow());
+    await page.waitForTimeout(120);
 
     await page.evaluate(() => {
       window.__proof.wallShot();
@@ -538,6 +620,19 @@ async function main() {
 
     if (pageErrors.length > 0) {
       throw new Error(pageErrors.join('\n'));
+    }
+
+    const artifacts = '/opt/cursor/artifacts';
+    await mkdir(artifacts, { recursive: true });
+  const baselineDir = 'proof-baselines';
+    for (const name of [
+      '40-player-outline-before.png',
+      '41-player-outline-zoom-before.png',
+    ]) {
+      await copyFile(`${baselineDir}/${name}`, `${artifacts}/${name}`);
+    }
+    for (const name of ['42-player-outline-after.png', '43-player-outline-zoom-after.png']) {
+      await copyFile(`${dir}/${name}`, `${artifacts}/${name}`);
     }
   } finally {
     await browser.close();

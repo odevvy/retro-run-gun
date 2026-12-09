@@ -47,6 +47,10 @@ export type ProofControls = {
   resumeCameraFollow(): void;
   /** 8× nearest-neighbor crop of the AK chest from the game canvas. */
   chestZoomPng8x(): string | null;
+  /** Stand on flat ground for a clear player silhouette screenshot. */
+  prepPlayerSilhouetteShot(): void;
+  /** 8× nearest-neighbor crop of the player sprite from the game canvas. */
+  playerZoomPng8x(): string | null;
   spawnMarkers(): readonly { kind: 'soldier' | 'flyer'; x: number; stand: boolean }[];
   /** Teleport near a spawn/flyer marker so it can activate. */
   prepEnemyMarker(markerX: number): void;
