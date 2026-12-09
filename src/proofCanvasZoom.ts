@@ -5,7 +5,7 @@ export type GamePixelCrop = { x: number; y: number; w: number; h: number };
 /** Sprite bounds in internal game pixels (384×216 space), before camera zoom. */
 export function spriteGameCrop(
   scene: Phaser.Scene,
-  sprite: Phaser.GameObjects.Sprite,
+  sprite: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image,
 ): GamePixelCrop {
   const cam = scene.cameras.main;
   const scrollX = cam.scrollX;
@@ -15,6 +15,28 @@ export function spriteGameCrop(
   const x = Math.floor(sprite.x - ox - scrollX);
   const y = Math.floor(sprite.y - oy - scrollY);
   return { x, y, w: sprite.width, h: sprite.height };
+}
+
+/** Union of several sprites/images in viewport pixel space. */
+export function unionGameCrop(
+  scene: Phaser.Scene,
+  objects: Array<Phaser.GameObjects.Sprite | Phaser.GameObjects.Image>,
+): GamePixelCrop | null {
+  if (objects.length === 0) {
+    return null;
+  }
+  let x1 = Infinity;
+  let y1 = Infinity;
+  let x2 = -Infinity;
+  let y2 = -Infinity;
+  for (const object of objects) {
+    const c = spriteGameCrop(scene, object);
+    x1 = Math.min(x1, c.x);
+    y1 = Math.min(y1, c.y);
+    x2 = Math.max(x2, c.x + c.w);
+    y2 = Math.max(y2, c.y + c.h);
+  }
+  return { x: x1, y: y1, w: x2 - x1, h: y2 - y1 };
 }
 
 /** Nearest-neighbour 8× upscale of a viewport crop from the WebGL framebuffer. */

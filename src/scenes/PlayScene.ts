@@ -286,8 +286,12 @@ export class PlayScene extends Phaser.Scene {
     // and only after the player stands well below the trail they started on.
     camera.startFollow(this.player, true, CAMERA_LERP_X, 0);
     const onFollow = (followed: Phaser.Cameras.Scene2D.Camera): void => {
+      const maxScroll = Math.max(0, this.level.width - GAME_WIDTH);
+      const ideal = Phaser.Math.Clamp(this.player.x - GAME_WIDTH / 2, 0, maxScroll);
+      followed.scrollX = Math.floor(ideal);
       this.holdCameraY(followed);
       this.applyCameraShake(followed);
+      this.snapCameraPixels(followed);
     };
     camera.on(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
@@ -719,6 +723,7 @@ export class PlayScene extends Phaser.Scene {
     const half = 12;
     this.spawnCenterY = this.level.player.y - half;
     this.player = this.physics.add.sprite(this.level.player.x, this.spawnCenterY, 'player');
+    this.player.setName('__play_player__');
     this.player.setCollideWorldBounds(true);
     this.player.setMaxVelocity(RUN_SPEED, 800);
     this.player.setDepth(5);
@@ -871,7 +876,11 @@ export class PlayScene extends Phaser.Scene {
       maxSize: 48,
       allowGravity: false,
     });
-    this.gun = this.add.image(0, 0, PISTOL.texture).setOrigin(0.5, 0.5).setDepth(6);
+    this.gun = this.add
+      .image(0, 0, PISTOL.texture)
+      .setOrigin(0.5, 0.5)
+      .setDepth(6)
+      .setName('__play_gun__');
     this.placeGun();
 
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(20);
@@ -2403,9 +2412,15 @@ export class PlayScene extends Phaser.Scene {
   private applyCameraShake(camera: Phaser.Cameras.Scene2D.Camera): void {
     const shake = this.juice.cameraOffset();
     if (shake.x !== 0 || shake.y !== 0) {
-      camera.scrollX = Math.round(camera.scrollX + shake.x);
-      camera.scrollY = Math.round(camera.scrollY + shake.y);
+      camera.scrollX = Math.floor(camera.scrollX + shake.x);
+      camera.scrollY = Math.floor(camera.scrollY + shake.y);
     }
+  }
+
+  /** Match roundPixels rendering: scroll on whole pixels (Phaser floors sprite draws). */
+  snapCameraPixels(camera: Phaser.Cameras.Scene2D.Camera): void {
+    camera.scrollX = Math.floor(camera.scrollX);
+    camera.scrollY = Math.floor(camera.scrollY);
   }
 
   private drawBossBar(): void {

@@ -47,8 +47,18 @@ export type ProofControls = {
   resumeCameraFollow(): void;
   /** 8× nearest-neighbor crop of the AK chest from the game canvas. */
   chestZoomPng8x(): string | null;
+  /** Sky-backed pose for an 8× player+gun crop. */
+  prepWeaponArtShot(): void;
   /** Stand on flat ground for a clear player silhouette screenshot. */
   prepPlayerSilhouetteShot(): void;
+  /** Player origin minus camera scroll (viewport x); stable while follow tracks. */
+  playerViewportX(): number;
+  /** Flat ground, camera follow on. */
+  prepFlatRunShot(worldX?: number): void;
+  /** 8× crop of rendered player + equipped gun from the game canvas. */
+  playerWeaponZoomPng8x(): Promise<string | null>;
+  /** 8× crop of the equipped gun image from the game canvas. */
+  gunZoomPng8x(): Promise<string | null>;
   /** 8× nearest-neighbor crop of the rendered player from the game canvas. */
   playerZoomPng8x(): Promise<string | null>;
   /** 8× nearest-neighbor crop of a rendered soldier from the game canvas. */

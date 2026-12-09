@@ -9,6 +9,7 @@
     "preview": "vite preview",
     "proof": "node scripts/proof.mjs",
     "feel-video": "node scripts/feel-video.mjs",
+    "feel-run-jitter": "node scripts/run-jitter-feel.mjs",
     "bench": "node scripts/bench-runtime.mjs"
   },
   "dependencies": {
