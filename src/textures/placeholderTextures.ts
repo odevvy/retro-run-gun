@@ -1,20 +1,19 @@
 import type Phaser from 'phaser';
 import { weaponById } from '../weapons';
 import { solidifyGameplaySpriteTextures } from './solidifyTextureAlpha';
+import { registerEnemySprites } from './enemySprites';
 import { registerPlayerSprites } from './playerSprites';
 import { registerWeaponChestTextures } from './weaponChestTextures';
 
 const PISTOL = weaponById('deagle');
 const BULLET_W = 6;
 const BULLET_H = 2;
-const ENEMY_W = 16;
-const ENEMY_H = 24;
-
 /** Procedural placeholder textures drawn once at boot. */
 export function registerPlaceholderTextures(scene: Phaser.Scene): void {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
 
   registerPlayerSprites(scene);
+  registerEnemySprites(scene);
 
   // Grass cap. A darker right edge keeps neighboring tiles readable.
   g.fillStyle(0x4d6b38);
@@ -170,27 +169,6 @@ export function registerPlaceholderTextures(scene: Phaser.Scene): void {
   g.fillStyle(0xf2d56b);
   g.fillRect(0, 0, BULLET_W, BULLET_H);
   g.generateTexture('bullet', BULLET_W, BULLET_H);
-  g.clear();
-
-  // Soldier / G guard, facing right. Olive kit without a dark silhouette rim.
-  g.fillStyle(0x3f4d22);
-  g.fillRect(2, 0, 12, 5);
-  g.fillStyle(0xc4a06a);
-  g.fillRect(4, 5, 9, 6);
-  g.fillStyle(0x14110c);
-  g.fillRect(9, 6, 2, 2);
-  g.fillStyle(0x7d9340);
-  g.fillRect(2, 10, 12, 7);
-  g.fillRect(1, 11, 1, 5);
-  g.fillRect(14, 11, 1, 4);
-  g.fillStyle(0x243018);
-  g.fillRect(11, 12, 5, 2);
-  g.fillStyle(0x2a2416);
-  g.fillRect(3, 16, 10, 2);
-  g.fillStyle(0x4a3b24);
-  g.fillRect(4, 18, 3, 6);
-  g.fillRect(9, 18, 3, 6);
-  g.generateTexture('enemy', ENEMY_W, ENEMY_H);
   g.clear();
 
   // Level 2 yard — concrete, steel catwalks, dusk sky band on pits.
