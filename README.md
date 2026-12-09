@@ -31,9 +31,15 @@ A soldier falls on the second bullet and that kill adds 100 points. The first hi
 
 Each level ends in a sealed arena. The view locks when you step in. Level 1’s walker flashes before it attacks, then fires a slow shot, a spread, and summons soldiers. Beating it shows **LEVEL 2** and carries money and guns forward. Level 2’s gunship patrols overhead with bursts, bombs, and drones. Beating it shows **YOU WIN**.
 
+## Fonts
+
+UI text uses **Silkscreen** (SIL Open Font License 1.1, Jason Kottke). The font files live under `assets/fonts/` (`Silkscreen-Regular.ttf` and `OFL.txt`). At build time we bake a nearest-neighbor **bitmap font** into `public/fonts/silkscreen.png` + `silkscreen.xml` (`npm run font`) so Phaser `BitmapText` stays pixel-crisp at 384×216 with no runtime CDN or WebFont blur.
+
 ## Build
 
 ```bash
+npm install
+npm run font
 npm run build
 npm run proof
 ```

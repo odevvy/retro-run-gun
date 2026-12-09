@@ -43,7 +43,7 @@ import {
 import { buildLevel } from '../levels/buildLevel';
 import { levelDef, type LevelTheme } from '../levels/catalog';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
-import { drawPixelText, pixelTextWidth } from '../pixelText';
+import { addGameText, gameTextWidth } from '../gameText';
 import { refreshPlayHud } from './play/hud';
 import { attachPlayProofControls } from './play/proofControls';
 import { playWeaponStats } from './play/playWeaponStats';
@@ -169,6 +169,9 @@ export class PlayScene extends Phaser.Scene {
   private gun!: Phaser.GameObjects.Image;
   private bullets!: Phaser.Physics.Arcade.Group;
   private hud!: Phaser.GameObjects.Graphics;
+  hudLabels!: Phaser.GameObjects.Container;
+  menuLabels!: Phaser.GameObjects.Container;
+  private bossBarCaption!: Phaser.GameObjects.BitmapText;
   private hudState = '';
   private weaponId: WeaponId = 'deagle';
   private carry = new Map<WeaponId, WeaponAmmo>();
@@ -884,6 +887,7 @@ export class PlayScene extends Phaser.Scene {
     this.placeGun();
 
     this.hud = this.add.graphics().setScrollFactor(0).setDepth(20);
+    this.hudLabels = this.add.container(0, 0).setScrollFactor(0).setDepth(21);
     this.refreshHud();
   }
 
@@ -1743,7 +1747,7 @@ export class PlayScene extends Phaser.Scene {
     const top = 78;
     let widest = 0;
     for (const line of lines) {
-      widest = Math.max(widest, pixelTextWidth(line.text));
+      widest = Math.max(widest, gameTextWidth(this, line.text));
     }
     const panelW = widest + 20;
     const panelH = lines.length * lineH + 12;
@@ -1759,13 +1763,15 @@ export class PlayScene extends Phaser.Scene {
       if (!line) {
         continue;
       }
-      drawPixelText(
-        g,
-        line.text,
-        Math.round((GAME_WIDTH - pixelTextWidth(line.text)) / 2),
+      addGameText(
+        this,
+        Math.round((GAME_WIDTH - gameTextWidth(this, line.text)) / 2),
         top + i * lineH,
+        line.text,
         line.color,
-      );
+      )
+        .setScrollFactor(0)
+        .setDepth(39);
     }
     this.creditBannerGfx = g;
   }
@@ -1927,7 +1933,7 @@ export class PlayScene extends Phaser.Scene {
     const top = 86;
     let widest = 0;
     for (const line of lines) {
-      widest = Math.max(widest, pixelTextWidth(line.text));
+      widest = Math.max(widest, gameTextWidth(this, line.text));
     }
     const panelW = widest + 16;
     const panelH = lines.length * lineH + 10;
@@ -1944,13 +1950,15 @@ export class PlayScene extends Phaser.Scene {
       if (!line) {
         continue;
       }
-      drawPixelText(
-        g,
-        line.text,
-        Math.round((GAME_WIDTH - pixelTextWidth(line.text)) / 2),
+      addGameText(
+        this,
+        Math.round((GAME_WIDTH - gameTextWidth(this, line.text)) / 2),
         top + i * lineH,
+        line.text,
         line.color,
-      );
+      )
+        .setScrollFactor(0)
+        .setDepth(31);
     }
   }
 
@@ -2207,6 +2215,11 @@ export class PlayScene extends Phaser.Scene {
     });
 
     this.bossBar = this.add.graphics().setScrollFactor(0).setDepth(22);
+    this.bossBarCaption = this.add
+      .bitmapText(0, 5, 'silkscreen', '', 8)
+      .setScrollFactor(0)
+      .setDepth(23)
+      .setVisible(false);
   }
 
   private spawnFoeShot(x: number, y: number, vx: number, vy: number): void {
@@ -2432,6 +2445,7 @@ export class PlayScene extends Phaser.Scene {
     this.bossBarKey = key;
     this.bossBar.clear();
     if (!visible) {
+      this.bossBarCaption.setVisible(false);
       return;
     }
 
@@ -2439,9 +2453,9 @@ export class PlayScene extends Phaser.Scene {
     const barW = 84;
     const barH = 5;
     const gap = 3;
-    const total = pixelTextWidth(label) + gap + barW;
+    const total = gameTextWidth(this, label) + gap + barW;
     const left = Math.round((GAME_WIDTH - total) / 2);
-    const barX = left + pixelTextWidth(label) + gap;
+    const barX = left + gameTextWidth(this, label) + gap;
     const barY = 5;
     this.bossBar.fillStyle(0xf4f4f4, 1);
     this.bossBar.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
@@ -2452,7 +2466,10 @@ export class PlayScene extends Phaser.Scene {
       this.bossBar.fillStyle(this.boss.raging ? 0xe23d3d : 0x8fce62, 1);
       this.bossBar.fillRect(barX, barY, fillW, barH);
     }
-    drawPixelText(this.bossBar, label, left, 5, 0xf4f4f4);
+    this.bossBarCaption.setText(label);
+    this.bossBarCaption.setPosition(left, 5);
+    this.bossBarCaption.setTint(0xf4f4f4);
+    this.bossBarCaption.setVisible(true);
   }
 
   /**

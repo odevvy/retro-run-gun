@@ -47,6 +47,9 @@ export type ProofControls = {
   resumeCameraFollow(): void;
   /** 8× nearest-neighbor crop of the AK chest from the game canvas. */
   chestZoomPng8x(): string | null;
+  prepHudReadabilityShot(): void;
+  hudMoneyZoomPng8x(): Promise<string | null>;
+  hudScoreZoomPng8x(): Promise<string | null>;
   /** Sky-backed pose for an 8× player+gun crop. */
   prepWeaponArtShot(): void;
   /** Stand on flat ground for a clear player silhouette screenshot. */

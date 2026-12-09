@@ -646,6 +646,40 @@ async function main() {
     await page.waitForTimeout(120);
     await shot(page, '08-hud-money.png');
 
+    await page.evaluate(() => window.__proof.prepHudReadabilityShot());
+    await page.waitForTimeout(160);
+    await shot(page, '68-hud-readability-l1.png');
+    await textureHookZoomShot(page, 'hudMoneyZoomPng8x', '69-hud-money-zoom-after.png');
+    await textureHookZoomShot(page, 'hudScoreZoomPng8x', '70-hud-score-zoom-after.png');
+    await assertZoomHasVisibleInk(page, `${dir}/69-hud-money-zoom-after.png`);
+    await assertZoomHasVisibleInk(page, `${dir}/70-hud-score-zoom-after.png`);
+    const moneyBefore = await weaponSilhouetteMetrics(
+      page,
+      'proof-baselines/63-hud-money-zoom-before.png',
+    );
+    const moneyAfter = await weaponSilhouetteMetrics(page, `${dir}/69-hud-money-zoom-after.png`);
+    if (!moneyBefore || !moneyAfter || moneyAfter.opaque < moneyBefore.opaque * 0.85) {
+      throw new Error(
+        `hud money text less legible after font (${moneyAfter?.opaque ?? 0} vs before ${moneyBefore?.opaque ?? 0} opaque px)`,
+      );
+    }
+    console.log(
+      `hud money text ink ok (${moneyAfter.opaque} opaque px vs before ${moneyBefore.opaque})`,
+    );
+    const scoreBefore = await weaponSilhouetteMetrics(
+      page,
+      'proof-baselines/64-hud-score-zoom-before.png',
+    );
+    const scoreAfter = await weaponSilhouetteMetrics(page, `${dir}/70-hud-score-zoom-after.png`);
+    if (!scoreBefore || !scoreAfter || scoreAfter.opaque < scoreBefore.opaque * 0.85) {
+      throw new Error(
+        `hud score text less legible after font (${scoreAfter?.opaque ?? 0} vs before ${scoreBefore?.opaque ?? 0} opaque px)`,
+      );
+    }
+    console.log(
+      `hud score text ink ok (${scoreAfter.opaque} opaque px vs before ${scoreBefore.opaque})`,
+    );
+
     await page.evaluate(() => {
       window.__proof.toggleMenu();
     });
@@ -909,6 +943,8 @@ async function main() {
       '54-deagle-weapon-zoom-before.png',
       '55-ak47-weapon-zoom-before.png',
       '56-minigun-weapon-zoom-before.png',
+      '63-hud-money-zoom-before.png',
+      '64-hud-score-zoom-before.png',
     ];
     for (const name of baselineNames) {
       await copyFile(`${baselineDir}/${name}`, `${artifacts}/${name}`);
@@ -928,6 +964,11 @@ async function main() {
       '60-minigun-gun-zoom-after.png',
       '61-deagle-gun-zoom-after.png',
       '62-ak47-gun-zoom-after.png',
+      '68-hud-readability-l1.png',
+      '69-hud-money-zoom-after.png',
+      '70-hud-score-zoom-after.png',
+      '09-upgrade-menu.png',
+      '37-credits-gameover.png',
     ];
     for (const name of afterNames) {
       await copyFile(`${dir}/${name}`, `${artifacts}/${name}`);

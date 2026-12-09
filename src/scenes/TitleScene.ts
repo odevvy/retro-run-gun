@@ -1,27 +1,14 @@
 import Phaser from 'phaser';
 import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
-import { drawPixelText, pixelTextWidth } from '../pixelText';
+import { addGameText, addGameTextShadow, gameTextWidth } from '../gameText';
 
 const TITLE = 'Bobaas Bob se Skiet Skouspel';
 const START_LABEL = 'START';
 
-function shouldSkipTitle(params: URLSearchParams): boolean {
-  const proof = params.get('proof') === '1';
-  const proofTitle = params.get('proofTitle') === '1';
-  if (proof && !proofTitle) {
-    return true;
-  }
-  if (params.get('level') === '2') {
-    return true;
-  }
-  return false;
-}
-
 export class TitleScene extends Phaser.Scene {
   private backdrop!: Phaser.GameObjects.Graphics;
-  private text!: Phaser.GameObjects.Graphics;
+  private promptLayer!: Phaser.GameObjects.Container;
   private startY = 0;
-  private startW = 0;
   private blinkOn = true;
   private blinkMs = 0;
 
@@ -30,33 +17,27 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
-    const params = new URLSearchParams(window.location.search);
-    if (shouldSkipTitle(params)) {
-      this.scene.start('play', { fresh: true });
-      return;
-    }
-
     this.cameras.main.setBackgroundColor('#6f93a4');
     this.backdrop = this.add.graphics().setDepth(0);
     this.drawBackdrop();
 
-    this.text = this.add.graphics().setDepth(2);
-    const titleW = pixelTextWidth(TITLE);
-    drawPixelText(
-      this.text,
-      TITLE,
+    const titleW = gameTextWidth(this, TITLE);
+    addGameTextShadow(
+      this,
       Math.floor((GAME_WIDTH - titleW) / 2),
       58,
+      TITLE,
       0xf4f4f4,
-    );
+    ).setDepth(2);
 
-    this.startW = pixelTextWidth(START_LABEL);
-    const startX = Math.floor((GAME_WIDTH - this.startW) / 2);
+    this.promptLayer = this.add.container(0, 0).setDepth(2);
     this.startY = 148;
     this.drawStartPrompt(true);
 
+    const startW = gameTextWidth(this, START_LABEL);
+    const startX = Math.floor((GAME_WIDTH - startW) / 2);
     this.add
-      .zone(startX - 4, this.startY - 4, this.startW + 8, 12)
+      .zone(startX - 4, this.startY - 4, startW + 8, 12)
       .setOrigin(0)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.beginPlay());
@@ -69,6 +50,7 @@ export class TitleScene extends Phaser.Scene {
       keys.on('keydown-L', () => this.beginPlay());
     }
 
+    const params = new URLSearchParams(window.location.search);
     if (params.get('proofTitle') === '1') {
       (window as Window & { __proofTitle?: { active(): boolean } }).__proofTitle = {
         active: () => this.scene.isActive('title'),
@@ -100,19 +82,13 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private drawStartPrompt(visible: boolean): void {
-    const startX = Math.floor((GAME_WIDTH - this.startW) / 2);
-    this.text.clear();
-    const titleW = pixelTextWidth(TITLE);
-    drawPixelText(
-      this.text,
-      TITLE,
-      Math.floor((GAME_WIDTH - titleW) / 2),
-      58,
-      0xf4f4f4,
-    );
-    if (visible) {
-      drawPixelText(this.text, START_LABEL, startX, this.startY, 0xf0c14a);
+    this.promptLayer.removeAll(true);
+    if (!visible) {
+      return;
     }
+    const startW = gameTextWidth(this, START_LABEL);
+    const startX = Math.floor((GAME_WIDTH - startW) / 2);
+    this.promptLayer.add(addGameText(this, startX, this.startY, START_LABEL, 0xf0c14a));
   }
 
   private beginPlay(): void {
