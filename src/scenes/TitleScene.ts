@@ -1,14 +1,34 @@
 import Phaser from 'phaser';
-import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
-import { addGameText, addGameTextShadow, gameTextWidth } from '../gameText';
+import { ENEMY_SPEED, GAME_HEIGHT, GAME_WIDTH } from '../constants';
+import {
+  addGameText,
+  addGameTextShadow,
+  gameTextWidth,
+  SILKSCREEN_SIZE,
+} from '../gameText';
+import { registerPlaceholderTextures } from '../textures/placeholderTextures';
 
-const TITLE = 'Bobaas Bob se Skiet Skouspel';
-const START_LABEL = 'START';
+const TITLE_LINE_1 = 'BOBAAS BOB SE';
+const TITLE_LINE_2 = 'SKIET SKOUSPEL';
+const PROMPT_LABEL = 'DRUK ENTER';
+const TITLE_FONT_SIZE = SILKSCREEN_SIZE * 2;
+const HERO_SCALE = 4;
+const RUNNER_SCALE = 3;
+/** Grass top row in level 1 jungle screens. */
+const GROUND_Y = 184;
+const PARALLAX_LOOP_W = 512;
+const SCROLL_SPEED = 28;
+
+type RunnerSprite = Phaser.GameObjects.Sprite & { laneOffset: number };
 
 export class TitleScene extends Phaser.Scene {
-  private backdrop!: Phaser.GameObjects.Graphics;
+  private parallax!: Phaser.GameObjects.Container;
+  private hero!: Phaser.GameObjects.Container;
+  private runners: RunnerSprite[] = [];
   private promptLayer!: Phaser.GameObjects.Container;
-  private startY = 0;
+  private scroll = 0;
+  private heroBobPhase = 0;
+  private promptY = 0;
   private blinkOn = true;
   private blinkMs = 0;
 
@@ -17,28 +37,58 @@ export class TitleScene extends Phaser.Scene {
   }
 
   create(): void {
+    registerPlaceholderTextures(this);
     this.cameras.main.setBackgroundColor('#6f93a4');
-    this.backdrop = this.add.graphics().setDepth(0);
-    this.drawBackdrop();
 
-    const titleW = gameTextWidth(this, TITLE);
+    this.parallax = this.add.container(0, 0).setDepth(0);
+    this.buildParallaxStrip();
+
+    this.hero = this.add.container(Math.floor(GAME_WIDTH / 2), GROUND_Y).setDepth(5);
+    this.buildHero();
+
+    for (let i = 0; i < 4; i += 1) {
+      const runner = this.add.sprite(
+        GAME_WIDTH + 60 + i * 110,
+        GROUND_Y,
+        'enemy',
+      ) as RunnerSprite;
+      runner.setOrigin(0.5, 1);
+      runner.setScale(RUNNER_SCALE);
+      runner.setFlipX(true);
+      runner.setDepth(4);
+      runner.laneOffset = i * 110;
+      this.runners.push(runner);
+    }
+
+    const line1W = gameTextWidth(this, TITLE_LINE_1, TITLE_FONT_SIZE);
     addGameTextShadow(
       this,
-      Math.floor((GAME_WIDTH - titleW) / 2),
-      58,
-      TITLE,
+      Math.floor((GAME_WIDTH - line1W) / 2),
+      18,
+      TITLE_LINE_1,
       0xf4f4f4,
-    ).setDepth(2);
+      TITLE_FONT_SIZE,
+    ).setDepth(10);
+    const line2W = gameTextWidth(this, TITLE_LINE_2, TITLE_FONT_SIZE);
+    addGameTextShadow(
+      this,
+      Math.floor((GAME_WIDTH - line2W) / 2),
+      38,
+      TITLE_LINE_2,
+      0xf4f4f4,
+      TITLE_FONT_SIZE,
+    ).setDepth(10);
 
-    this.promptLayer = this.add.container(0, 0).setDepth(2);
-    this.startY = 148;
+    this.promptLayer = this.add.container(0, 0).setDepth(10);
+    this.promptY = GAME_HEIGHT - 22;
     this.drawStartPrompt(true);
 
-    const startW = gameTextWidth(this, START_LABEL);
-    const startX = Math.floor((GAME_WIDTH - startW) / 2);
+    const promptW = gameTextWidth(this, PROMPT_LABEL);
+    const promptX = Math.floor((GAME_WIDTH - promptW) / 2);
     this.add
-      .zone(startX - 4, this.startY - 4, startW + 8, 12)
+      .zone(promptX - 6, this.promptY - 6, promptW + 12, 14)
       .setOrigin(0)
+      .setDepth(11)
       .setInteractive({ useHandCursor: true })
       .on('pointerdown', () => this.beginPlay());
 
@@ -59,26 +109,54 @@ export class TitleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
-    this.blinkMs += delta;
-    if (this.blinkMs < 420) {
-      return;
+    const dt = delta / 1000;
+    this.scroll = (this.scroll + SCROLL_SPEED * dt) % PARALLAX_LOOP_W;
+    this.parallax.x = -Math.floor(this.scroll);
+
+    this.heroBobPhase += delta;
+    this.hero.y = GROUND_Y + Math.sin(this.heroBobPhase / 420) * 2;
+
+    const runnerSpeed = ENEMY_SPEED * 0.85;
+    for (const runner of this.runners) {
+      runner.x -= runnerSpeed * dt;
+      if (runner.x < -32) {
+        runner.x = GAME_WIDTH + 40 + runner.laneOffset;
+      }
     }
-    this.blinkMs = 0;
-    this.blinkOn = !this.blinkOn;
-    this.drawStartPrompt(this.blinkOn);
+
+    this.blinkMs += delta;
+    if (this.blinkMs >= 420) {
+      this.blinkMs = 0;
+      this.blinkOn = !this.blinkOn;
+      this.drawStartPrompt(this.blinkOn);
+    }
   }
 
-  private drawBackdrop(): void {
-    const g = this.backdrop;
-    g.clear();
-    g.fillStyle(0x5a7d8c, 1);
-    g.fillRect(0, GAME_HEIGHT - 56, GAME_WIDTH, 56);
-    g.fillStyle(0x4a6d4a, 1);
-    g.fillRect(0, GAME_HEIGHT - 40, GAME_WIDTH, 16);
-    g.fillStyle(0x3d5a3d, 1);
-    for (let x = 0; x < GAME_WIDTH; x += 24) {
-      g.fillRect(x, GAME_HEIGHT - 52, 10, 18);
+  private buildParallaxStrip(): void {
+    for (let x = 0; x < PARALLAX_LOOP_W; x += 16) {
+      this.parallax.add(
+        this.add.image(x, GROUND_Y + 16, 'dirt').setOrigin(0, 0),
+      );
+      this.parallax.add(this.add.image(x, GROUND_Y, 'grass').setOrigin(0, 0));
     }
+    for (let col = 0; col < 8; col += 1) {
+      const x = col * 72 + 32;
+      const trunk = this.add.image(x, GROUND_Y, 'trunk').setOrigin(0.5, 1);
+      const canopy = this.add.image(x, GROUND_Y - 48, 'canopy').setOrigin(0.5, 1);
+      this.parallax.add([trunk, canopy]);
+      if (col % 2 === 0) {
+        this.parallax.add(
+          this.add.image(x + 18, GROUND_Y, 'crate').setOrigin(0.5, 1),
+        );
+      }
+    }
+  }
+
+  private buildHero(): void {
+    const body = this.add.sprite(0, 0, 'player').setScale(HERO_SCALE).setOrigin(0.5, 1);
+    const gun = this.add.image(0, 0, 'gun').setScale(HERO_SCALE).setOrigin(0, 0.5);
+    gun.setPosition(9 * HERO_SCALE, (-12 + 2) * HERO_SCALE);
+    this.hero.add([body, gun]);
   }
 
   private drawStartPrompt(visible: boolean): void {
@@ -86,9 +164,9 @@ export class TitleScene extends Phaser.Scene {
     if (!visible) {
       return;
     }
-    const startW = gameTextWidth(this, START_LABEL);
-    const startX = Math.floor((GAME_WIDTH - startW) / 2);
-    this.promptLayer.add(addGameText(this, startX, this.startY, START_LABEL, 0xf0c14a));
+    const promptW = gameTextWidth(this, PROMPT_LABEL);
+    const promptX = Math.floor((GAME_WIDTH - promptW) / 2);
+    this.promptLayer.add(addGameText(this, promptX, this.promptY, PROMPT_LABEL, 0xf0c14a));
   }
 
   private beginPlay(): void {
