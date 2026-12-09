@@ -5,6 +5,15 @@ import {
   GRAVITY_Y,
 } from './constants';
 import { PlayScene } from './scenes/PlayScene';
+import { TitleScene } from './scenes/TitleScene';
+
+const urlParams =
+  typeof window !== 'undefined'
+    ? new URLSearchParams(window.location.search)
+    : new URLSearchParams();
+const skipTitle =
+  (urlParams.get('proof') === '1' && urlParams.get('proofTitle') !== '1') ||
+  urlParams.get('level') === '2';
 
 const config = {
   type: Phaser.AUTO,
@@ -31,7 +40,7 @@ const config = {
       debug: false,
     },
   },
-  scene: [PlayScene],
+  scene: skipTitle ? [PlayScene] : [TitleScene, PlayScene],
 } satisfies Phaser.Types.Core.GameConfig;
 
 new Phaser.Game(config);
