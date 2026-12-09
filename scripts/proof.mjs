@@ -91,9 +91,13 @@ async function chestZoomShot(page, name) {
 }
 
 async function playerZoomShot(page, name) {
-  const dataUrl = await page.evaluate(() => window.__proof.playerZoomPng8x());
+  await textureHookZoomShot(page, 'playerZoomPng8x', name);
+}
+
+async function textureHookZoomShot(page, hook, name) {
+  const dataUrl = await page.evaluate((h) => window.__proof[h](), hook);
   if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
-    throw new Error('playerZoomPng8x did not return a PNG');
+    throw new Error(`${hook} did not return a PNG`);
   }
   const path = `${dir}/${name}`;
   await writeFile(path, Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64'));
@@ -102,6 +106,35 @@ async function playerZoomShot(page, name) {
     throw new Error(`${path} is too small (${info.size} bytes)`);
   }
   console.log(path);
+}
+
+async function assertZoomHasVisibleInk(page, pngPath) {
+  const b64 = (await readFile(pngPath)).toString('base64');
+  const bright = await page.evaluate(async (data) => {
+    const blob = await fetch(`data:image/png;base64,${data}`).then((r) => r.blob());
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return 0;
+    }
+    ctx.drawImage(bitmap, 0, 0);
+    const { data: px } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let sum = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 32) {
+        continue;
+      }
+      sum += px[i] + px[i + 1] + px[i + 2];
+    }
+    return sum;
+  }, b64);
+  if (bright < 2500) {
+    throw new Error(`zoom crop looks empty (${pngPath}, brightness sum ${bright})`);
+  }
+  console.log(`zoom ink ok (${pngPath}, sum ${bright})`);
 }
 
 /** Fail if opaque edge pixels still read as the old black silhouette (rgb all below 48). */
@@ -162,6 +195,42 @@ async function assertPlayerZoomNoBlackOutline(page, pngPath) {
     );
   }
   console.log(`player outline check ok (${pngPath})`);
+}
+
+async function assertSoldierZoomNoBlackOutline(page, pngPath) {
+  const b64 = (await readFile(pngPath)).toString('base64');
+  const result = await page.evaluate(async (data) => {
+    const blob = await fetch(`data:image/png;base64,${data}`).then((r) => r.blob());
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return { ok: false, darkEdge: -1 };
+    }
+    ctx.drawImage(bitmap, 0, 0);
+    const { data: px, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let dark = 0;
+    for (let i = 0; i < px.length; i += 4) {
+      if (px[i + 3] < 128) {
+        continue;
+      }
+      const r = px[i];
+      const g = px[i + 1];
+      const b = px[i + 2];
+      if (r >= 24 && r <= 32 && g >= 30 && g <= 38 && b >= 18 && b <= 26) {
+        dark += 1;
+      }
+    }
+    return { ok: dark === 0, darkEdge: dark };
+  }, b64);
+  if (!result.ok) {
+    throw new Error(
+      `soldier zoom still has ${result.darkEdge} old silhouette pixel(s) (${pngPath})`,
+    );
+  }
+  console.log(`soldier outline check ok (${pngPath})`);
 }
 
 const FLAT_CHASE_X = {
@@ -325,7 +394,22 @@ async function main() {
     await page.waitForTimeout(250);
     await shot(page, '42-player-outline-after.png');
     await playerZoomShot(page, '43-player-outline-zoom-after.png');
+    await assertZoomHasVisibleInk(page, `${dir}/43-player-outline-zoom-after.png`);
     await assertPlayerZoomNoBlackOutline(page, `${dir}/43-player-outline-zoom-after.png`);
+    await page.evaluate(() => window.__proof.resumeCameraFollow());
+    await page.waitForTimeout(120);
+
+    await page.evaluate(() => window.__proof.prepSoldierArtShot());
+    await page.waitForTimeout(1200);
+    await shot(page, '49-enemy-soldier-after.png');
+    await textureHookZoomShot(page, 'soldierTextureZoomPng8x', '50-enemy-soldier-zoom-after.png');
+    await assertZoomHasVisibleInk(page, `${dir}/50-enemy-soldier-zoom-after.png`);
+    await assertSoldierZoomNoBlackOutline(page, `${dir}/50-enemy-soldier-zoom-after.png`);
+
+    await page.evaluate(() => window.__proof.prepGuardArtShot());
+    await page.waitForTimeout(800);
+    await shot(page, '51-enemy-guard-after.png');
+
     await page.evaluate(() => window.__proof.resumeCameraFollow());
     await page.waitForTimeout(120);
 
@@ -460,6 +544,11 @@ async function main() {
       { timeout: 10000 },
     );
     await pageL2.click('canvas');
+    await pageL2.evaluate(() => window.__proof.prepFlyerArtShot());
+    await pageL2.waitForTimeout(2000);
+    await shot(pageL2, '52-enemy-flyer-after.png');
+    await textureHookZoomShot(pageL2, 'flyerTextureZoomPng8x', '53-enemy-flyer-zoom-after.png');
+    await assertZoomHasVisibleInk(pageL2, `${dir}/53-enemy-flyer-zoom-after.png`);
     await pageL2.evaluate(() => window.__proof.teleportTo(720));
     await pageL2.waitForTimeout(280);
     await shot(pageL2, '18-level2-yard.png');
@@ -625,13 +714,28 @@ async function main() {
     const artifacts = '/opt/cursor/artifacts';
     await mkdir(artifacts, { recursive: true });
   const baselineDir = 'proof-baselines';
-    for (const name of [
+    const baselineNames = [
       '40-player-outline-before.png',
       '41-player-outline-zoom-before.png',
-    ]) {
+      '44-enemy-soldier-before.png',
+      '45-enemy-soldier-zoom-before.png',
+      '46-enemy-guard-before.png',
+      '47-enemy-flyer-before.png',
+      '48-enemy-flyer-zoom-before.png',
+    ];
+    for (const name of baselineNames) {
       await copyFile(`${baselineDir}/${name}`, `${artifacts}/${name}`);
     }
-    for (const name of ['42-player-outline-after.png', '43-player-outline-zoom-after.png']) {
+    const afterNames = [
+      '42-player-outline-after.png',
+      '43-player-outline-zoom-after.png',
+      '49-enemy-soldier-after.png',
+      '50-enemy-soldier-zoom-after.png',
+      '51-enemy-guard-after.png',
+      '52-enemy-flyer-after.png',
+      '53-enemy-flyer-zoom-after.png',
+    ];
+    for (const name of afterNames) {
       await copyFile(`${dir}/${name}`, `${artifacts}/${name}`);
     }
   } finally {

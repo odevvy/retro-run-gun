@@ -51,6 +51,11 @@ export type ProofControls = {
   prepPlayerSilhouetteShot(): void;
   /** 8× nearest-neighbor crop of the player sprite from the game canvas. */
   playerZoomPng8x(): string | null;
+  soldierTextureZoomPng8x(): string | null;
+  flyerTextureZoomPng8x(): string | null;
+  prepSoldierArtShot(): void;
+  prepGuardArtShot(): void;
+  prepFlyerArtShot(): void;
   spawnMarkers(): readonly { kind: 'soldier' | 'flyer'; x: number; stand: boolean }[];
   /** Teleport near a spawn/flyer marker so it can activate. */
   prepEnemyMarker(markerX: number): void;
