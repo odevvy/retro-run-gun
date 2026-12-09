@@ -12,6 +12,7 @@ import {
   unionGameCrop,
 } from '../../proofCanvasZoom';
 import { textureZoomDataUrl } from '../../proofTextureZoom';
+import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
@@ -281,6 +282,7 @@ teleportTo: (x) => {
         const crop = spriteGameCrop(scene, scene.player);
         return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
+      playerContactSheetPng8x: (): string | null => buildPlayerContactSheet8x(scene),
       soldierTextureZoomPng8x: (): Promise<string | null> => {
         let soldier: Phaser.Physics.Arcade.Sprite | null = null;
         for (const child of scene.enemies.getChildren()) {

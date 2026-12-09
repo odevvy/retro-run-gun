@@ -55,6 +55,7 @@ import {
   togglePlayUpgradeMenu,
 } from './play/upgradeMenu';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
+import { PLAYER_SHEET_KEY, playerGunAnchor } from '../textures/playerSprites';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
@@ -539,6 +540,7 @@ export class PlayScene extends Phaser.Scene {
       this.applyMove(body);
     }
 
+    this.updatePlayerAnim(body);
     this.rememberFooting(body);
     if (this.player.y > this.level.height) {
       this.hurtFromPit();
@@ -725,7 +727,13 @@ export class PlayScene extends Phaser.Scene {
   ): void {
     const half = 12;
     this.spawnCenterY = this.level.player.y - half;
-    this.player = this.physics.add.sprite(this.level.player.x, this.spawnCenterY, 'player');
+    this.player = this.physics.add.sprite(
+      this.level.player.x,
+      this.spawnCenterY,
+      PLAYER_SHEET_KEY,
+      0,
+    );
+    this.player.play('player-idle');
     this.player.setName('__play_player__');
     this.player.setCollideWorldBounds(true);
     this.player.setMaxVelocity(RUN_SPEED, 800);
@@ -1058,7 +1066,6 @@ export class PlayScene extends Phaser.Scene {
 
     this.recoilMs = Math.max(0, this.recoilMs - delta);
     this.placeGun();
-    this.updatePlayerPose();
     this.cullBullets();
     this.refreshHud();
   }
@@ -1187,11 +1194,56 @@ export class PlayScene extends Phaser.Scene {
     return this.proofAimUp || this.cursors.up.isDown || this.keyW.isDown;
   }
 
-  private updatePlayerPose(): void {
-    const tex = this.aimHeld() ? 'player-aim-up' : 'player';
-    if (this.player.texture.key !== tex) {
-      this.player.setTexture(tex);
+  private playPlayerAnim(key: string): void {
+    if (this.player.anims.currentAnim?.key !== key) {
+      this.player.play(key, true);
     }
+  }
+
+  private shootPoseActive(): boolean {
+    if (this.recoilMs > 0) {
+      return true;
+    }
+    if (!this.fireHeld || this.reloading) {
+      return false;
+    }
+    const def = weaponById(this.weaponId);
+    if (def.spinMs > 0 && this.spinMs < def.spinMs) {
+      return false;
+    }
+    const ammo = this.carry.get(this.weaponId);
+    if (!ammo) {
+      return false;
+    }
+    if (def.id === 'minigun') {
+      return ammo.reserve > 0;
+    }
+    return false;
+  }
+
+  private updatePlayerAnim(body: Phaser.Physics.Arcade.Body): void {
+    const onGround = body.blocked.down || body.touching.down;
+    const moving = Math.abs(body.velocity.x) > 8;
+    if (this.aimHeld()) {
+      this.playPlayerAnim('player-aim-up');
+      return;
+    }
+    if (!onGround) {
+      const vy = body.velocity.y;
+      const key =
+        vy < -60 ? 'player-jump-up' : vy > 60 ? 'player-jump-fall' : 'player-jump-mid';
+      this.playPlayerAnim(key);
+      return;
+    }
+    if (this.shootPoseActive()) {
+      this.playPlayerAnim('player-shoot');
+      return;
+    }
+    if (moving) {
+      this.playPlayerAnim('player-run');
+      return;
+    }
+    this.playPlayerAnim('player-idle');
   }
 
   /** Spawns one pooled bullet at the muzzle, flying the way the player faces or straight up. */
@@ -1279,21 +1331,25 @@ export class PlayScene extends Phaser.Scene {
     if (this.gun.texture.key !== def.texture) {
       this.gun.setTexture(def.texture);
     }
+    const frameIndex = this.player.anims.currentFrame?.index ?? 0;
+    const anchor = playerGunAnchor(frameIndex);
+    const poseDx = anchor.gunX - 9;
+    const poseDy = anchor.gunY - 2;
     if (this.aimHeld()) {
       this.gun.setAngle(-90);
       this.gun.setFlipX(false);
       this.gun.setFlipY(false);
       this.gun.setPosition(
-        Math.round(this.player.x + dir * 3),
-        Math.round(this.player.y - 10 - kick),
+        Math.round(this.player.x + dir * anchor.gunX),
+        Math.round(this.player.y + anchor.gunY - kick),
       );
       return;
     }
     this.gun.setAngle(0);
     this.gun.setFlipX(dir < 0);
     this.gun.setPosition(
-      Math.round(this.player.x + dir * (def.offsetX - kick)),
-      Math.round(this.player.y + def.offsetY + wobble),
+      Math.round(this.player.x + dir * (def.offsetX - kick + poseDx)),
+      Math.round(this.player.y + def.offsetY + poseDy + wobble),
     );
   }
 

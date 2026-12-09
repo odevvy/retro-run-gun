@@ -491,6 +491,11 @@ async function main() {
     await page.keyboard.press('KeyL');
     await page.waitForTimeout(180);
     await shot(page, '01-run-jump-shoot.png');
+    await page.evaluate(() => window.__proof.prepFlatRunShot(720));
+    await page.keyboard.down('ArrowRight');
+    await page.waitForTimeout(900);
+    await page.keyboard.up('ArrowRight');
+    await shot(page, '71-l1-characters.png');
 
     await page.evaluate(() => window.__proof.prepPlayerSilhouetteShot());
     await page.waitForTimeout(250);
@@ -502,6 +507,7 @@ async function main() {
       `${dir}/43-player-outline-zoom-after.png`,
       'player',
     );
+    await textureHookZoomShot(page, 'playerContactSheetPng8x', '44-player-sheet-contact-8x.png');
 
     const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
     assertViewportXNoOscillation(rightRunSamples, 'flat run right');
@@ -741,6 +747,9 @@ async function main() {
       { timeout: 10000 },
     );
     await pageL2.click('canvas');
+    await pageL2.evaluate(() => window.__proof.teleportTo(720));
+    await pageL2.waitForTimeout(350);
+    await shot(pageL2, '72-l2-characters.png');
     await pageL2.evaluate(() => window.__proof.prepFlyerArtShot());
     await pageL2.waitForTimeout(2000);
     await shot(pageL2, '52-enemy-flyer-after.png');
@@ -964,9 +973,12 @@ async function main() {
       '60-minigun-gun-zoom-after.png',
       '61-deagle-gun-zoom-after.png',
       '62-ak47-gun-zoom-after.png',
+      '44-player-sheet-contact-8x.png',
       '68-hud-readability-l1.png',
       '69-hud-money-zoom-after.png',
       '70-hud-score-zoom-after.png',
+      '71-l1-characters.png',
+      '72-l2-characters.png',
       '09-upgrade-menu.png',
       '37-credits-gameover.png',
     ];

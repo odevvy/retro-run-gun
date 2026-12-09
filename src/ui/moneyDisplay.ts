@@ -20,7 +20,7 @@ export function drawCoinIcon(
   y: number,
   size = MONEY_COIN_SIZE,
 ): void {
-  const cy = y + Math.floor((SILKSCREEN_SIZE - size) / 2);
+  const cy = y + Math.max(1, Math.floor((SILKSCREEN_SIZE - size + 1) / 2));
   const rim = 0x8a5c12;
   const gold = 0xf2c14a;
   const shine = 0xfff0a8;

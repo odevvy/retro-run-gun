@@ -1,6 +1,7 @@
 import type Phaser from 'phaser';
 import { weaponById } from '../weapons';
 import { solidifyGameplaySpriteTextures } from './solidifyTextureAlpha';
+import { registerPlayerSprites } from './playerSprites';
 import { registerWeaponChestTextures } from './weaponChestTextures';
 
 const PISTOL = weaponById('deagle');
@@ -13,39 +14,7 @@ const ENEMY_H = 24;
 export function registerPlaceholderTextures(scene: Phaser.Scene): void {
   const g = scene.make.graphics({ x: 0, y: 0 }, false);
 
-  // Player, 16×24. No dark silhouette outline — shirt/skin reach the edges.
-  g.fillStyle(0xf0c9a0);
-  g.fillRect(3, 1, 10, 8);
-  g.fillStyle(0x7ee0f2);
-  g.fillRect(8, 4, 4, 2);
-  g.fillStyle(0xe23d3d);
-  g.fillRect(2, 8, 12, 9);
-  g.fillRect(1, 10, 1, 6);
-  g.fillRect(14, 10, 1, 5);
-  g.fillStyle(0xf4f4f4);
-  g.fillRect(4, 12, 3, 2);
-  g.fillStyle(0x2a3142);
-  g.fillRect(4, 17, 3, 7);
-  g.fillRect(9, 17, 3, 7);
-  g.generateTexture('player', 16, 24);
-  g.clear();
-
-  // Aim-up pose: arms raised, visor still reads when flipX.
-  g.fillStyle(0xf0c9a0);
-  g.fillRect(3, 1, 10, 8);
-  g.fillStyle(0x7ee0f2);
-  g.fillRect(8, 4, 4, 2);
-  g.fillStyle(0xe23d3d);
-  g.fillRect(2, 8, 12, 9);
-  g.fillStyle(0xf4f4f4);
-  g.fillRect(4, 12, 3, 2);
-  g.fillStyle(0x2a3142);
-  g.fillRect(2, 5, 3, 7);
-  g.fillRect(11, 3, 3, 9);
-  g.fillRect(4, 17, 3, 7);
-  g.fillRect(9, 17, 3, 7);
-  g.generateTexture('player-aim-up', 16, 24);
-  g.clear();
+  registerPlayerSprites(scene);
 
   // Grass cap. A darker right edge keeps neighboring tiles readable.
   g.fillStyle(0x4d6b38);
