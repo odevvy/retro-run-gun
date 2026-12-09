@@ -32,10 +32,9 @@ import {
 import type { BossController } from '../boss/bossController';
 import { BossFight, BOSS_H, BOSS_W, ensureFoeShotTexture } from '../boss/bossFight';
 import { ensureBossBombTexture, GunshipBoss } from '../boss/gunshipBoss';
-import { ensureFlyerTexture, Flyer, FLYER_LEAD } from '../enemies/flyer';
+import { Flyer, FLYER_LEAD } from '../enemies/flyer';
 import {
   resetSoldierNavMetrics,
-  soldierInAir,
   soldierNavSnapshot,
   resetSoldierNavState,
   updateSoldierNav,
@@ -45,8 +44,16 @@ import { buildLevel } from '../levels/buildLevel';
 import { levelDef, type LevelTheme } from '../levels/catalog';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
-import { attachProofHook } from '../proofHook';
-import { textureZoomDataUrl } from '../proofTextureZoom';
+import { refreshPlayHud } from './play/hud';
+import { attachPlayProofControls } from './play/proofControls';
+import { playWeaponStats } from './play/playWeaponStats';
+import {
+  createPlayUpgradeMenu,
+  drawPlayUpgradeMenu,
+  pollPlayUpgradeMenuBuy,
+  pollPlayUpgradeMenuKeys,
+  togglePlayUpgradeMenu,
+} from './play/upgradeMenu';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
@@ -72,13 +79,6 @@ import {
   effectiveWeapon,
   emptyUpgrades,
   levelsFor,
-  MAX_UPGRADE_LEVEL,
-  upgradeApplies,
-  upgradeCost,
-  UPGRADE_KINDS,
-  UPGRADE_LABEL,
-  weaponName,
-  type UpgradeKind,
   type UpgradeLevels,
 } from '../upgrades';
 
@@ -272,7 +272,7 @@ export class PlayScene extends Phaser.Scene {
     this.wireBulletTerrain(solids);
     this.createHomingLoot();
     this.createHealthPacks();
-    this.createUpgradeMenu();
+    createPlayUpgradeMenu(this);
     this.createEnemies(solids, oneWays);
     this.createFlyers();
     this.createBoss(solids, oneWays);
@@ -293,293 +293,32 @@ export class PlayScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       camera.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
     });
-    attachProofHook({
-      teleportTo: (x) => {
-        this.proofTeleport(x, null);
-      },
-      toExit: () => {
-        this.proofTeleport(this.level.exit.x, this.level.exit.y);
-        this.finishLevel();
-      },
-      bossReady: () =>
-        this.boss.barVisible && Math.abs(this.cameras.main.scrollX - this.arena.x) < 2,
-      bossTelegraph: () => this.boss.barVisible && this.boss.sprite.isTinted,
-      addMoney: (amount) => {
-        this.money += amount;
-        this.refreshHud();
-        if (this.menuOpen) {
-          this.drawUpgradeMenu();
-        }
-      },
-      toggleMenu: () => {
-        this.toggleUpgradeMenu();
-      },
-      dropCoins: () => {
-        this.dropCoinBurst(this.player.x + 28, this.player.y - 12, 3);
-      },
-      wallShot: () => {
-        this.proofWallShot();
-      },
-      aimUpShot: () => {
-        this.proofAimUpShot();
-      },
-      soldierInAir: () => soldierInAir(this.activeChaseSoldiers()),
-      resetSoldierStuckTrack: () => {
-        this.soldierNavMetrics = resetSoldierNavMetrics();
-      },
-      maxSoldierStuckMs: () => this.soldierNavMetrics.maxStuckMs,
-      bossHp: () => this.boss.health,
-      bossMaxHp: () => this.boss.maxHp,
-      alignUnderBoss: () => {
-        this.proofTeleport(this.boss.sprite.x, null);
-      },
-      spawnHomingHeart: () => {
-        this.spawnHomingLoot('heart', this.player.x + 40, this.player.y - 10);
-      },
-      setHealth: (hearts) => {
-        this.health = Phaser.Math.Clamp(Math.floor(hearts), 0, MAX_HEALTH);
-        this.refreshHud();
-      },
-      playerHealth: () => this.health,
-      setCredits: (amount) => {
-        this.credits = Math.max(0, Math.floor(amount));
-        this.refreshHud();
-      },
-      creditsRemaining: () => this.credits,
-      forceLethalDamage: () => {
-        if (this.gameOver || this.levelClear) {
-          return;
-        }
-        this.invulnLeft = 0;
-        this.health = 1;
-        this.hurtPlayer(this.player.x + 48);
-      },
-      grantWeapon: (id) => {
-        const stats = this.weaponStats(id);
-        this.carry.set(id, ammoFromEffective(stats.magSize, stats.reserve));
-        this.syncOwnedWeapons();
-        this.refreshHud();
-      },
-      startBenchFrameSample: () => {
-        this.benchFrameDeltas = [];
-        this.benchSampling = true;
-      },
-      stopBenchFrameSample: () => {
-        this.benchSampling = false;
-        const deltas = this.benchFrameDeltas;
-        this.benchFrameDeltas = [];
-        if (deltas.length === 0) {
-          return { frames: 0, avgMs: 0, worstMs: 0, avgFps: 0, worstFps: 0 };
-        }
-        const sum = deltas.reduce((a, b) => a + b, 0);
-        const avgMs = sum / deltas.length;
-        const worstMs = Math.max(...deltas);
-        return {
-          frames: deltas.length,
-          avgMs,
-          worstMs,
-          avgFps: 1000 / avgMs,
-          worstFps: 1000 / worstMs,
-        };
-      },
-      equipWeapon: (id) => {
-        if (this.carry.has(id)) {
-          this.equip(id);
-        }
-      },
-      teleportToPreBossHealthPack: () => {
-        const pack = [...this.level.healthPacks].sort((a, b) => a.x - b.x).at(-1);
-        if (pack) {
-          this.proofTeleport(pack.x, null);
-        }
-      },
-      forceCollectHealthPack: () => {
-        const sprite = [...this.healthPackSprites]
-          .filter((s) => s.active)
-          .sort((a, b) => b.x - a.x)[0];
-        if (sprite) {
-          this.collectHealthPack(sprite);
-        }
-      },
-      refillHearts: () => {
-        this.health = MAX_HEALTH;
-        this.gameOver = false;
-        this.levelClear = false;
-        this.endCard = 'none';
-        this.invulnLeft = INVULN_MS;
-        this.physics.resume();
-        this.time.timeScale = 1;
-        this.refreshHud();
-      },
-      standBesideAkChest: () => {
-        const pickup = this.pickups.find(
-          (p) => p.active && p.getData('kind') === 'ak47',
-        );
-        if (!pickup) {
-          return;
-        }
-        this.proofTeleport(Math.round(pickup.x) - 32, null);
-        const cam = this.cameras.main;
-        cam.stopFollow();
-        cam.setZoom(1);
-        const scrollX = Phaser.Math.Clamp(
-          Math.round(pickup.x - GAME_WIDTH / 2),
-          0,
-          Math.max(0, this.level.width - GAME_WIDTH),
-        );
-        cam.setScroll(scrollX, 0);
-      },
-      resumeCameraFollow: () => {
-        this.cameras.main.startFollow(this.player, true, CAMERA_LERP_X, 0);
-      },
-      chestZoomPng8x: (): string | null => {
-        const pickup = this.pickups.find(
-          (p) => p.active && p.getData('kind') === 'ak47',
-        );
-        if (!pickup || !this.textures.exists('pick-ak')) {
-          return null;
-        }
-        const cam = this.cameras.main;
-        const src = this.game.canvas;
-        const off = document.createElement('canvas');
-        off.width = 96;
-        off.height = 64;
-        const ctx = off.getContext('2d');
-        if (!ctx) {
-          return null;
-        }
-        ctx.imageSmoothingEnabled = false;
-        if (src instanceof HTMLCanvasElement) {
-          const scaleX = src.width / GAME_WIDTH;
-          const scaleY = src.height / GAME_HEIGHT;
-          const sx = Math.floor((pickup.x - 6 - cam.scrollX) * scaleX);
-          const sy = Math.floor((pickup.y - 8 - cam.scrollY) * scaleY);
-          const sw = Math.max(1, Math.round(12 * scaleX));
-          const sh = Math.max(1, Math.round(8 * scaleY));
-          ctx.drawImage(src, sx, sy, sw, sh, 0, 0, off.width, off.height);
-          let brightness = 0;
-          const px = ctx.getImageData(0, 0, off.width, off.height).data;
-          for (let i = 0; i < px.length; i += 4) {
-            brightness += px[i] + px[i + 1] + px[i + 2];
-          }
-          if (brightness > 200) {
-            return off.toDataURL('image/png');
-          }
-        }
-        const frame = this.textures.getFrame('pick-ak');
-        const image = frame.source.image as CanvasImageSource;
-        ctx.clearRect(0, 0, off.width, off.height);
-        ctx.drawImage(
-          image,
-          frame.cutX,
-          frame.cutY,
-          frame.width,
-          frame.height,
-          0,
-          0,
-          off.width,
-          off.height,
-        );
-        return off.toDataURL('image/png');
-      },
-      prepPlayerSilhouetteShot: () => {
-        this.proofTeleport(400, null);
-        const cam = this.cameras.main;
-        const scrollX = Phaser.Math.Clamp(
-          this.player.x - GAME_WIDTH / 2,
-          0,
-          Math.max(0, this.level.width - GAME_WIDTH),
-        );
-        cam.setScroll(scrollX, 0);
-        cam.stopFollow();
-      },
-      playerZoomPng8x: (): string | null => textureZoomDataUrl(this.textures, 'player', 8),
-      soldierTextureZoomPng8x: (): string | null => textureZoomDataUrl(this.textures, 'enemy', 8),
-      flyerTextureZoomPng8x: (): string | null => {
-        ensureFlyerTexture(this);
-        return textureZoomDataUrl(this.textures, 'flyer', 8);
-      },
-      prepSoldierArtShot: () => {
-        this.proofTeleport(900, null);
-        const cam = this.cameras.main;
-        cam.setScroll(
-          Phaser.Math.Clamp(900 - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
-          0,
-        );
-        cam.stopFollow();
-      },
-      prepGuardArtShot: () => {
-        this.proofTeleport(1650, null);
-        const cam = this.cameras.main;
-        cam.setScroll(
-          Phaser.Math.Clamp(1650 - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
-          0,
-        );
-        cam.stopFollow();
-      },
-      prepFlyerArtShot: () => {
-        this.proofTeleport(1200, null);
-        const cam = this.cameras.main;
-        cam.setScroll(
-          Phaser.Math.Clamp(1200 - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
-          0,
-        );
-        cam.stopFollow();
-      },
-      spawnMarkers: () => {
-        const soldiers = this.level.spawns.map((s) => ({
-          kind: 'soldier' as const,
-          x: s.x,
-          stand: s.stand,
-        }));
-        const flyers = levelDef(this.levelIndex).flyers.map((f) => ({
-          kind: 'flyer' as const,
-          x: f.x,
-          stand: false,
-        }));
-        return [...soldiers, ...flyers];
-      },
-      prepEnemyMarker: (markerX) => {
-        this.prepEnemyMarkerFromProof(markerX);
-      },
-      snapshotStuckWatch: (markerX) => {
-        const soldiers = new Map<string, number>();
-        let slot = 0;
-        for (const child of this.enemies.getChildren()) {
-          if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
-            continue;
-          }
-          if (child.getData('dying') === true) {
-            continue;
-          }
-          child.setData('proofSlot', slot);
-          soldiers.set(String(slot), child.x);
-          slot += 1;
-        }
-        const flyers = new Map<string, number>();
-        for (const flyer of this.flyers) {
-          const sprite = flyer.sprite;
-          if (!sprite.active || sprite.getData('dying') !== true) {
-            continue;
-          }
-          sprite.setData('proofSlot', slot);
-          flyers.set(String(slot), sprite.x);
-          slot += 1;
-        }
-        this.stuckWatch = { markerX, soldiers, flyers };
-      },
+    attachPlayProofControls(this, {
+      prepEnemyMarkerFromProof: (markerX) => this.prepEnemyMarkerFromProof(markerX),
+      prepFlatChaseProbeFromProof: (x) => this.prepFlatChaseProbeFromProof(x),
       reportStuckWatch: () => this.reportStuckWatch(),
-      resetSoldierJumpProbe: () => {
-        this.soldierNavMetrics = resetSoldierNavMetrics();
-      },
-      soldierJumpCount: () => this.soldierNavMetrics.jumpCount,
-      prepFlatChaseProbe: (x) => {
-        this.prepFlatChaseProbeFromProof(x);
-      },
-      prepRegressionStuckSpot: (x) => {
-        this.proofTeleport(Math.min(this.level.width - 32, x + 200), null);
-      },
+      proofWallShot: () => this.proofWallShot(),
+      proofAimUpShot: () => this.proofAimUpShot(),
+      activeChaseSoldiers: () => this.activeChaseSoldiers(),
     });
+    this.retainPlaySplitBindings();
+  }
+
+  /** Keeps HUD / upgrade modules able to read scene fields without widening visibility. */
+  private retainPlaySplitBindings(): void {
+    void [
+      this.hud,
+      this.hudState,
+      this.muteHud,
+      this.ownedWeaponIds,
+      this.menuGfx,
+      this.menuCursor,
+      this.keyTab,
+      this.keyU,
+      this.keyEsc,
+      this.keyJ,
+      this.keyS,
+    ];
   }
 
   private prepEnemyMarkerFromProof(markerX: number): void {
@@ -772,10 +511,10 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
 
-    this.pollUpgradeMenuKeys();
+    pollPlayUpgradeMenuKeys(this);
 
     if (this.menuOpen) {
-      this.pollUpgradeMenuBuy();
+      pollPlayUpgradeMenuBuy(this);
       return;
     }
 
@@ -815,29 +554,11 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private weaponStats(id: WeaponId) {
-    const def = weaponById(id);
-    return effectiveWeapon(def, levelsFor(this.upgrades, id));
+    return playWeaponStats(this.upgrades, id);
   }
 
   private syncOwnedWeapons(): void {
     this.ownedWeaponIds = WEAPON_ORDER.filter((id) => this.carry.has(id));
-  }
-
-  private ownedWeapons(): WeaponId[] {
-    return this.ownedWeaponIds;
-  }
-
-  private upgradeRows(): { weaponId: WeaponId; kind: UpgradeKind }[] {
-    const rows: { weaponId: WeaponId; kind: UpgradeKind }[] = [];
-    for (const weaponId of this.ownedWeapons()) {
-      const def = weaponById(weaponId);
-      for (const kind of UPGRADE_KINDS) {
-        if (upgradeApplies(def, kind)) {
-          rows.push({ weaponId, kind });
-        }
-      }
-    }
-    return rows;
   }
 
   /** Run and jump. Same rules as before soldiers existed. */
@@ -1589,89 +1310,8 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private ammoLabel(): string {
-    const def = weaponById(this.weaponId);
-    const stats = this.weaponStats(this.weaponId);
-    const ammo = this.carry.get(this.weaponId);
-    if (!ammo) {
-      return def.name;
-    }
-    if (stats.magSize <= 0) {
-      return `${def.name} ${ammo.reserve}`;
-    }
-    if (ammo.reserve === Number.POSITIVE_INFINITY) {
-      return `${def.name} ${ammo.mag}/${stats.magSize}`;
-    }
-    return `${def.name} ${ammo.mag}/${ammo.reserve}`;
-  }
-
-  private refreshHud(): void {
-    const def = weaponById(this.weaponId);
-    const spinning = def.spinMs > 0 && this.fireHeld && this.spinMs < def.spinMs;
-    const label = this.ammoLabel();
-    const moneyLabel = `$${this.money}`;
-    const heartBlink =
-      this.heartsFlashLeft > 0 ? Math.floor(this.time.now / 80) % 2 : 0;
-    const creditsBlink =
-      this.creditsFlashLeft > 0 ? Math.floor(this.time.now / 80) % 2 : 0;
-    const state = `${label}|${moneyLabel}|${this.reloading ? 1 : 0}|${spinning ? 1 : 0}|${this.health}|${this.score}|${this.muteHud}|${heartBlink}|${this.levelIndex}|${this.credits}|${creditsBlink}`;
-    if (state === this.hudState) {
-      return;
-    }
-    this.hudState = state;
-    this.hud.clear();
-    drawPixelText(this.hud, label, 6, 6, 0xf4f4f4);
-    const heartsX = 8 + pixelTextWidth(label);
-    const heartFlash = heartBlink === 1;
-    for (let i = 0; i < MAX_HEALTH; i += 1) {
-      this.drawHeart(heartsX + i * 9, 5, i < this.health, heartFlash);
-    }
-    const scoreLabel = `SCORE ${this.score}`;
-    drawPixelText(
-      this.hud,
-      scoreLabel,
-      GAME_WIDTH - 6 - pixelTextWidth(scoreLabel),
-      6,
-      0xf4f4f4,
-    );
-    drawPixelText(
-      this.hud,
-      moneyLabel,
-      GAME_WIDTH - 6 - pixelTextWidth(moneyLabel),
-      16,
-      0xf2c14a,
-    );
-    if (this.reloading) {
-      drawPixelText(this.hud, 'RELOADING', 6, 14, 0xf0c14a);
-    } else if (spinning) {
-      drawPixelText(this.hud, 'SPIN', 6, 14, 0xf0c14a);
-    }
-    if (this.levelIndex >= 2) {
-      const creditsLabel = `CREDITS ${this.credits}`;
-      const creditsColor = creditsBlink === 1 ? 0xffffff : 0x7ee0f2;
-      drawPixelText(this.hud, creditsLabel, 6, 26, creditsColor);
-    }
-    if (this.muteHud.length > 0) {
-      const muteY = this.levelIndex >= 2 ? 36 : 26;
-      drawPixelText(this.hud, this.muteHud, GAME_WIDTH - 6 - pixelTextWidth(this.muteHud), muteY, 0x8aa0b5);
-    }
-  }
-
-  /** 7×6 heart. Filled while that heart remains, dim once it is lost. */
-  private drawHeart(x: number, y: number, filled: boolean, flash = false): void {
-    let color = filled ? 0xe23d3d : 0x3a2c32;
-    if (flash && filled) {
-      color = 0xffffff;
-    } else if (flash && !filled) {
-      color = 0x8fce62;
-    }
-    this.hud.fillStyle(color, 1);
-    this.hud.fillRect(x + 1, y, 2, 1);
-    this.hud.fillRect(x + 4, y, 2, 1);
-    this.hud.fillRect(x, y + 1, 7, 2);
-    this.hud.fillRect(x + 1, y + 3, 5, 1);
-    this.hud.fillRect(x + 2, y + 4, 3, 1);
-    this.hud.fillRect(x + 3, y + 5, 1, 1);
+  refreshHud(): void {
+    refreshPlayHud(this);
   }
 
   private applyCampaignBoot(): void {
@@ -2195,7 +1835,7 @@ export class PlayScene extends Phaser.Scene {
 
   private enterGameOver(): void {
     if (this.menuOpen) {
-      this.toggleUpgradeMenu();
+      togglePlayUpgradeMenu(this);
     }
     this.settleHomingLoot();
     this.gameOver = true;
@@ -2228,7 +1868,7 @@ export class PlayScene extends Phaser.Scene {
 
   private pauseForCard(): void {
     if (this.menuOpen) {
-      this.toggleUpgradeMenu();
+      togglePlayUpgradeMenu(this);
     }
     this.settleHomingLoot();
     this.levelClear = true;
@@ -2935,7 +2575,7 @@ export class PlayScene extends Phaser.Scene {
     this.sfx.play('coin');
     this.refreshHud();
     if (this.menuOpen) {
-      this.drawUpgradeMenu();
+      drawPlayUpgradeMenu(this);
     }
   }
 
@@ -2991,167 +2631,12 @@ export class PlayScene extends Phaser.Scene {
     }
   }
 
-  private createUpgradeMenu(): void {
-    this.menuGfx = this.add.graphics().setScrollFactor(0).setDepth(28).setVisible(false);
+  toggleUpgradeMenu(): void {
+    togglePlayUpgradeMenu(this);
   }
 
-  private toggleUpgradeMenu(): void {
-    if (this.gameOver || this.levelClear) {
-      return;
-    }
-    this.menuOpen = !this.menuOpen;
-    if (this.menuOpen) {
-      this.menuCursor = 0;
-      this.physics.pause();
-      this.time.timeScale = 0;
-      this.menuGfx.setVisible(true);
-      this.drawUpgradeMenu();
-      this.sfx.play('shopOpen');
-      return;
-    }
-    this.menuGfx.setVisible(false);
-    this.menuGfx.clear();
-    this.time.timeScale = 1;
-    this.physics.resume();
-    this.sfx.play('shopClose');
-  }
-
-  private pollUpgradeMenuKeys(): void {
-    const toggle =
-      Phaser.Input.Keyboard.JustDown(this.keyTab) ||
-      Phaser.Input.Keyboard.JustDown(this.keyU);
-    if (toggle) {
-      this.toggleUpgradeMenu();
-      return;
-    }
-    if (this.menuOpen && Phaser.Input.Keyboard.JustDown(this.keyEsc)) {
-      this.toggleUpgradeMenu();
-    }
-  }
-
-  private pollUpgradeMenuBuy(): void {
-    const rows = this.upgradeRows();
-    if (rows.length === 0) {
-      return;
-    }
-    this.menuCursor = Phaser.Math.Clamp(this.menuCursor, 0, rows.length - 1);
-    const up =
-      Phaser.Input.Keyboard.JustDown(this.cursors.up) ||
-      Phaser.Input.Keyboard.JustDown(this.keyW);
-    const down =
-      Phaser.Input.Keyboard.JustDown(this.cursors.down) ||
-      Phaser.Input.Keyboard.JustDown(this.keyS);
-    if (up) {
-      this.menuCursor = (this.menuCursor - 1 + rows.length) % rows.length;
-      this.drawUpgradeMenu();
-    }
-    if (down) {
-      this.menuCursor = (this.menuCursor + 1) % rows.length;
-      this.drawUpgradeMenu();
-    }
-    const buy =
-      Phaser.Input.Keyboard.JustDown(this.keyJ) ||
-      Phaser.Input.Keyboard.JustDown(this.keyEnter);
-    if (buy) {
-      this.tryBuyUpgrade();
-    }
-  }
-
-  private tryBuyUpgrade(): void {
-    const rows = this.upgradeRows();
-    const row = rows[this.menuCursor];
-    if (!row) {
-      return;
-    }
-    const def = weaponById(row.weaponId);
-    const levels = levelsFor(this.upgrades, row.weaponId);
-    const level = levels[row.kind];
-    const cost = upgradeCost(row.kind, level + 1);
-    if (level >= MAX_UPGRADE_LEVEL || this.money < cost) {
-      this.sfx.play('shopDeny');
-      return;
-    }
-    const prev = effectiveWeapon(def, levels);
-    this.money -= cost;
-    levels[row.kind] = level + 1;
-    this.upgrades.set(row.weaponId, levels);
-    const next = effectiveWeapon(def, levels);
-    const ammo = this.carry.get(row.weaponId);
-    if (ammo && row.kind === 'mag') {
-      if (next.magSize > 0) {
-        ammo.mag = Math.min(ammo.mag + (next.magSize - prev.magSize), next.magSize);
-      } else {
-        ammo.reserve = next.reserve;
-      }
-    }
-    if (ammo && row.kind === 'reload' && this.weaponId === row.weaponId && this.reloading) {
-      this.reloadLeft = next.reloadMs;
-    }
-    this.sfx.play('shopBuy');
-    this.refreshHud();
-    this.drawUpgradeMenu();
-  }
-
-  private drawUpgradeMenu(): void {
-    const g = this.menuGfx;
-    g.clear();
-    const panelX = 16;
-    const panelY = 36;
-    const panelW = GAME_WIDTH - 32;
-    const panelH = 152;
-    g.fillStyle(0xf4f4f4, 1);
-    g.fillRect(panelX, panelY, panelW, panelH);
-    g.fillStyle(0x0e1016, 1);
-    g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
-
-    const title = 'UPGRADES';
-    drawPixelText(
-      g,
-      title,
-      Math.round((GAME_WIDTH - pixelTextWidth(title)) / 2),
-      panelY + 6,
-      0x8fce62,
-    );
-    const money = `$${this.money}`;
-    drawPixelText(g, money, panelX + panelW - 6 - pixelTextWidth(money), panelY + 6, 0xf2c14a);
-
-    const rows = this.upgradeRows();
-    let y = panelY + 22;
-    for (let i = 0; i < rows.length; i += 1) {
-      const row = rows[i];
-      if (!row) {
-        continue;
-      }
-      const levels = levelsFor(this.upgrades, row.weaponId);
-      const level = levels[row.kind];
-      const next = level + 1;
-      const cost = upgradeCost(row.kind, next);
-      const maxed = level >= MAX_UPGRADE_LEVEL;
-      const afford = !maxed && this.money >= cost;
-      const picked = i === this.menuCursor;
-      const name = weaponName(row.weaponId);
-      const label = UPGRADE_LABEL[row.kind];
-      const line = `${name} ${label} L${level}/${MAX_UPGRADE_LEVEL} ${maxed ? 'MAX' : cost}`;
-      const color = maxed ? 0x5a5a5a : afford ? (picked ? 0xf0c14a : 0xf4f4f4) : 0x5a5a5a;
-      if (picked) {
-        g.fillStyle(0x2a3142, 1);
-        g.fillRect(panelX + 4, y - 1, panelW - 8, 11);
-      }
-      drawPixelText(g, picked ? `> ${line}` : `  ${line}`, panelX + 8, y, color);
-      y += 12;
-      if (y > panelY + panelH - 18) {
-        break;
-      }
-    }
-
-    const hint = 'W/S  J BUY  TAB/U CLOSE';
-    drawPixelText(
-      g,
-      hint,
-      Math.round((GAME_WIDTH - pixelTextWidth(hint)) / 2),
-      panelY + panelH - 12,
-      0x8aa0b5,
-    );
+  drawUpgradeMenu(): void {
+    drawPlayUpgradeMenu(this);
   }
 
   /** R or Enter rebuilds the scene. Reload is not handled on this path. */

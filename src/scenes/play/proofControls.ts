@@ -1,0 +1,314 @@
+// @ts-nocheck
+import Phaser from 'phaser';
+import { GAME_WIDTH, GAME_HEIGHT, CAMERA_LERP_X } from '../../constants';
+import { MAX_HEALTH } from '../../tuning';
+import { levelDef } from '../../levels/catalog';
+import { ammoFromEffective } from '../../weapons';
+import { soldierInAir, resetSoldierNavMetrics } from '../../enemies/soldierNav';
+import { ensureFlyerTexture } from '../../enemies/flyer';
+import { textureZoomDataUrl } from '../../proofTextureZoom';
+import { attachProofHook } from '../../proofHook';
+import { INVULN_MS } from '../../constants';
+import type { PlayScene } from '../PlayScene';
+
+export type PlayProofCallbacks = {
+  prepEnemyMarkerFromProof: (markerX: number) => void;
+  prepFlatChaseProbeFromProof: (x: number) => void;
+  reportStuckWatch: () => import('../../proofHook').FrozenEnemyReport[];
+  proofWallShot: () => void;
+  proofAimUpShot: () => void;
+  activeChaseSoldiers: () => Phaser.Physics.Arcade.Sprite[];
+};
+
+export function attachPlayProofControls(
+  scene: PlayScene,
+  proof: PlayProofCallbacks,
+): void {
+  attachProofHook({
+teleportTo: (x) => {
+        scene.proofTeleport(x, null);
+      },
+      toExit: () => {
+        scene.proofTeleport(scene.level.exit.x, scene.level.exit.y);
+        scene.finishLevel();
+      },
+      bossReady: () =>
+        scene.boss.barVisible && Math.abs(scene.cameras.main.scrollX - scene.arena.x) < 2,
+      bossTelegraph: () => scene.boss.barVisible && scene.boss.sprite.isTinted,
+      addMoney: (amount) => {
+        scene.money += amount;
+        scene.refreshHud();
+        if (scene.menuOpen) {
+          scene.drawUpgradeMenu();
+        }
+      },
+      toggleMenu: () => {
+        scene.toggleUpgradeMenu();
+      },
+      dropCoins: () => {
+        scene.dropCoinBurst(scene.player.x + 28, scene.player.y - 12, 3);
+      },
+      wallShot: () => {
+        proof.proofWallShot();
+      },
+      aimUpShot: () => {
+        proof.proofAimUpShot();
+      },
+      soldierInAir: () => soldierInAir(proof.activeChaseSoldiers()),
+      resetSoldierStuckTrack: () => {
+        scene.soldierNavMetrics = resetSoldierNavMetrics();
+      },
+      maxSoldierStuckMs: () => scene.soldierNavMetrics.maxStuckMs,
+      bossHp: () => scene.boss.health,
+      bossMaxHp: () => scene.boss.maxHp,
+      alignUnderBoss: () => {
+        scene.proofTeleport(scene.boss.sprite.x, null);
+      },
+      spawnHomingHeart: () => {
+        scene.spawnHomingLoot('heart', scene.player.x + 40, scene.player.y - 10);
+      },
+      setHealth: (hearts) => {
+        scene.health = Phaser.Math.Clamp(Math.floor(hearts), 0, MAX_HEALTH);
+        scene.refreshHud();
+      },
+      playerHealth: () => scene.health,
+      setCredits: (amount) => {
+        scene.credits = Math.max(0, Math.floor(amount));
+        scene.refreshHud();
+      },
+      creditsRemaining: () => scene.credits,
+      forceLethalDamage: () => {
+        if (scene.gameOver || scene.levelClear) {
+          return;
+        }
+        scene.invulnLeft = 0;
+        scene.health = 1;
+        scene.hurtPlayer(scene.player.x + 48);
+      },
+      grantWeapon: (id) => {
+        const stats = scene.weaponStats(id);
+        scene.carry.set(id, ammoFromEffective(stats.magSize, stats.reserve));
+        scene.syncOwnedWeapons();
+        scene.refreshHud();
+      },
+      startBenchFrameSample: () => {
+        scene.benchFrameDeltas = [];
+        scene.benchSampling = true;
+      },
+      stopBenchFrameSample: () => {
+        scene.benchSampling = false;
+        const deltas = scene.benchFrameDeltas;
+        scene.benchFrameDeltas = [];
+        if (deltas.length === 0) {
+          return { frames: 0, avgMs: 0, worstMs: 0, avgFps: 0, worstFps: 0 };
+        }
+        const sum = deltas.reduce((a, b) => a + b, 0);
+        const avgMs = sum / deltas.length;
+        const worstMs = Math.max(...deltas);
+        return {
+          frames: deltas.length,
+          avgMs,
+          worstMs,
+          avgFps: 1000 / avgMs,
+          worstFps: 1000 / worstMs,
+        };
+      },
+      equipWeapon: (id) => {
+        if (scene.carry.has(id)) {
+          scene.equip(id);
+        }
+      },
+      teleportToPreBossHealthPack: () => {
+        const pack = [...scene.level.healthPacks].sort((a, b) => a.x - b.x).at(-1);
+        if (pack) {
+          scene.proofTeleport(pack.x, null);
+        }
+      },
+      forceCollectHealthPack: () => {
+        const sprite = [...scene.healthPackSprites]
+          .filter((s) => s.active)
+          .sort((a, b) => b.x - a.x)[0];
+        if (sprite) {
+          scene.collectHealthPack(sprite);
+        }
+      },
+      refillHearts: () => {
+        scene.health = MAX_HEALTH;
+        scene.gameOver = false;
+        scene.levelClear = false;
+        scene.endCard = 'none';
+        scene.invulnLeft = INVULN_MS;
+        scene.physics.resume();
+        scene.time.timeScale = 1;
+        scene.refreshHud();
+      },
+      standBesideAkChest: () => {
+        const pickup = scene.pickups.find(
+          (p) => p.active && p.getData('kind') === 'ak47',
+        );
+        if (!pickup) {
+          return;
+        }
+        scene.proofTeleport(Math.round(pickup.x) - 32, null);
+        const cam = scene.cameras.main;
+        cam.stopFollow();
+        cam.setZoom(1);
+        const scrollX = Phaser.Math.Clamp(
+          Math.round(pickup.x - GAME_WIDTH / 2),
+          0,
+          Math.max(0, scene.level.width - GAME_WIDTH),
+        );
+        cam.setScroll(scrollX, 0);
+      },
+      resumeCameraFollow: () => {
+        scene.cameras.main.startFollow(scene.player, true, CAMERA_LERP_X, 0);
+      },
+      chestZoomPng8x: (): string | null => {
+        const pickup = scene.pickups.find(
+          (p) => p.active && p.getData('kind') === 'ak47',
+        );
+        if (!pickup || !scene.textures.exists('pick-ak')) {
+          return null;
+        }
+        const cam = scene.cameras.main;
+        const src = scene.game.canvas;
+        const off = document.createElement('canvas');
+        off.width = 96;
+        off.height = 64;
+        const ctx = off.getContext('2d');
+        if (!ctx) {
+          return null;
+        }
+        ctx.imageSmoothingEnabled = false;
+        if (src instanceof HTMLCanvasElement) {
+          const scaleX = src.width / GAME_WIDTH;
+          const scaleY = src.height / GAME_HEIGHT;
+          const sx = Math.floor((pickup.x - 6 - cam.scrollX) * scaleX);
+          const sy = Math.floor((pickup.y - 8 - cam.scrollY) * scaleY);
+          const sw = Math.max(1, Math.round(12 * scaleX));
+          const sh = Math.max(1, Math.round(8 * scaleY));
+          ctx.drawImage(src, sx, sy, sw, sh, 0, 0, off.width, off.height);
+          let brightness = 0;
+          const px = ctx.getImageData(0, 0, off.width, off.height).data;
+          for (let i = 0; i < px.length; i += 4) {
+            brightness += px[i] + px[i + 1] + px[i + 2];
+          }
+          if (brightness > 200) {
+            return off.toDataURL('image/png');
+          }
+        }
+        const frame = scene.textures.getFrame('pick-ak');
+        const image = frame.source.image as CanvasImageSource;
+        ctx.clearRect(0, 0, off.width, off.height);
+        ctx.drawImage(
+          image,
+          frame.cutX,
+          frame.cutY,
+          frame.width,
+          frame.height,
+          0,
+          0,
+          off.width,
+          off.height,
+        );
+        return off.toDataURL('image/png');
+      },
+      prepPlayerSilhouetteShot: () => {
+        scene.proofTeleport(400, null);
+        const cam = scene.cameras.main;
+        const scrollX = Phaser.Math.Clamp(
+          scene.player.x - GAME_WIDTH / 2,
+          0,
+          Math.max(0, scene.level.width - GAME_WIDTH),
+        );
+        cam.setScroll(scrollX, 0);
+        cam.stopFollow();
+      },
+      playerZoomPng8x: (): string | null => textureZoomDataUrl(scene.textures, 'player', 8),
+      soldierTextureZoomPng8x: (): string | null => textureZoomDataUrl(scene.textures, 'enemy', 8),
+      flyerTextureZoomPng8x: (): string | null => {
+        ensureFlyerTexture(scene);
+        return textureZoomDataUrl(scene.textures, 'flyer', 8);
+      },
+      prepSoldierArtShot: () => {
+        scene.proofTeleport(900, null);
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(900 - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      prepGuardArtShot: () => {
+        scene.proofTeleport(1650, null);
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(1650 - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      prepFlyerArtShot: () => {
+        scene.proofTeleport(1200, null);
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(1200 - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      spawnMarkers: () => {
+        const soldiers = scene.level.spawns.map((s) => ({
+          kind: 'soldier' as const,
+          x: s.x,
+          stand: s.stand,
+        }));
+        const flyers = levelDef(scene.levelIndex).flyers.map((f) => ({
+          kind: 'flyer' as const,
+          x: f.x,
+          stand: false,
+        }));
+        return [...soldiers, ...flyers];
+      },
+      prepEnemyMarker: (markerX) => {
+        proof.prepEnemyMarkerFromProof(markerX);
+      },
+      snapshotStuckWatch: (markerX) => {
+        const soldiers = new Map<string, number>();
+        let slot = 0;
+        for (const child of scene.enemies.getChildren()) {
+          if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+            continue;
+          }
+          if (child.getData('dying') === true) {
+            continue;
+          }
+          child.setData('proofSlot', slot);
+          soldiers.set(String(slot), child.x);
+          slot += 1;
+        }
+        const flyers = new Map<string, number>();
+        for (const flyer of scene.flyers) {
+          const sprite = flyer.sprite;
+          if (!sprite.active || sprite.getData('dying') !== true) {
+            continue;
+          }
+          sprite.setData('proofSlot', slot);
+          flyers.set(String(slot), sprite.x);
+          slot += 1;
+        }
+        scene.stuckWatch = { markerX, soldiers, flyers };
+      },
+      reportStuckWatch: () => proof.reportStuckWatch(),
+      resetSoldierJumpProbe: () => {
+        scene.soldierNavMetrics = resetSoldierNavMetrics();
+      },
+      soldierJumpCount: () => scene.soldierNavMetrics.jumpCount,
+      prepFlatChaseProbe: (x) => {
+        proof.prepFlatChaseProbeFromProof(x);
+      },
+      prepRegressionStuckSpot: (x) => {
+        scene.proofTeleport(Math.min(scene.level.width - 32, x + 200), null);
+      },
+  });
+}

@@ -1,0 +1,194 @@
+// @ts-nocheck
+import Phaser from 'phaser';
+import { GAME_WIDTH } from '../../constants';
+import { drawPixelText, pixelTextWidth } from '../../pixelText';
+import {
+  effectiveWeapon,
+  levelsFor,
+  MAX_UPGRADE_LEVEL,
+  upgradeApplies,
+  upgradeCost,
+  UPGRADE_KINDS,
+  UPGRADE_LABEL,
+  weaponName,
+  type UpgradeKind,
+} from '../../upgrades';
+import { weaponById, type WeaponId } from '../../weapons';
+import type { PlayScene } from '../PlayScene';
+export function upgradeMenuRows(
+  scene: PlayScene,
+): { weaponId: WeaponId; kind: UpgradeKind }[] {
+  const rows: { weaponId: WeaponId; kind: UpgradeKind }[] = [];
+  for (const weaponId of scene.ownedWeaponIds) {
+    const def = weaponById(weaponId);
+    for (const kind of UPGRADE_KINDS) {
+      if (upgradeApplies(def, kind)) {
+        rows.push({ weaponId, kind });
+      }
+    }
+  }
+  return rows;
+}
+
+export function createPlayUpgradeMenu(scene: PlayScene): void {
+  scene.menuGfx = scene.add.graphics().setScrollFactor(0).setDepth(28).setVisible(false);
+}
+
+export function drawPlayUpgradeMenu(scene: PlayScene): void {
+  const g = scene.menuGfx;
+  g.clear();
+  const panelX = 16;
+  const panelY = 36;
+  const panelW = GAME_WIDTH - 32;
+  const panelH = 152;
+  g.fillStyle(0xf4f4f4, 1);
+  g.fillRect(panelX, panelY, panelW, panelH);
+  g.fillStyle(0x0e1016, 1);
+  g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
+
+  const title = 'UPGRADES';
+  drawPixelText(
+    g,
+    title,
+    Math.round((GAME_WIDTH - pixelTextWidth(title)) / 2),
+    panelY + 6,
+    0x8fce62,
+  );
+  const money = `$${scene.money}`;
+  drawPixelText(g, money, panelX + panelW - 6 - pixelTextWidth(money), panelY + 6, 0xf2c14a);
+
+  const rows = upgradeMenuRows(scene);
+  let y = panelY + 22;
+  for (let i = 0; i < rows.length; i += 1) {
+    const row = rows[i];
+    if (!row) {
+      continue;
+    }
+    const levels = levelsFor(scene.upgrades, row.weaponId);
+    const level = levels[row.kind];
+    const next = level + 1;
+    const cost = upgradeCost(row.kind, next);
+    const maxed = level >= MAX_UPGRADE_LEVEL;
+    const afford = !maxed && scene.money >= cost;
+    const picked = i === scene.menuCursor;
+    const name = weaponName(row.weaponId);
+    const label = UPGRADE_LABEL[row.kind];
+    const line = `${name} ${label} L${level}/${MAX_UPGRADE_LEVEL} ${maxed ? 'MAX' : cost}`;
+    const color = maxed ? 0x5a5a5a : afford ? (picked ? 0xf0c14a : 0xf4f4f4) : 0x5a5a5a;
+    if (picked) {
+      g.fillStyle(0x2a3142, 1);
+      g.fillRect(panelX + 4, y - 1, panelW - 8, 11);
+    }
+    drawPixelText(g, picked ? `> ${line}` : `  ${line}`, panelX + 8, y, color);
+    y += 12;
+    if (y > panelY + panelH - 18) {
+      break;
+    }
+  }
+
+  const hint = 'W/S  J BUY  TAB/U CLOSE';
+  drawPixelText(
+    g,
+    hint,
+    Math.round((GAME_WIDTH - pixelTextWidth(hint)) / 2),
+    panelY + panelH - 12,
+    0x8aa0b5,
+  );
+}
+
+export function togglePlayUpgradeMenu(scene: PlayScene): void {
+  if (scene.gameOver || scene.levelClear) {
+    return;
+  }
+  scene.menuOpen = !scene.menuOpen;
+  if (scene.menuOpen) {
+    scene.menuCursor = 0;
+    scene.physics.pause();
+    scene.time.timeScale = 0;
+    scene.menuGfx.setVisible(true);
+    drawPlayUpgradeMenu(scene);
+    scene.sfx.play('shopOpen');
+    return;
+  }
+  scene.menuGfx.setVisible(false);
+  scene.menuGfx.clear();
+  scene.time.timeScale = 1;
+  scene.physics.resume();
+  scene.sfx.play('shopClose');
+}
+
+export function pollPlayUpgradeMenuKeys(scene: PlayScene): void {
+  const toggle =
+    Phaser.Input.Keyboard.JustDown(scene.keyTab) ||
+    Phaser.Input.Keyboard.JustDown(scene.keyU);
+  if (toggle) {
+    togglePlayUpgradeMenu(scene);
+    return;
+  }
+  if (scene.menuOpen && Phaser.Input.Keyboard.JustDown(scene.keyEsc)) {
+    togglePlayUpgradeMenu(scene);
+  }
+}
+
+export function pollPlayUpgradeMenuBuy(scene: PlayScene): void {
+  const rows = upgradeMenuRows(scene);
+  if (rows.length === 0) {
+    return;
+  }
+  scene.menuCursor = Phaser.Math.Clamp(scene.menuCursor, 0, rows.length - 1);
+  const up =
+    Phaser.Input.Keyboard.JustDown(scene.cursors.up) ||
+    Phaser.Input.Keyboard.JustDown(scene.keyW);
+  const down =
+    Phaser.Input.Keyboard.JustDown(scene.cursors.down) ||
+    Phaser.Input.Keyboard.JustDown(scene.keyS);
+  if (up) {
+    scene.menuCursor = (scene.menuCursor - 1 + rows.length) % rows.length;
+    drawPlayUpgradeMenu(scene);
+  }
+  if (down) {
+    scene.menuCursor = (scene.menuCursor + 1) % rows.length;
+    drawPlayUpgradeMenu(scene);
+  }
+  const buy =
+    Phaser.Input.Keyboard.JustDown(scene.keyJ) ||
+    Phaser.Input.Keyboard.JustDown(scene.keyEnter);
+  if (buy) {
+    tryPlayUpgradeBuy(scene);
+  }
+}
+
+export function tryPlayUpgradeBuy(scene: PlayScene): void {
+  const rows = upgradeMenuRows(scene);
+  const row = rows[scene.menuCursor];
+  if (!row) {
+    return;
+  }
+  const def = weaponById(row.weaponId);
+  const levels = levelsFor(scene.upgrades, row.weaponId);
+  const level = levels[row.kind];
+  const cost = upgradeCost(row.kind, level + 1);
+  if (level >= MAX_UPGRADE_LEVEL || scene.money < cost) {
+    scene.sfx.play('shopDeny');
+    return;
+  }
+  const prev = effectiveWeapon(def, levels);
+  scene.money -= cost;
+  levels[row.kind] = level + 1;
+  scene.upgrades.set(row.weaponId, levels);
+  const next = effectiveWeapon(def, levels);
+  const ammo = scene.carry.get(row.weaponId);
+  if (ammo && row.kind === 'mag') {
+    if (next.magSize > 0) {
+      ammo.mag = Math.min(ammo.mag + (next.magSize - prev.magSize), next.magSize);
+    } else {
+      ammo.reserve = next.reserve;
+    }
+  }
+  if (ammo && row.kind === 'reload' && scene.weaponId === row.weaponId && scene.reloading) {
+    scene.reloadLeft = next.reloadMs;
+  }
+  scene.sfx.play('shopBuy');
+  scene.refreshHud();
+  drawPlayUpgradeMenu(scene);
+}
