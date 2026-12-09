@@ -7,6 +7,7 @@ import {
   SILKSCREEN_SIZE,
 } from '../gameText';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
+import { PLAYER_SHEET_KEY } from '../textures/playerSprites';
 
 const TITLE_LINE_1 = 'BOBAAS BOB SE';
 const TITLE_LINE_2 = 'SKIET SKOUSPEL';
@@ -156,7 +157,7 @@ export class TitleScene extends Phaser.Scene {
 
   private buildHero(): void {
     const s = HERO_SCALE;
-    const body = this.add.sprite(0, 0, 'player').setScale(s);
+    const body = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 0).setScale(s);
     const gun = this.add
       .image(s * 9, s * 2, 'gun')
       .setScale(s)

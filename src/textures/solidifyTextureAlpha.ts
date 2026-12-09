@@ -78,7 +78,7 @@ export function solidifyTextureAlpha(
 
 /** Bodies only — weapon textures keep their original transparent padding / silhouette. */
 export function solidifyGameplaySpriteTextures(scene: Phaser.Scene): void {
-  for (const key of ['player', 'player-aim-up', 'enemy', 'flyer']) {
+  for (const key of ['enemy', 'flyer']) {
     solidifyTextureAlpha(scene, key);
   }
 }
