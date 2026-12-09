@@ -201,6 +201,140 @@ async function assertRenderedZoomNoNearBlackRim(page, pngPath, label) {
   console.log(`${label} rendered rim check ok (${pngPath})`);
 }
 
+async function samplePlayerViewportXWhileRunning(page, key) {
+  const worldX = key === 'ArrowLeft' ? 2600 : 720;
+  await page.evaluate((px) => window.__proof.prepFlatRunShot(px), worldX);
+  await page.waitForTimeout(160);
+  await page.keyboard.down(key);
+  await page.waitForTimeout(1100);
+  const samples = await page.evaluate(async () => {
+    const xs = [];
+    for (let i = 0; i < 60; i += 1) {
+      await new Promise((resolve) => {
+        requestAnimationFrame(resolve);
+      });
+      xs.push(window.__proof.playerViewportX());
+    }
+    return xs;
+  });
+  await page.keyboard.up(key);
+  await page.waitForTimeout(80);
+  return samples;
+}
+
+function assertViewportXNoOscillation(samples, label) {
+  if (samples.length < 8) {
+    throw new Error(`${label}: too few viewport samples`);
+  }
+  let reversals = 0;
+  for (let i = 2; i < samples.length; i += 1) {
+    const d0 = samples[i - 1] - samples[i - 2];
+    const d1 = samples[i] - samples[i - 1];
+    if (Math.abs(d0) < 1e-4 || Math.abs(d1) < 1e-4) {
+      continue;
+    }
+    if (Math.sign(d0) !== Math.sign(d1)) {
+      reversals += 1;
+    }
+  }
+  if (reversals > 0) {
+    throw new Error(
+      `${label}: player viewport x reversed direction ${reversals} time(s) (${samples
+        .slice(0, 8)
+        .map((v) => v.toFixed(2))
+        .join(', ')})`,
+    );
+  }
+  const jitter = Math.max(...samples) - Math.min(...samples);
+  console.log(`${label} viewport x monotonic (range ${jitter.toFixed(2)}px, 0 reversals)`);
+}
+
+async function weaponSilhouetteMetrics(page, pngPath) {
+  const b64 = (await readFile(pngPath)).toString('base64');
+  return page.evaluate(async (data) => {
+    const blob = await fetch(`data:image/png;base64,${data}`).then((r) => r.blob());
+    const bitmap = await createImageBitmap(blob);
+    const canvas = document.createElement('canvas');
+    canvas.width = bitmap.width;
+    canvas.height = bitmap.height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      return null;
+    }
+    ctx.drawImage(bitmap, 0, 0);
+    const { data: px, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    let opaque = 0;
+    let minX = width;
+    let minY = height;
+    let maxX = -1;
+    let maxY = -1;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if (px[(y * width + x) * 4 + 3] < 128) {
+          continue;
+        }
+        opaque += 1;
+        minX = Math.min(minX, x);
+        minY = Math.min(minY, y);
+        maxX = Math.max(maxX, x);
+        maxY = Math.max(maxY, y);
+      }
+    }
+    if (opaque === 0) {
+      return null;
+    }
+    return { opaque, w: maxX - minX + 1, h: maxY - minY + 1 };
+  }, b64);
+}
+
+async function assertWeaponZoomMatchesBaseline(page, baselinePath, afterPath, label) {
+  const baseline = await weaponSilhouetteMetrics(page, baselinePath);
+  const after = await weaponSilhouetteMetrics(page, afterPath);
+  if (!baseline || !after) {
+    throw new Error(`${label}: could not read weapon zoom silhouette`);
+  }
+  for (const [key, tol] of [
+    ['opaque', Math.max(8, Math.round(baseline.opaque * 0.04))],
+    ['w', 2],
+    ['h', 2],
+  ]) {
+    if (Math.abs(after[key] - baseline[key]) > tol) {
+      throw new Error(
+        `${label}: ${key} ${after[key]} vs baseline ${baseline[key]} (tol ${tol})`,
+      );
+    }
+  }
+  console.log(
+    `${label} silhouette ok (${after.w}×${after.h}, ${after.opaque} opaque px vs baseline ${baseline.w}×${baseline.h}, ${baseline.opaque})`,
+  );
+}
+
+async function captureWeaponZoom(page, weaponId, filename) {
+  await page.evaluate((id) => {
+    if (id === 'deagle') {
+      window.__proof.equipWeapon('deagle');
+    } else {
+      window.__proof.grantWeapon(id);
+      window.__proof.equipWeapon(id);
+    }
+  }, weaponId);
+  await page.waitForTimeout(120);
+  await textureHookZoomShot(page, 'playerWeaponZoomPng8x', filename);
+}
+
+async function captureGunZoom(page, weaponId, filename) {
+  await page.evaluate((id) => {
+    if (id === 'deagle') {
+      window.__proof.equipWeapon('deagle');
+    } else {
+      window.__proof.grantWeapon(id);
+      window.__proof.equipWeapon(id);
+    }
+  }, weaponId);
+  await page.waitForTimeout(120);
+  await textureHookZoomShot(page, 'gunZoomPng8x', filename);
+}
+
 const FLAT_CHASE_X = {
   1: [200, 2624, 3040],
   2: [560, 2520, 3120],
@@ -368,6 +502,39 @@ async function main() {
       `${dir}/43-player-outline-zoom-after.png`,
       'player',
     );
+
+    const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
+    assertViewportXNoOscillation(rightRunSamples, 'flat run right');
+    const leftRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowLeft');
+    assertViewportXNoOscillation(leftRunSamples, 'flat run left');
+
+    await page.evaluate(() => window.__proof.prepWeaponArtShot());
+    await page.waitForTimeout(200);
+    await captureWeaponZoom(page, 'minigun', '57-minigun-weapon-zoom-after.png');
+    await captureWeaponZoom(page, 'deagle', '58-deagle-weapon-zoom-after.png');
+    await captureWeaponZoom(page, 'ak47', '59-ak47-weapon-zoom-after.png');
+    await captureGunZoom(page, 'minigun', '60-minigun-gun-zoom-after.png');
+    await captureGunZoom(page, 'deagle', '61-deagle-gun-zoom-after.png');
+    await captureGunZoom(page, 'ak47', '62-ak47-gun-zoom-after.png');
+    await assertWeaponZoomMatchesBaseline(
+      page,
+      `proof-baselines/56-minigun-weapon-zoom-before.png`,
+      `${dir}/60-minigun-gun-zoom-after.png`,
+      'minigun gun',
+    );
+    await assertWeaponZoomMatchesBaseline(
+      page,
+      `proof-baselines/54-deagle-weapon-zoom-before.png`,
+      `${dir}/61-deagle-gun-zoom-after.png`,
+      'deagle gun',
+    );
+    await assertWeaponZoomMatchesBaseline(
+      page,
+      `proof-baselines/55-ak47-weapon-zoom-before.png`,
+      `${dir}/62-ak47-gun-zoom-after.png`,
+      'ak47 gun',
+    );
+
     await page.evaluate(() => window.__proof.resumeCameraFollow());
     await page.waitForTimeout(120);
 
@@ -698,6 +865,9 @@ async function main() {
       '46-enemy-guard-before.png',
       '47-enemy-flyer-before.png',
       '48-enemy-flyer-zoom-before.png',
+      '54-deagle-weapon-zoom-before.png',
+      '55-ak47-weapon-zoom-before.png',
+      '56-minigun-weapon-zoom-before.png',
     ];
     for (const name of baselineNames) {
       await copyFile(`${baselineDir}/${name}`, `${artifacts}/${name}`);
@@ -710,6 +880,12 @@ async function main() {
       '51-enemy-guard-after.png',
       '52-enemy-flyer-after.png',
       '53-enemy-flyer-zoom-after.png',
+      '57-minigun-weapon-zoom-after.png',
+      '58-deagle-weapon-zoom-after.png',
+      '59-ak47-weapon-zoom-after.png',
+      '60-minigun-gun-zoom-after.png',
+      '61-deagle-gun-zoom-after.png',
+      '62-ak47-gun-zoom-after.png',
     ];
     for (const name of afterNames) {
       await copyFile(`${dir}/${name}`, `${artifacts}/${name}`);

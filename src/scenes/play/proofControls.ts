@@ -9,6 +9,7 @@ import { ensureFlyerTexture } from '../../enemies/flyer';
 import {
   canvasCropZoomDataUrlAsync,
   spriteGameCrop,
+  unionGameCrop,
 } from '../../proofCanvasZoom';
 import { textureZoomDataUrl } from '../../proofTextureZoom';
 import { attachProofHook } from '../../proofHook';
@@ -217,6 +218,17 @@ teleportTo: (x) => {
         );
         return off.toDataURL('image/png');
       },
+      prepWeaponArtShot: () => {
+        scene.proofTeleport(640, null);
+        const cam = scene.cameras.main;
+        const scrollX = Phaser.Math.Clamp(
+          scene.player.x - GAME_WIDTH / 2,
+          0,
+          Math.max(0, scene.level.width - GAME_WIDTH),
+        );
+        cam.setScroll(scrollX, 0);
+        cam.stopFollow();
+      },
       prepPlayerSilhouetteShot: () => {
         scene.proofTeleport(400, null);
         const cam = scene.cameras.main;
@@ -227,6 +239,26 @@ teleportTo: (x) => {
         );
         cam.setScroll(scrollX, 0);
         cam.stopFollow();
+      },
+      playerViewportX: () =>
+        Math.floor(scene.player.x) - Math.floor(scene.cameras.main.scrollX),
+      prepFlatRunShot: (worldX = 720) => {
+        scene.proofTeleport(worldX, null);
+        const cam = scene.cameras.main;
+        cam.startFollow(scene.player, true, CAMERA_LERP_X, 0);
+        cam.scrollX = Math.floor(cam.scrollX);
+        cam.scrollY = Math.floor(cam.scrollY);
+      },
+      playerWeaponZoomPng8x: (): Promise<string | null> => {
+        const crop = unionGameCrop(scene, [scene.player, scene.gun]);
+        if (!crop) {
+          return Promise.resolve(null);
+        }
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
+      },
+      gunZoomPng8x: (): Promise<string | null> => {
+        const crop = spriteGameCrop(scene, scene.gun);
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
       playerZoomPng8x: (): Promise<string | null> => {
         const crop = spriteGameCrop(scene, scene.player);
