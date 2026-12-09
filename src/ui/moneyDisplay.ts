@@ -1,0 +1,56 @@
+import Phaser from 'phaser';
+import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../gameText';
+
+/** Pixel coin drawn in code; vertically aligned with 8px Silkscreen digits. */
+export const MONEY_COIN_SIZE = 7;
+export const MONEY_COIN_GAP = 2;
+
+export function moneyAmountText(amount: number): string {
+  return String(amount);
+}
+
+export function moneyRowWidth(scene: Phaser.Scene, amount: number): number {
+  return MONEY_COIN_SIZE + MONEY_COIN_GAP + gameTextWidth(scene, moneyAmountText(amount));
+}
+
+/** Draw a small gold coin with dark rim and highlight at integer coords. */
+export function drawCoinIcon(
+  gfx: Phaser.GameObjects.Graphics,
+  x: number,
+  y: number,
+  size = MONEY_COIN_SIZE,
+): void {
+  const cy = y + Math.floor((SILKSCREEN_SIZE - size) / 2);
+  const rim = 0x8a5c12;
+  const gold = 0xf2c14a;
+  const shine = 0xfff0a8;
+  gfx.fillStyle(rim, 1);
+  gfx.fillRect(x, cy + 1, size, size - 2);
+  gfx.fillRect(x + 1, cy, size - 2, size);
+  gfx.fillStyle(gold, 1);
+  gfx.fillRect(x + 1, cy + 1, size - 2, size - 2);
+  gfx.fillRect(x + 2, cy + 2, size - 4, size - 4);
+  gfx.fillStyle(shine, 1);
+  gfx.fillRect(x + 2, cy + 2, 2, 1);
+  gfx.fillRect(x + 2, cy + 2, 1, 2);
+}
+
+export type MoneyHudNodes = {
+  coinGfx: Phaser.GameObjects.Graphics;
+  amountText: Phaser.GameObjects.BitmapText;
+};
+
+export function layoutMoneyHudRight(
+  scene: Phaser.Scene,
+  rightX: number,
+  y: number,
+  amount: number,
+  color: number,
+  coinGfx: Phaser.GameObjects.Graphics,
+): Phaser.GameObjects.BitmapText {
+  const text = moneyAmountText(amount);
+  const rowW = moneyRowWidth(scene, amount);
+  const x = rightX - rowW;
+  drawCoinIcon(coinGfx, x, y);
+  return addGameText(scene, x + MONEY_COIN_SIZE + MONEY_COIN_GAP, y, text, color);
+}
