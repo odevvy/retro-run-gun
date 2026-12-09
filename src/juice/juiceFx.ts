@@ -9,6 +9,10 @@ type Shell = {
   life: number;
 };
 
+const SHELL_POOL = 28;
+const SHELL_W = 3;
+const SHELL_H = 2;
+
 /**
  * Muzzle flashes, casings, camera shake, and hit-stop. Shake offsets are
  * rounded each frame for pixel-perfect scroll.
@@ -19,6 +23,8 @@ export class JuiceFx {
   private shakeLeft = 0;
   private hitStopLeft = 0;
   private flashGfx!: Phaser.GameObjects.Graphics;
+  private muzzleTimer: Phaser.Time.TimerEvent | null = null;
+  private readonly shellPool: Phaser.GameObjects.Graphics[] = [];
   private shells: Shell[] = [];
 
   constructor(scene: Phaser.Scene) {
@@ -27,6 +33,14 @@ export class JuiceFx {
 
   create(): void {
     this.flashGfx = this.scene.add.graphics().setDepth(9).setVisible(false);
+    for (let i = 0; i < SHELL_POOL; i += 1) {
+      const gfx = this.scene.add.graphics().setDepth(7).setVisible(false);
+      gfx.fillStyle(0xd4a64a, 1);
+      gfx.fillRect(0, 0, SHELL_W, SHELL_H);
+      gfx.fillStyle(0xf0c14a, 1);
+      gfx.fillRect(1, 0, 1, 1);
+      this.shellPool.push(gfx);
+    }
   }
 
   get hitStopMs(): number {
@@ -50,7 +64,7 @@ export class JuiceFx {
       }
       shell.life -= delta;
       if (shell.life <= 0) {
-        shell.gfx.destroy();
+        this.releaseShell(shell);
         this.shells.splice(i, 1);
         continue;
       }
@@ -104,42 +118,42 @@ export class JuiceFx {
       g.fillStyle(0xffe14a, 1);
       g.fillRect(dir > 0 ? 0 : -size, -1, size, 2);
     }
-    this.scene.time.delayedCall(JUICE.muzzleMs, () => {
+    this.muzzleTimer?.remove(false);
+    this.muzzleTimer = this.scene.time.delayedCall(JUICE.muzzleMs, () => {
       g.setVisible(false);
       g.clear();
+      this.muzzleTimer = null;
     });
   }
 
   ejectShellUp(x: number, y: number, faceDir: number): void {
-    const gfx = this.scene.add.graphics().setDepth(7);
-    gfx.fillStyle(0xd4a64a, 1);
-    gfx.fillRect(0, 0, 3, 2);
-    gfx.fillStyle(0xf0c14a, 1);
-    gfx.fillRect(1, 0, 1, 1);
-    gfx.setPosition(x, y);
-    const spd = JUICE.shellSpeed;
-    this.shells.push({
-      gfx,
-      vx: faceDir * spd * (0.5 + Math.random() * 0.3),
-      vy: spd * (0.25 + Math.random() * 0.2),
-      life: JUICE.shellLifeMs,
-    });
+    this.spawnShell(x, y, faceDir * JUICE.shellSpeed * (0.5 + Math.random() * 0.3), JUICE.shellSpeed * (0.25 + Math.random() * 0.2));
   }
 
   ejectShell(x: number, y: number, dir: number): void {
-    const gfx = this.scene.add.graphics().setDepth(7);
-    gfx.fillStyle(0xd4a64a, 1);
-    gfx.fillRect(0, 0, 3, 2);
-    gfx.fillStyle(0xf0c14a, 1);
-    gfx.fillRect(1, 0, 1, 1);
+    this.spawnShell(
+      x,
+      y,
+      -dir * JUICE.shellSpeed * (0.6 + Math.random() * 0.4),
+      -JUICE.shellSpeed * (0.4 + Math.random() * 0.3),
+    );
+  }
+
+  private spawnShell(x: number, y: number, vx: number, vy: number): void {
+    const gfx = this.shellPool.pop();
+    if (!gfx) {
+      return;
+    }
     gfx.setPosition(x, y);
-    const spd = JUICE.shellSpeed;
-    this.shells.push({
-      gfx,
-      vx: -dir * spd * (0.6 + Math.random() * 0.4),
-      vy: -spd * (0.4 + Math.random() * 0.3),
-      life: JUICE.shellLifeMs,
-    });
+    gfx.setAlpha(1);
+    gfx.setVisible(true);
+    this.shells.push({ gfx, vx, vy, life: JUICE.shellLifeMs });
+  }
+
+  private releaseShell(shell: Shell): void {
+    shell.gfx.setVisible(false);
+    shell.gfx.setAlpha(1);
+    this.shellPool.push(shell.gfx);
   }
 
   /** Brief full-view white flash (credit continue, etc.). */

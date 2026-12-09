@@ -46,7 +46,7 @@ import { levelDef, type LevelTheme } from '../levels/catalog';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
 import { drawPixelText, pixelTextWidth } from '../pixelText';
 import { attachProofHook } from '../proofHook';
-import { registerWeaponChestTextures } from '../textures/weaponChestTextures';
+import { registerPlaceholderTextures } from '../textures/placeholderTextures';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
@@ -171,6 +171,10 @@ export class PlayScene extends Phaser.Scene {
   private hudState = '';
   private weaponId: WeaponId = 'deagle';
   private carry = new Map<WeaponId, WeaponAmmo>();
+  private ownedWeaponIds: WeaponId[] = ['deagle'];
+  private readonly impactPool: Phaser.GameObjects.Graphics[] = [];
+  private benchFrameDeltas: number[] = [];
+  private benchSampling = false;
   private reloading = false;
   private reloadLeft = 0;
   private nextShotAt = 0;
@@ -352,7 +356,30 @@ export class PlayScene extends Phaser.Scene {
       grantWeapon: (id) => {
         const stats = this.weaponStats(id);
         this.carry.set(id, ammoFromEffective(stats.magSize, stats.reserve));
+        this.syncOwnedWeapons();
         this.refreshHud();
+      },
+      startBenchFrameSample: () => {
+        this.benchFrameDeltas = [];
+        this.benchSampling = true;
+      },
+      stopBenchFrameSample: () => {
+        this.benchSampling = false;
+        const deltas = this.benchFrameDeltas;
+        this.benchFrameDeltas = [];
+        if (deltas.length === 0) {
+          return { frames: 0, avgMs: 0, worstMs: 0, avgFps: 0, worstFps: 0 };
+        }
+        const sum = deltas.reduce((a, b) => a + b, 0);
+        const avgMs = sum / deltas.length;
+        const worstMs = Math.max(...deltas);
+        return {
+          frames: deltas.length,
+          avgMs,
+          worstMs,
+          avgFps: 1000 / avgMs,
+          worstFps: 1000 / worstMs,
+        };
       },
       equipWeapon: (id) => {
         if (this.carry.has(id)) {
@@ -702,6 +729,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   update(time: number, delta: number): void {
+    if (this.benchSampling) {
+      this.benchFrameDeltas.push(delta);
+    }
     this.juice.update(delta);
     this.updateHomingLoot(time, delta);
     this.updateHealthPacks();
@@ -778,8 +808,12 @@ export class PlayScene extends Phaser.Scene {
     return effectiveWeapon(def, levelsFor(this.upgrades, id));
   }
 
+  private syncOwnedWeapons(): void {
+    this.ownedWeaponIds = WEAPON_ORDER.filter((id) => this.carry.has(id));
+  }
+
   private ownedWeapons(): WeaponId[] {
-    return WEAPON_ORDER.filter((id) => this.carry.has(id));
+    return this.ownedWeaponIds;
   }
 
   private upgradeRows(): { weaponId: WeaponId; kind: UpgradeKind }[] {
@@ -851,287 +885,9 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private createTextures(): void {
-    const g = this.make.graphics({ x: 0, y: 0 }, false);
-
-    // Player, 16×24. No dark silhouette outline — shirt/skin reach the edges.
-    g.fillStyle(0xf0c9a0);
-    g.fillRect(3, 1, 10, 8);
-    g.fillStyle(0x7ee0f2);
-    g.fillRect(8, 4, 4, 2);
-    g.fillStyle(0xe23d3d);
-    g.fillRect(2, 8, 12, 9);
-    g.fillRect(1, 10, 1, 6);
-    g.fillRect(14, 10, 1, 5);
-    g.fillStyle(0xf4f4f4);
-    g.fillRect(4, 12, 3, 2);
-    g.fillStyle(0x2a3142);
-    g.fillRect(4, 17, 3, 7);
-    g.fillRect(9, 17, 3, 7);
-    g.generateTexture('player', 16, 24);
-    g.clear();
-
-    // Aim-up pose: arms raised, visor still reads when flipX.
-    g.fillStyle(0xf0c9a0);
-    g.fillRect(3, 1, 10, 8);
-    g.fillStyle(0x7ee0f2);
-    g.fillRect(8, 4, 4, 2);
-    g.fillStyle(0xe23d3d);
-    g.fillRect(2, 8, 12, 9);
-    g.fillStyle(0xf4f4f4);
-    g.fillRect(4, 12, 3, 2);
-    g.fillStyle(0x2a3142);
-    g.fillRect(2, 5, 3, 7);
-    g.fillRect(11, 3, 3, 9);
-    g.fillRect(4, 17, 3, 7);
-    g.fillRect(9, 17, 3, 7);
-    g.generateTexture('player-aim-up', 16, 24);
-    g.clear();
-
-    // Grass cap. A darker right edge keeps neighboring tiles readable.
-    g.fillStyle(0x4d6b38);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0x8fce62);
-    g.fillRect(0, 0, 15, 4);
-    g.fillStyle(0x3a522c);
-    g.fillRect(15, 0, 1, 16);
-    g.fillStyle(0x3e5730);
-    g.fillRect(2, 8, 4, 3);
-    g.fillRect(9, 11, 3, 2);
-    g.generateTexture('grass', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x3a4a26);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0x31401f);
-    g.fillRect(0, 0, 16, 1);
-    g.fillStyle(0x5a4630);
-    g.fillRect(3, 5, 4, 2);
-    g.fillRect(10, 10, 3, 2);
-    g.generateTexture('dirt', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x8a5a32);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0xc48a4a);
-    g.fillRect(0, 2, 16, 3);
-    g.fillStyle(0x6b4424);
-    g.fillRect(0, 0, 16, 2);
-    g.fillRect(0, 8, 16, 1);
-    g.fillStyle(0x3a2414);
-    g.fillRect(4, 4, 2, 2);
-    g.fillRect(11, 11, 2, 2);
-    g.generateTexture('plank', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x12160e);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0x1c2414);
-    g.fillRect(2, 4, 3, 2);
-    g.fillRect(9, 10, 4, 2);
-    g.generateTexture('pit', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x1e3a22);
-    g.fillRect(6, 10, 36, 10);
-    g.fillRect(12, 4, 24, 8);
-    g.fillStyle(0x2f5a34);
-    g.fillRect(14, 6, 20, 4);
-    g.generateTexture('canopy', 48, 20);
-    g.clear();
-
-    g.fillStyle(0x4a3422);
-    g.fillRect(2, 0, 4, 48);
-    g.fillStyle(0x6b4a30);
-    g.fillRect(2, 0, 1, 48);
-    g.generateTexture('trunk', 8, 48);
-    g.clear();
-
-    g.fillStyle(0x7a5230);
-    g.fillRect(0, 2, 14, 10);
-    g.fillStyle(0xc49a55);
-    g.fillRect(0, 2, 14, 3);
-    g.fillStyle(0x3a2416);
-    g.fillRect(6, 2, 2, 10);
-    g.generateTexture('crate', 14, 12);
-    g.clear();
-
-    // Gate flag. Brown pole, green pennant, gold stripe. Our own marker.
-    g.fillStyle(0x6b4a30);
-    g.fillRect(1, 0, 2, 28);
-    g.fillStyle(0x2f6a38);
-    g.fillRect(3, 2, 9, 6);
-    g.fillStyle(0xd7c15a);
-    g.fillRect(3, 8, 7, 3);
-    g.generateTexture('flag', 14, 28);
-    g.clear();
-
-    // Pistol, facing right. A slide, a barrel, and a short grip.
-    g.fillStyle(0x2c3138);
-    g.fillRect(0, 1, PISTOL.gunW, 3);
-    g.fillStyle(0x8b929a);
-    g.fillRect(0, 0, PISTOL.gunW - 2, 2);
-    g.fillStyle(0x16181c);
-    g.fillRect(1, 4, 3, 2);
-    g.generateTexture(PISTOL.texture, PISTOL.gunW, PISTOL.gunH);
-    g.clear();
-
-    // Rifle, facing right. Wood stock, dark barrel, brass magazine.
-    g.fillStyle(0x6b4424);
-    g.fillRect(0, 2, 5, 3);
-    g.fillStyle(0x2c332c);
-    g.fillRect(4, 1, 8, 3);
-    g.fillStyle(0x141816);
-    g.fillRect(12, 1, 6, 2);
-    g.fillStyle(0xc4a05a);
-    g.fillRect(6, 4, 3, 2);
-    g.fillStyle(0x9aa09a);
-    g.fillRect(12, 0, 5, 1);
-    g.generateTexture('ak47', 18, 6);
-    g.clear();
-
-    const drawMinigun = (spin: boolean): void => {
-      g.fillStyle(0x8a6a28);
-      g.fillRect(0, 3, 5, 4);
-      g.fillStyle(0xd7c15a);
-      g.fillRect(1, 4, 3, 2);
-      g.fillStyle(0x3a4044);
-      g.fillRect(4, 1, 8, 6);
-      g.fillStyle(0x1c2024);
-      const shift = spin ? 1 : 0;
-      g.fillRect(12, 1 + shift, 8, 2);
-      g.fillRect(12, 5 - shift, 8, 2);
-      g.fillStyle(0x8d98a0);
-      g.fillRect(14, 2 + shift, 4, 1);
-    };
-    drawMinigun(false);
-    g.generateTexture('minigun', 20, 8);
-    g.clear();
-
-    registerWeaponChestTextures(this.textures);
-
-    g.fillStyle(0xf2c14a);
-    g.fillRect(0, 1, 6, 4);
-    g.fillStyle(0xd9a82e);
-    g.fillRect(1, 2, 4, 2);
-    g.fillStyle(0xfff3b0);
-    g.fillRect(2, 2, 2, 1);
-    g.generateTexture('coin', 6, 6);
-    g.clear();
-
-    g.fillStyle(0xe23d3d);
-    g.fillRect(1, 0, 2, 1);
-    g.fillRect(4, 0, 2, 1);
-    g.fillRect(0, 1, 7, 2);
-    g.fillRect(1, 3, 5, 1);
-    g.fillRect(2, 4, 3, 1);
-    g.fillRect(3, 5, 1, 1);
-    g.generateTexture('heart-drop', 7, 6);
-    g.clear();
-
-    g.fillStyle(0xffffff, 1);
-    g.fillRect(1, 0, 6, 8);
-    g.fillStyle(0xe23d3d, 1);
-    g.fillRect(2, 1, 4, 1);
-    g.fillRect(1, 2, 6, 3);
-    g.fillRect(2, 5, 4, 1);
-    g.fillRect(3, 6, 2, 1);
-    g.generateTexture('heart-pack', 8, 8);
-    g.clear();
-
-    g.fillStyle(0xf2d56b);
-    g.fillRect(0, 0, BULLET_W, BULLET_H);
-    g.generateTexture('bullet', BULLET_W, BULLET_H);
-    g.clear();
-
-    // Soldier, facing right. Olive kit, so it does not read as the player.
-    g.fillStyle(0x1c2214);
-    g.fillRect(2, 1, 12, 22);
-    g.fillStyle(0x3f4d22);
-    g.fillRect(2, 0, 12, 5);
-    g.fillStyle(0xc4a06a);
-    g.fillRect(5, 5, 7, 5);
-    g.fillStyle(0x14110c);
-    g.fillRect(9, 6, 2, 2);
-    g.fillStyle(0x7d9340);
-    g.fillRect(3, 10, 10, 7);
-    g.fillStyle(0x243018);
-    g.fillRect(11, 12, 5, 2);
-    g.fillStyle(0x2a2416);
-    g.fillRect(3, 16, 10, 2);
-    g.fillStyle(0x4a3b24);
-    g.fillRect(4, 18, 3, 4);
-    g.fillRect(9, 18, 3, 4);
-    g.fillStyle(0x14110e);
-    g.fillRect(3, 22, 4, 2);
-    g.fillRect(9, 22, 4, 2);
-    g.generateTexture('enemy', ENEMY_W, ENEMY_H);
-    g.clear();
-
-    // Level 2 yard — concrete, steel catwalks, dusk sky band on pits.
-    g.fillStyle(0x5a5e66);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0x7a8088);
-    g.fillRect(0, 0, 15, 4);
-    g.fillStyle(0x3a3e44);
-    g.fillRect(15, 0, 1, 16);
-    g.fillStyle(0x4a4e54);
-    g.fillRect(2, 9, 5, 2);
-    g.generateTexture('concrete-cap', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x424650);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0x383c44);
-    g.fillRect(0, 0, 16, 1);
-    g.fillStyle(0x6a5a48);
-    g.fillRect(4, 6, 3, 2);
-    g.generateTexture('concrete-fill', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x6a7078);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0x9aa4b0);
-    g.fillRect(0, 2, 16, 2);
-    g.fillStyle(0x3a4048);
-    g.fillRect(0, 0, 16, 2);
-    g.fillRect(0, 7, 16, 1);
-    g.fillStyle(0x2a3038);
-    g.fillRect(3, 4, 2, 2);
-    g.fillRect(11, 11, 2, 2);
-    g.generateTexture('catwalk', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x1a1420);
-    g.fillRect(0, 0, 16, 16);
-    g.fillStyle(0x3a2840);
-    g.fillRect(0, 0, 16, 3);
-    g.fillStyle(0x242018);
-    g.fillRect(3, 6, 4, 2);
-    g.generateTexture('pit-yard', 16, 16);
-    g.clear();
-
-    g.fillStyle(0x5a5a60);
-    g.fillRect(1, 0, 2, 28);
-    g.fillStyle(0xd74a32);
-    g.fillRect(3, 2, 9, 6);
-    g.fillStyle(0xf0c14a);
-    g.fillRect(3, 8, 7, 3);
-    g.generateTexture('flag-yard', 14, 28);
-    g.clear();
-
-    g.fillStyle(0x4a5868);
-    g.fillRect(8, 8, 36, 64);
-    g.fillStyle(0x6a7888);
-    g.fillRect(10, 10, 32, 12);
-    g.fillStyle(0x2a3440);
-    g.fillRect(14, 24, 24, 40);
-    g.fillStyle(0x3a4858);
-    g.fillRect(6, 72, 40, 8);
-    g.generateTexture('yard-silo', 52, 80);
-    g.clear();
-
-    g.destroy();
+    registerPlaceholderTextures(this);
   }
+
 
   private createBackdrop(): void {
     if (this.theme === 'jungle') {
@@ -1414,8 +1170,29 @@ export class PlayScene extends Phaser.Scene {
     this.sfx.play('wallHit');
   }
 
+  private acquireImpactGfx(): Phaser.GameObjects.Graphics {
+    const pooled = this.impactPool.pop();
+    if (pooled) {
+      pooled.clear();
+      pooled.setAlpha(1);
+      pooled.setScale(1);
+      pooled.setVisible(true);
+      return pooled;
+    }
+    return this.add.graphics().setDepth(8);
+  }
+
+  private releaseImpactGfx(puff: Phaser.GameObjects.Graphics): void {
+    puff.setVisible(false);
+    if (this.impactPool.length < 24) {
+      this.impactPool.push(puff);
+    } else {
+      puff.destroy();
+    }
+  }
+
   private spawnImpact(x: number, y: number): void {
-    const puff = this.add.graphics().setDepth(8).setPosition(x, y);
+    const puff = this.acquireImpactGfx().setPosition(x, y);
     puff.fillStyle(0xffffff, 1);
     puff.fillRect(-3, -3, 6, 6);
     puff.fillStyle(0xf4d35e, 1);
@@ -1429,7 +1206,7 @@ export class PlayScene extends Phaser.Scene {
       duration: 90,
       ease: 'Quad.easeOut',
       onComplete: () => {
-        puff.destroy();
+        this.releaseImpactGfx(puff);
       },
     });
   }
@@ -1975,6 +1752,7 @@ export class PlayScene extends Phaser.Scene {
     this.carry = new Map([
       ['deagle', ammoFromEffective(PISTOL.magSize, PISTOL.reserve)],
     ]);
+    this.syncOwnedWeapons();
     this.reloading = false;
     this.reloadLeft = 0;
     this.nextShotAt = 0;

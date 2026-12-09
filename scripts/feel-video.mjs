@@ -94,15 +94,16 @@ async function main() {
     await page.waitForFunction(() => '__proof' in window);
     await page.click('canvas');
 
-    await page.evaluate(() => window.__proof.teleportTo(960));
-    await page.keyboard.down('ArrowLeft');
-    await page.waitForTimeout(2000);
-    await page.keyboard.up('ArrowLeft');
-
-    await page.evaluate(() => window.__proof.teleportTo(2144));
-    await page.keyboard.down('ArrowLeft');
-    await page.waitForTimeout(2400);
-    await page.keyboard.up('ArrowLeft');
+    await page.evaluate(() => {
+      window.__proof.teleportTo(2520);
+      window.__proof.grantWeapon('minigun');
+      window.__proof.equipWeapon('minigun');
+    });
+    await page.keyboard.down('ArrowRight');
+    await page.keyboard.down('KeyL');
+    await page.waitForTimeout(9000);
+    await page.keyboard.up('KeyL');
+    await page.keyboard.up('ArrowRight');
     await page.waitForTimeout(400);
   } finally {
     const video = page.video();
@@ -115,9 +116,9 @@ async function main() {
     }
     if (video) {
       const raw = await video.path();
-      const dest = join(outDir, 'enemy-chase-flat-and-stairs.webm');
+      const dest = join(outDir, 'level2-minigun-stress.webm');
       await rename(raw, dest);
-      const artifactPath = join(artifacts, 'enemy-chase-flat-and-stairs.webm');
+      const artifactPath = join(artifacts, 'level2-minigun-stress.webm');
       await copyFile(dest, artifactPath);
       console.log(dest);
       console.log(artifactPath);
