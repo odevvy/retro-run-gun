@@ -12,7 +12,7 @@ const TITLE_LINE_1 = 'BOBAAS BOB SE';
 const TITLE_LINE_2 = 'SKIET SKOUSPEL';
 const PROMPT_LABEL = 'DRUK ENTER';
 const TITLE_FONT_SIZE = SILKSCREEN_SIZE * 2;
-const HERO_SCALE = 4;
+const HERO_SCALE = 2;
 const RUNNER_SCALE = 3;
 /** Grass top row in level 1 jungle screens. */
 const GROUND_Y = 184;
@@ -43,7 +43,8 @@ export class TitleScene extends Phaser.Scene {
     this.parallax = this.add.container(0, 0).setDepth(0);
     this.buildParallaxStrip();
 
-    this.hero = this.add.container(Math.floor(GAME_WIDTH / 2), GROUND_Y).setDepth(5);
+    const heroCenterY = GROUND_Y - 12 * HERO_SCALE;
+    this.hero = this.add.container(Math.floor(GAME_WIDTH / 2), heroCenterY).setDepth(5);
     this.buildHero();
 
     for (let i = 0; i < 4; i += 1) {
@@ -114,7 +115,8 @@ export class TitleScene extends Phaser.Scene {
     this.parallax.x = -Math.floor(this.scroll);
 
     this.heroBobPhase += delta;
-    this.hero.y = GROUND_Y + Math.sin(this.heroBobPhase / 420) * 2;
+    const heroCenterY = GROUND_Y - 12 * HERO_SCALE;
+    this.hero.y = heroCenterY + Math.sin(this.heroBobPhase / 420) * 2;
 
     const runnerSpeed = ENEMY_SPEED * 0.85;
     for (const runner of this.runners) {
@@ -153,9 +155,12 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private buildHero(): void {
-    const body = this.add.sprite(0, 0, 'player').setScale(HERO_SCALE).setOrigin(0.5, 1);
-    const gun = this.add.image(0, 0, 'gun').setScale(HERO_SCALE).setOrigin(0, 0.5);
-    gun.setPosition(9 * HERO_SCALE, (-12 + 2) * HERO_SCALE);
+    const s = HERO_SCALE;
+    const body = this.add.sprite(0, 0, 'player').setScale(s);
+    const gun = this.add
+      .image(s * 9, s * 2, 'gun')
+      .setScale(s)
+      .setOrigin(0.5, 0.5);
     this.hero.add([body, gun]);
   }
 

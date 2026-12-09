@@ -3,6 +3,13 @@ import Phaser from 'phaser';
 import { GAME_WIDTH } from '../../constants';
 import { addGameText, gameTextWidth } from '../../gameText';
 import {
+  drawCoinIcon,
+  MONEY_COIN_GAP,
+  MONEY_COIN_SIZE,
+  moneyAmountText,
+  moneyRowWidth,
+} from '../../ui/moneyDisplay';
+import {
   effectiveWeapon,
   levelsFor,
   MAX_UPGRADE_LEVEL,
@@ -58,15 +65,12 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
       0x8fce62,
     ),
   );
-  const money = `$${scene.money}`;
+  const moneyText = moneyAmountText(scene.money);
+  const moneyRowW = moneyRowWidth(scene, scene.money);
+  const moneyRowX = panelX + panelW - 6 - moneyRowW;
+  drawCoinIcon(g, moneyRowX, panelY + 6);
   scene.menuLabels.add(
-    addGameText(
-      scene,
-      panelX + panelW - 6 - gameTextWidth(scene, money),
-      panelY + 6,
-      money,
-      0xf2c14a,
-    ),
+    addGameText(scene, moneyRowX + MONEY_COIN_SIZE + MONEY_COIN_GAP, panelY + 6, moneyText, 0xf2c14a),
   );
 
   const rows = upgradeMenuRows(scene);

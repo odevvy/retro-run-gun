@@ -61,7 +61,7 @@ for (const glyph of glyphs) {
     height: lineH,
     xoffset: 0,
     yoffset: 0,
-    xadvance: cellW,
+    xadvance: glyph.w,
   });
   cursorX += cellW;
 }

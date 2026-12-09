@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { GAME_WIDTH, MAX_HEALTH } from '../../constants';
 import { addGameText, gameTextWidth } from '../../gameText';
+import { layoutMoneyHudRight } from '../../ui/moneyDisplay';
 import { weaponById } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
 import { playAmmoLabel } from './playWeaponStats';
@@ -32,12 +33,11 @@ export function refreshPlayHud(scene: PlayScene): void {
   const spinning =
     def.spinMs > 0 && scene.fireHeld && scene.spinMs < def.spinMs;
   const label = playAmmoLabel(scene.weaponId, scene.carry, scene.upgrades);
-  const moneyLabel = `$${scene.money}`;
   const heartBlink =
     scene.heartsFlashLeft > 0 ? Math.floor(scene.time.now / 80) % 2 : 0;
   const creditsBlink =
     scene.creditsFlashLeft > 0 ? Math.floor(scene.time.now / 80) % 2 : 0;
-  const state = `${label}|${moneyLabel}|${scene.reloading ? 1 : 0}|${spinning ? 1 : 0}|${scene.health}|${scene.score}|${scene.muteHud}|${heartBlink}|${scene.levelIndex}|${scene.credits}|${creditsBlink}`;
+  const state = `${label}|${scene.money}|${scene.reloading ? 1 : 0}|${spinning ? 1 : 0}|${scene.health}|${scene.score}|${scene.muteHud}|${heartBlink}|${scene.levelIndex}|${scene.credits}|${creditsBlink}`;
   if (state === scene.hudState) {
     return;
   }
@@ -58,7 +58,9 @@ export function refreshPlayHud(scene: PlayScene): void {
   }
   const scoreLabel = `SCORE ${scene.score}`;
   pushLabel(scoreLabel, GAME_WIDTH - 6 - gameTextWidth(scene, scoreLabel), 6, 0xf4f4f4);
-  pushLabel(moneyLabel, GAME_WIDTH - 6 - gameTextWidth(scene, moneyLabel), 16, 0xf2c14a);
+  scene.hudLabels.add(
+    layoutMoneyHudRight(scene, GAME_WIDTH - 6, 16, scene.money, 0xf2c14a, scene.hud),
+  );
   if (scene.reloading) {
     pushLabel('RELOADING', 6, 14, 0xf0c14a);
   } else if (spinning) {
