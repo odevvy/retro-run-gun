@@ -874,6 +874,27 @@ async function main() {
       throw new Error(pageErrors.join('\n'));
     }
 
+    const titleBrowser = await launchBrowser();
+    try {
+      const pageTitle = await titleBrowser.newPage({ viewport: { width: 1152, height: 648 } });
+      await pageTitle.goto(`${base}/?proof=1&proofTitle=1`, { waitUntil: 'networkidle' });
+      await pageTitle.waitForFunction(
+        () => window.__proofTitle && window.__proofTitle.active() === true,
+        { timeout: 8000 },
+      );
+      await shot(pageTitle, '00-title-screen.png');
+      await pageTitle.keyboard.press('Enter');
+      await pageTitle.waitForFunction(
+        () =>
+          '__proof' in window &&
+          typeof window.__proof.teleportTo === 'function',
+        { timeout: 12000 },
+      );
+      console.log('title enter -> level 1 play ok');
+    } finally {
+      await titleBrowser.close();
+    }
+
     const artifacts = '/opt/cursor/artifacts';
     await mkdir(artifacts, { recursive: true });
   const baselineDir = 'proof-baselines';
@@ -893,6 +914,7 @@ async function main() {
       await copyFile(`${baselineDir}/${name}`, `${artifacts}/${name}`);
     }
     const afterNames = [
+      '00-title-screen.png',
       '42-player-outline-after.png',
       '43-player-outline-zoom-after.png',
       '49-enemy-soldier-after.png',
