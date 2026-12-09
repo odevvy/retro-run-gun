@@ -6,6 +6,10 @@ import { levelDef } from '../../levels/catalog';
 import { ammoFromEffective } from '../../weapons';
 import { soldierInAir, resetSoldierNavMetrics } from '../../enemies/soldierNav';
 import { ensureFlyerTexture } from '../../enemies/flyer';
+import {
+  canvasCropZoomDataUrlAsync,
+  spriteGameCrop,
+} from '../../proofCanvasZoom';
 import { textureZoomDataUrl } from '../../proofTextureZoom';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
@@ -224,8 +228,28 @@ teleportTo: (x) => {
         cam.setScroll(scrollX, 0);
         cam.stopFollow();
       },
-      playerZoomPng8x: (): string | null => textureZoomDataUrl(scene.textures, 'player', 8),
-      soldierTextureZoomPng8x: (): string | null => textureZoomDataUrl(scene.textures, 'enemy', 8),
+      playerZoomPng8x: (): Promise<string | null> => {
+        const crop = spriteGameCrop(scene, scene.player);
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
+      },
+      soldierTextureZoomPng8x: (): Promise<string | null> => {
+        let soldier: Phaser.Physics.Arcade.Sprite | null = null;
+        for (const child of scene.enemies.getChildren()) {
+          if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+            continue;
+          }
+          if (child.getData('dying') === true) {
+            continue;
+          }
+          soldier = child;
+          break;
+        }
+        if (!soldier) {
+          return Promise.resolve(null);
+        }
+        const crop = spriteGameCrop(scene, soldier);
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
+      },
       flyerTextureZoomPng8x: (): string | null => {
         ensureFlyerTexture(scene);
         return textureZoomDataUrl(scene.textures, 'flyer', 8);

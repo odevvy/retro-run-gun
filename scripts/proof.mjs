@@ -95,7 +95,12 @@ async function playerZoomShot(page, name) {
 }
 
 async function textureHookZoomShot(page, hook, name) {
-  const dataUrl = await page.evaluate((h) => window.__proof[h](), hook);
+  const dataUrl = await page.evaluate(async (h) => {
+    await new Promise((resolve) => {
+      requestAnimationFrame(() => requestAnimationFrame(resolve));
+    });
+    return window.__proof[h]();
+  }, hook);
   if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
     throw new Error(`${hook} did not return a PNG`);
   }
@@ -137,67 +142,8 @@ async function assertZoomHasVisibleInk(page, pngPath) {
   console.log(`zoom ink ok (${pngPath}, sum ${bright})`);
 }
 
-/** Fail if opaque edge pixels still read as the old black silhouette (rgb all below 48). */
-async function assertPlayerZoomNoBlackOutline(page, pngPath) {
-  const b64 = (await readFile(pngPath)).toString('base64');
-  const result = await page.evaluate(async (data) => {
-    const blob = await fetch(`data:image/png;base64,${data}`).then((r) => r.blob());
-    const bitmap = await createImageBitmap(blob);
-    const canvas = document.createElement('canvas');
-    canvas.width = bitmap.width;
-    canvas.height = bitmap.height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) {
-      return { ok: false, reason: 'no 2d context' };
-    }
-    ctx.drawImage(bitmap, 0, 0);
-    const { data: px, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    let minX = width;
-    let maxX = 0;
-    let minY = height;
-    let maxY = 0;
-    for (let y = 0; y < height; y += 1) {
-      for (let x = 0; x < width; x += 1) {
-        const i = (y * width + x) * 4;
-        if (px[i + 3] < 128) {
-          continue;
-        }
-        minX = Math.min(minX, x);
-        maxX = Math.max(maxX, x);
-        minY = Math.min(minY, y);
-        maxY = Math.max(maxY, y);
-      }
-    }
-    let darkEdge = 0;
-    for (let y = minY; y <= maxY; y += 1) {
-      for (let x = minX; x <= maxX; x += 1) {
-        if (x !== minX && x !== maxX && y !== minY && y !== maxY) {
-          continue;
-        }
-        const i = (y * width + x) * 4;
-        if (px[i + 3] < 128) {
-          continue;
-        }
-        const r = px[i];
-        const g = px[i + 1];
-        const b = px[i + 2];
-        // Old player art used 0x1b1f2a as an outer silhouette; boots use a different dark.
-        if (r >= 20 && r <= 35 && g >= 24 && g <= 38 && b >= 35 && b <= 50) {
-          darkEdge += 1;
-        }
-      }
-    }
-    return { ok: darkEdge === 0, darkEdge };
-  }, b64);
-  if (!result.ok) {
-    throw new Error(
-      `player zoom still has ${result.darkEdge} dark outline pixel(s) on opaque edges (${pngPath})`,
-    );
-  }
-  console.log(`player outline check ok (${pngPath})`);
-}
-
-async function assertSoldierZoomNoBlackOutline(page, pngPath) {
+/** Fail when opaque silhouette boundary pixels (against background) are near-black. */
+async function assertRenderedZoomNoNearBlackRim(page, pngPath, label) {
   const b64 = (await readFile(pngPath)).toString('base64');
   const result = await page.evaluate(async (data) => {
     const blob = await fetch(`data:image/png;base64,${data}`).then((r) => r.blob());
@@ -211,26 +157,48 @@ async function assertSoldierZoomNoBlackOutline(page, pngPath) {
     }
     ctx.drawImage(bitmap, 0, 0);
     const { data: px, width, height } = ctx.getImageData(0, 0, canvas.width, canvas.height);
-    let dark = 0;
-    for (let i = 0; i < px.length; i += 4) {
-      if (px[i + 3] < 128) {
-        continue;
-      }
-      const r = px[i];
-      const g = px[i + 1];
-      const b = px[i + 2];
-      if (r >= 24 && r <= 32 && g >= 30 && g <= 38 && b >= 18 && b <= 26) {
-        dark += 1;
+    const opaque = (x, y) => px[(y * width + x) * 4 + 3] >= 128;
+    let darkEdge = 0;
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        if (!opaque(x, y)) {
+          continue;
+        }
+        let touchesBg = false;
+        for (const [dx, dy] of [
+          [0, 1],
+          [0, -1],
+          [1, 0],
+          [-1, 0],
+        ]) {
+          const nx = x + dx;
+          const ny = y + dy;
+          if (nx < 0 || nx >= width || ny < 0 || ny >= height || !opaque(nx, ny)) {
+            touchesBg = true;
+            break;
+          }
+        }
+        if (!touchesBg) {
+          continue;
+        }
+        const i = (y * width + x) * 4;
+        const r = px[i];
+        const g = px[i + 1];
+        const b = px[i + 2];
+        const lum = Math.max(r, g, b);
+        if (lum < 0x30) {
+          darkEdge += 1;
+        }
       }
     }
-    return { ok: dark === 0, darkEdge: dark };
+    return { ok: darkEdge === 0, darkEdge };
   }, b64);
   if (!result.ok) {
     throw new Error(
-      `soldier zoom still has ${result.darkEdge} old silhouette pixel(s) (${pngPath})`,
+      `${label} rendered zoom has ${result.darkEdge} near-black rim pixel(s) on the silhouette (${pngPath})`,
     );
   }
-  console.log(`soldier outline check ok (${pngPath})`);
+  console.log(`${label} rendered rim check ok (${pngPath})`);
 }
 
 const FLAT_CHASE_X = {
@@ -395,7 +363,11 @@ async function main() {
     await shot(page, '42-player-outline-after.png');
     await playerZoomShot(page, '43-player-outline-zoom-after.png');
     await assertZoomHasVisibleInk(page, `${dir}/43-player-outline-zoom-after.png`);
-    await assertPlayerZoomNoBlackOutline(page, `${dir}/43-player-outline-zoom-after.png`);
+    await assertRenderedZoomNoNearBlackRim(
+      page,
+      `${dir}/43-player-outline-zoom-after.png`,
+      'player',
+    );
     await page.evaluate(() => window.__proof.resumeCameraFollow());
     await page.waitForTimeout(120);
 
@@ -404,7 +376,11 @@ async function main() {
     await shot(page, '49-enemy-soldier-after.png');
     await textureHookZoomShot(page, 'soldierTextureZoomPng8x', '50-enemy-soldier-zoom-after.png');
     await assertZoomHasVisibleInk(page, `${dir}/50-enemy-soldier-zoom-after.png`);
-    await assertSoldierZoomNoBlackOutline(page, `${dir}/50-enemy-soldier-zoom-after.png`);
+    await assertRenderedZoomNoNearBlackRim(
+      page,
+      `${dir}/50-enemy-soldier-zoom-after.png`,
+      'soldier',
+    );
 
     await page.evaluate(() => window.__proof.prepGuardArtShot());
     await page.waitForTimeout(800);

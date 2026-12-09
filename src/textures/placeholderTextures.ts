@@ -1,5 +1,6 @@
 import type Phaser from 'phaser';
 import { weaponById } from '../weapons';
+import { solidifyGameplaySpriteTextures } from './solidifyTextureAlpha';
 import { registerWeaponChestTextures } from './weaponChestTextures';
 
 const PISTOL = weaponById('deagle');
@@ -124,12 +125,12 @@ export function registerPlaceholderTextures(scene: Phaser.Scene): void {
   g.generateTexture('flag', 14, 28);
   g.clear();
 
-  // Pistol, facing right. A slide, a barrel, and a short grip.
-  g.fillStyle(0x2c3138);
+  // Pistol, facing right. Mid-tones only on exterior pixels (gun draws beside player in-world).
+  g.fillStyle(0x5a626c);
   g.fillRect(0, 1, PISTOL.gunW, 3);
   g.fillStyle(0x8b929a);
   g.fillRect(0, 0, PISTOL.gunW - 2, 2);
-  g.fillStyle(0x16181c);
+  g.fillStyle(0x4a525c);
   g.fillRect(1, 4, 3, 2);
   g.generateTexture(PISTOL.texture, PISTOL.gunW, PISTOL.gunH);
   g.clear();
@@ -287,4 +288,5 @@ export function registerPlaceholderTextures(scene: Phaser.Scene): void {
   g.clear();
 
   g.destroy();
+  solidifyGameplaySpriteTextures(scene);
 }

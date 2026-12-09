@@ -12,14 +12,18 @@ const config = {
   width: GAME_WIDTH,
   height: GAME_HEIGHT,
   backgroundColor: '#6f93a4',
-  pixelArt: true,
-  roundPixels: true,
-  antialias: false,
+  render: {
+    pixelArt: true,
+    roundPixels: true,
+    antialias: false,
+    premultipliedAlpha: false,
+  },
   scale: {
     mode: Phaser.Scale.FIT,
     autoCenter: Phaser.Scale.CENTER_BOTH,
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
+    autoRound: true,
   },
   physics: {
     default: 'arcade',

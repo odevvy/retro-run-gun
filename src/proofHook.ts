@@ -49,9 +49,10 @@ export type ProofControls = {
   chestZoomPng8x(): string | null;
   /** Stand on flat ground for a clear player silhouette screenshot. */
   prepPlayerSilhouetteShot(): void;
-  /** 8× nearest-neighbor crop of the player sprite from the game canvas. */
-  playerZoomPng8x(): string | null;
-  soldierTextureZoomPng8x(): string | null;
+  /** 8× nearest-neighbor crop of the rendered player from the game canvas. */
+  playerZoomPng8x(): Promise<string | null>;
+  /** 8× nearest-neighbor crop of a rendered soldier from the game canvas. */
+  soldierTextureZoomPng8x(): Promise<string | null>;
   flyerTextureZoomPng8x(): string | null;
   prepSoldierArtShot(): void;
   prepGuardArtShot(): void;
