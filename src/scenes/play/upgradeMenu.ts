@@ -1,7 +1,7 @@
 // @ts-nocheck
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../../constants';
-import { drawPixelText, pixelTextWidth } from '../../pixelText';
+import { addGameText, gameTextWidth } from '../../gameText';
 import {
   effectiveWeapon,
   levelsFor,
@@ -32,11 +32,13 @@ export function upgradeMenuRows(
 
 export function createPlayUpgradeMenu(scene: PlayScene): void {
   scene.menuGfx = scene.add.graphics().setScrollFactor(0).setDepth(28).setVisible(false);
+  scene.menuLabels = scene.add.container(0, 0).setScrollFactor(0).setDepth(29).setVisible(false);
 }
 
 export function drawPlayUpgradeMenu(scene: PlayScene): void {
   const g = scene.menuGfx;
   g.clear();
+  scene.menuLabels.removeAll(true);
   const panelX = 16;
   const panelY = 36;
   const panelW = GAME_WIDTH - 32;
@@ -47,15 +49,25 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
   g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
 
   const title = 'UPGRADES';
-  drawPixelText(
-    g,
-    title,
-    Math.round((GAME_WIDTH - pixelTextWidth(title)) / 2),
-    panelY + 6,
-    0x8fce62,
+  scene.menuLabels.add(
+    addGameText(
+      scene,
+      Math.round((GAME_WIDTH - gameTextWidth(scene, title)) / 2),
+      panelY + 6,
+      title,
+      0x8fce62,
+    ),
   );
   const money = `$${scene.money}`;
-  drawPixelText(g, money, panelX + panelW - 6 - pixelTextWidth(money), panelY + 6, 0xf2c14a);
+  scene.menuLabels.add(
+    addGameText(
+      scene,
+      panelX + panelW - 6 - gameTextWidth(scene, money),
+      panelY + 6,
+      money,
+      0xf2c14a,
+    ),
+  );
 
   const rows = upgradeMenuRows(scene);
   let y = panelY + 22;
@@ -79,7 +91,9 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
       g.fillStyle(0x2a3142, 1);
       g.fillRect(panelX + 4, y - 1, panelW - 8, 11);
     }
-    drawPixelText(g, picked ? `> ${line}` : `  ${line}`, panelX + 8, y, color);
+    scene.menuLabels.add(
+      addGameText(scene, panelX + 8, y, picked ? `> ${line}` : `  ${line}`, color),
+    );
     y += 12;
     if (y > panelY + panelH - 18) {
       break;
@@ -87,12 +101,14 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
   }
 
   const hint = 'W/S  J BUY  TAB/U CLOSE';
-  drawPixelText(
-    g,
-    hint,
-    Math.round((GAME_WIDTH - pixelTextWidth(hint)) / 2),
-    panelY + panelH - 12,
-    0x8aa0b5,
+  scene.menuLabels.add(
+    addGameText(
+      scene,
+      Math.round((GAME_WIDTH - gameTextWidth(scene, hint)) / 2),
+      panelY + panelH - 12,
+      hint,
+      0x8aa0b5,
+    ),
   );
 }
 
@@ -106,11 +122,14 @@ export function togglePlayUpgradeMenu(scene: PlayScene): void {
     scene.physics.pause();
     scene.time.timeScale = 0;
     scene.menuGfx.setVisible(true);
+    scene.menuLabels.setVisible(true);
     drawPlayUpgradeMenu(scene);
     scene.sfx.play('shopOpen');
     return;
   }
   scene.menuGfx.setVisible(false);
+  scene.menuLabels.setVisible(false);
+  scene.menuLabels.removeAll(true);
   scene.menuGfx.clear();
   scene.time.timeScale = 1;
   scene.physics.resume();

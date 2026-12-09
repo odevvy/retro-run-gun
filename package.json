@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite",
+    "font": "node scripts/generate-silkscreen-bitmap.mjs",
     "build": "tsc --noEmit && vite build",
     "preview": "vite preview",
     "proof": "node scripts/proof.mjs",
@@ -16,6 +17,7 @@
     "phaser": "3.90.0"
   },
   "devDependencies": {
+    "canvas": "^3.2.4",
     "playwright": "^1.65.2",
     "typescript": "~5.9.3",
     "vite": "^8.4.2"

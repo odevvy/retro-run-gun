@@ -218,6 +218,23 @@ teleportTo: (x) => {
         );
         return off.toDataURL('image/png');
       },
+      prepHudReadabilityShot: () => {
+        scene.proofTeleport(240, null);
+        scene.money = 1250;
+        scene.score = 9876;
+        scene.refreshHud();
+        const cam = scene.cameras.main;
+        cam.setScroll(0, 0);
+        cam.stopFollow();
+      },
+      hudMoneyZoomPng8x: (): Promise<string | null> => {
+        const crop = { x: 268, y: 14, w: 112, h: 14 };
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
+      },
+      hudScoreZoomPng8x: (): Promise<string | null> => {
+        const crop = { x: 238, y: 4, w: 142, h: 14 };
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
+      },
       prepWeaponArtShot: () => {
         scene.proofTeleport(640, null);
         const cam = scene.cameras.main;

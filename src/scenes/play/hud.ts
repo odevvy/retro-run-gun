@@ -1,6 +1,6 @@
 // @ts-nocheck
 import { GAME_WIDTH, MAX_HEALTH } from '../../constants';
-import { drawPixelText, pixelTextWidth } from '../../pixelText';
+import { addGameText, gameTextWidth } from '../../gameText';
 import { weaponById } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
 import { playAmmoLabel } from './playWeaponStats';
@@ -43,43 +43,37 @@ export function refreshPlayHud(scene: PlayScene): void {
   }
   scene.hudState = state;
   scene.hud.clear();
-  drawPixelText(scene.hud, label, 6, 6, 0xf4f4f4);
-  const heartsX = 8 + pixelTextWidth(label);
+  scene.hudLabels.removeAll(true);
+
+  const pushLabel = (text: string, x: number, y: number, color: number) => {
+    const node = addGameText(scene, x, y, text, color);
+    scene.hudLabels.add(node);
+  };
+
+  pushLabel(label, 6, 6, 0xf4f4f4);
+  const heartsX = 8 + gameTextWidth(scene, label);
   const heartFlash = heartBlink === 1;
   for (let i = 0; i < MAX_HEALTH; i += 1) {
     drawHeart(scene.hud, heartsX + i * 9, 5, i < scene.health, heartFlash);
   }
   const scoreLabel = `SCORE ${scene.score}`;
-  drawPixelText(
-    scene.hud,
-    scoreLabel,
-    GAME_WIDTH - 6 - pixelTextWidth(scoreLabel),
-    6,
-    0xf4f4f4,
-  );
-  drawPixelText(
-    scene.hud,
-    moneyLabel,
-    GAME_WIDTH - 6 - pixelTextWidth(moneyLabel),
-    16,
-    0xf2c14a,
-  );
+  pushLabel(scoreLabel, GAME_WIDTH - 6 - gameTextWidth(scene, scoreLabel), 6, 0xf4f4f4);
+  pushLabel(moneyLabel, GAME_WIDTH - 6 - gameTextWidth(scene, moneyLabel), 16, 0xf2c14a);
   if (scene.reloading) {
-    drawPixelText(scene.hud, 'RELOADING', 6, 14, 0xf0c14a);
+    pushLabel('RELOADING', 6, 14, 0xf0c14a);
   } else if (spinning) {
-    drawPixelText(scene.hud, 'SPIN', 6, 14, 0xf0c14a);
+    pushLabel('SPIN', 6, 14, 0xf0c14a);
   }
   if (scene.levelIndex >= 2) {
     const creditsLabel = `CREDITS ${scene.credits}`;
     const creditsColor = creditsBlink === 1 ? 0xffffff : 0x7ee0f2;
-    drawPixelText(scene.hud, creditsLabel, 6, 26, creditsColor);
+    pushLabel(creditsLabel, 6, 26, creditsColor);
   }
   if (scene.muteHud.length > 0) {
     const muteY = scene.levelIndex >= 2 ? 36 : 26;
-    drawPixelText(
-      scene.hud,
+    pushLabel(
       scene.muteHud,
-      GAME_WIDTH - 6 - pixelTextWidth(scene.muteHud),
+      GAME_WIDTH - 6 - gameTextWidth(scene, scene.muteHud),
       muteY,
       0x8aa0b5,
     );
