@@ -63,6 +63,14 @@ export type ProofControls = {
   prepFlatChaseProbe(x: number): void;
   /** Place the player beyond the spot so soldiers chase through it. */
   prepRegressionStuckSpot(x: number): void;
+  startBenchFrameSample(): void;
+  stopBenchFrameSample(): {
+    frames: number;
+    avgMs: number;
+    worstMs: number;
+    avgFps: number;
+    worstFps: number;
+  };
 };
 
 export type FrozenEnemyReport = {
