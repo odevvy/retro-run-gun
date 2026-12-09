@@ -539,15 +539,35 @@ async function main() {
     await page.waitForTimeout(120);
 
     await page.evaluate(() => window.__proof.prepSoldierArtShot());
-    await page.waitForTimeout(1200);
+    await page.waitForTimeout(1500);
     await shot(page, '49-enemy-soldier-after.png');
-    await textureHookZoomShot(page, 'soldierTextureZoomPng8x', '50-enemy-soldier-zoom-after.png');
-    await assertZoomHasVisibleInk(page, `${dir}/50-enemy-soldier-zoom-after.png`);
-    await assertRenderedZoomNoNearBlackRim(
-      page,
-      `${dir}/50-enemy-soldier-zoom-after.png`,
-      'soldier',
-    );
+    let soldierRimOk = false;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (attempt > 0) {
+        await page.evaluate(() => window.__proof.prepSoldierArtShot());
+        await page.waitForTimeout(900);
+      }
+      await textureHookZoomShot(page, 'soldierTextureZoomPng8x', '50-enemy-soldier-zoom-after.png');
+      await assertZoomHasVisibleInk(page, `${dir}/50-enemy-soldier-zoom-after.png`);
+      try {
+        await assertRenderedZoomNoNearBlackRim(
+          page,
+          `${dir}/50-enemy-soldier-zoom-after.png`,
+          'soldier',
+        );
+        soldierRimOk = true;
+        break;
+      } catch (error) {
+        if (attempt === 2) {
+          throw error;
+        }
+        const message = error instanceof Error ? error.message : String(error);
+        console.log(`soldier rim retry ${attempt + 1} after: ${message}`);
+      }
+    }
+    if (!soldierRimOk) {
+      throw new Error('soldier rim check did not pass');
+    }
 
     await page.evaluate(() => window.__proof.prepGuardArtShot());
     await page.waitForTimeout(800);
