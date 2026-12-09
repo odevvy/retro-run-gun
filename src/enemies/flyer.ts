@@ -1,4 +1,5 @@
 import Phaser from 'phaser';
+import { solidifyTextureAlpha } from '../textures/solidifyTextureAlpha';
 import { FLYER_CRUISE_SPEED, FLYER_DIVE_SPEED, FLYER_RISE_SPEED } from '../tuning';
 import type { FlyerTrigger } from '../levels/types';
 
@@ -224,4 +225,5 @@ export function ensureFlyerTexture(scene: Phaser.Scene): void {
   g.fillRect(6, 11, 8, 2);
   g.generateTexture(TEX, W, H);
   g.destroy();
+  solidifyTextureAlpha(scene, TEX);
 }
