@@ -55,6 +55,13 @@ import {
   togglePlayUpgradeMenu,
 } from './play/upgradeMenu';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
+import {
+  FLYER_SHEET_KEY,
+  GUARD_SHEET_KEY,
+  SOLDIER_SHEET_KEY,
+  updateGuardAnim,
+  updateSoldierAnim,
+} from '../textures/enemySprites';
 import { PLAYER_SHEET_KEY, playerGunAnchor } from '../textures/playerSprites';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
@@ -1511,7 +1518,7 @@ export class PlayScene extends Phaser.Scene {
     oneWays: Phaser.Physics.Arcade.StaticGroup,
   ): void {
     this.enemies = this.physics.add.group({
-      defaultKey: 'enemy',
+      defaultKey: SOLDIER_SHEET_KEY,
       allowGravity: true,
     });
     this.physics.add.collider(this.enemies, solids);
@@ -1541,7 +1548,7 @@ export class PlayScene extends Phaser.Scene {
   private spawnSoldier(spawn: SpawnPoint): boolean {
     const x = spawn.x;
     const y = spawn.y - ENEMY_H / 2;
-    const spawned = this.enemies.get(x, y, 'enemy') as Phaser.GameObjects.GameObject | null;
+    const spawned = this.enemies.get(x, y, SOLDIER_SHEET_KEY) as Phaser.GameObjects.GameObject | null;
     if (!(spawned instanceof Phaser.Physics.Arcade.Sprite)) {
       return false;
     }
@@ -1552,6 +1559,13 @@ export class PlayScene extends Phaser.Scene {
     spawned.setData('hp', this.soldierHits);
     spawned.setData('flash', 0);
     spawned.setData('stand', spawn.stand);
+    if (spawn.stand) {
+      spawned.setTexture(GUARD_SHEET_KEY, 0);
+      spawned.play('guard-idle');
+    } else {
+      spawned.setTexture(SOLDIER_SHEET_KEY, 0);
+      spawned.play('soldier-idle');
+    }
     spawned.setFlipX(x > this.player.x);
     spawned.enableBody(true, x, y, true, true);
     const body = spawned.body;
@@ -1591,6 +1605,7 @@ export class PlayScene extends Phaser.Scene {
       if (child.getData('stand') === true) {
         body.setVelocityX(0);
         child.setFlipX(child.x > this.player.x);
+        updateGuardAnim(child, this.player.x);
         continue;
       }
       updateSoldierNav(
@@ -1604,6 +1619,7 @@ export class PlayScene extends Phaser.Scene {
         this.soldierNavMetrics,
         this.soldierSpeed,
       );
+      updateSoldierAnim(child, body);
     }
   }
 
@@ -2093,7 +2109,7 @@ export class PlayScene extends Phaser.Scene {
   private createFlyers(): void {
     this.pendingFlyers = levelDef(this.levelIndex).flyers.map((flyer) => ({ ...flyer }));
     this.flyerGroup = this.physics.add.group({
-      defaultKey: 'flyer',
+      defaultKey: FLYER_SHEET_KEY,
       allowGravity: false,
     });
     this.physics.add.overlap(this.bullets, this.flyerGroup, (bullet, flyer) => {

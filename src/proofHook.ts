@@ -66,6 +66,11 @@ export type ProofControls = {
   playerZoomPng8x(): Promise<string | null>;
   /** 8× contact sheet of every player animation frame, labelled. */
   playerContactSheetPng8x(): string | null;
+  enemyContactSheetsPng8x(): {
+    soldier: string | null;
+    guard: string | null;
+    flyer: string | null;
+  };
   /** 8× nearest-neighbor crop of a rendered soldier from the game canvas. */
   soldierTextureZoomPng8x(): Promise<string | null>;
   flyerTextureZoomPng8x(): string | null;

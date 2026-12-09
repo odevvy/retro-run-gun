@@ -94,6 +94,15 @@ async function playerZoomShot(page, name) {
   await textureHookZoomShot(page, 'playerZoomPng8x', name);
 }
 
+async function writeDataUrlPng(dataUrl, name) {
+  if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
+    throw new Error(`${name}: missing PNG data URL`);
+  }
+  const path = `${dir}/${name}`;
+  await writeFile(path, Buffer.from(dataUrl.slice('data:image/png;base64,'.length), 'base64'));
+  console.log(path);
+}
+
 async function textureHookZoomShot(page, hook, name) {
   const dataUrl = await page.evaluate(async (h) => {
     await new Promise((resolve) => {
@@ -575,6 +584,11 @@ async function main() {
       throw new Error('soldier rim check did not pass');
     }
 
+    const enemySheets = await page.evaluate(() => window.__proof.enemyContactSheetsPng8x());
+    await writeDataUrlPng(enemySheets.soldier, '73-soldier-sheet-contact-8x.png');
+    await writeDataUrlPng(enemySheets.guard, '74-guard-sheet-contact-8x.png');
+    await writeDataUrlPng(enemySheets.flyer, '75-flyer-sheet-contact-8x.png');
+
     await page.evaluate(() => window.__proof.prepGuardArtShot());
     await page.waitForTimeout(800);
     await shot(page, '51-enemy-guard-after.png');
@@ -979,6 +993,9 @@ async function main() {
       '70-hud-score-zoom-after.png',
       '71-l1-characters.png',
       '72-l2-characters.png',
+      '73-soldier-sheet-contact-8x.png',
+      '74-guard-sheet-contact-8x.png',
+      '75-flyer-sheet-contact-8x.png',
       '09-upgrade-menu.png',
       '37-credits-gameover.png',
     ];
