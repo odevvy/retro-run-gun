@@ -1,0 +1,13 @@
+{
+  "before": {
+    "label": "full phaser.esm via default import",
+    "jsBytes": 1282370,
+    "gzipKb": 342.7,
+    "commit": "9dc5a4f"
+  },
+  "after": {
+    "label": "phaser-arcade-physics.js vite alias",
+    "jsBytes": 1172320,
+    "gzipKb": 309.78
+  }
+}
