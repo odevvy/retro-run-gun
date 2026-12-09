@@ -1,0 +1,9 @@
+{
+  "playSceneRefactor": {
+    "beforeMerge": "97a0faa",
+    "afterBranch": "cursor/simplify-playscene-a08f",
+    "playSceneLines": { "before": 3179, "after": 2664 },
+    "srcTsLines": { "before": 6893, "after": 7004 },
+    "note": "PlayScene logic moved under src/scenes/play/ (HUD, upgrade menu, proof controls, weapon stats); no gameplay changes."
+  }
+}
