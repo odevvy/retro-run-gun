@@ -454,6 +454,40 @@ export class PlayScene extends Phaser.Scene {
         );
         return off.toDataURL('image/png');
       },
+      prepPlayerSilhouetteShot: () => {
+        this.proofTeleport(400, null);
+        const cam = this.cameras.main;
+        const scrollX = Phaser.Math.Clamp(
+          this.player.x - GAME_WIDTH / 2,
+          0,
+          Math.max(0, this.level.width - GAME_WIDTH),
+        );
+        cam.setScroll(scrollX, 0);
+        cam.stopFollow();
+      },
+      playerZoomPng8x: (): string | null => {
+        const cam = this.cameras.main;
+        const src = this.game.canvas;
+        const off = document.createElement('canvas');
+        off.width = 16 * 8;
+        off.height = 24 * 8;
+        const ctx = off.getContext('2d');
+        if (!ctx) {
+          return null;
+        }
+        ctx.imageSmoothingEnabled = false;
+        if (!(src instanceof HTMLCanvasElement)) {
+          return null;
+        }
+        const scaleX = src.width / GAME_WIDTH;
+        const scaleY = src.height / GAME_HEIGHT;
+        const sx = Math.floor((this.player.x - 8 - cam.scrollX) * scaleX);
+        const sy = Math.floor((this.player.y - 12 - cam.scrollY) * scaleY);
+        const sw = Math.max(1, Math.round(16 * scaleX));
+        const sh = Math.max(1, Math.round(24 * scaleY));
+        ctx.drawImage(src, sx, sy, sw, sh, 0, 0, off.width, off.height);
+        return off.toDataURL('image/png');
+      },
       spawnMarkers: () => {
         const soldiers = this.level.spawns.map((s) => ({
           kind: 'soldier' as const,
@@ -819,41 +853,37 @@ export class PlayScene extends Phaser.Scene {
   private createTextures(): void {
     const g = this.make.graphics({ x: 0, y: 0 }, false);
 
-    // Player, 16×24. Visor sits on the right so flipX reads as facing.
-    g.fillStyle(0x1b1f2a);
-    g.fillRect(1, 0, 13, 23);
-    g.fillStyle(0x2a3142);
-    g.fillRect(1, 9, 4, 6);
+    // Player, 16×24. No dark silhouette outline — shirt/skin reach the edges.
     g.fillStyle(0xf0c9a0);
-    g.fillRect(4, 2, 8, 7);
+    g.fillRect(3, 1, 10, 8);
     g.fillStyle(0x7ee0f2);
     g.fillRect(8, 4, 4, 2);
     g.fillStyle(0xe23d3d);
-    g.fillRect(3, 9, 10, 8);
+    g.fillRect(2, 8, 12, 9);
+    g.fillRect(1, 10, 1, 6);
+    g.fillRect(14, 10, 1, 5);
     g.fillStyle(0xf4f4f4);
     g.fillRect(4, 12, 3, 2);
     g.fillStyle(0x2a3142);
-    g.fillRect(4, 17, 3, 6);
-    g.fillRect(9, 17, 3, 6);
+    g.fillRect(4, 17, 3, 7);
+    g.fillRect(9, 17, 3, 7);
     g.generateTexture('player', 16, 24);
     g.clear();
 
     // Aim-up pose: arms raised, visor still reads when flipX.
-    g.fillStyle(0x1b1f2a);
-    g.fillRect(1, 0, 13, 23);
     g.fillStyle(0xf0c9a0);
-    g.fillRect(4, 2, 8, 7);
+    g.fillRect(3, 1, 10, 8);
     g.fillStyle(0x7ee0f2);
     g.fillRect(8, 4, 4, 2);
     g.fillStyle(0xe23d3d);
-    g.fillRect(3, 9, 10, 8);
+    g.fillRect(2, 8, 12, 9);
     g.fillStyle(0xf4f4f4);
     g.fillRect(4, 12, 3, 2);
     g.fillStyle(0x2a3142);
-    g.fillRect(2, 6, 3, 6);
-    g.fillRect(11, 4, 3, 8);
-    g.fillRect(4, 17, 3, 6);
-    g.fillRect(9, 17, 3, 6);
+    g.fillRect(2, 5, 3, 7);
+    g.fillRect(11, 3, 3, 9);
+    g.fillRect(4, 17, 3, 7);
+    g.fillRect(9, 17, 3, 7);
     g.generateTexture('player-aim-up', 16, 24);
     g.clear();
 
