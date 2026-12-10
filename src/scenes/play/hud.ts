@@ -1,6 +1,7 @@
 // @ts-nocheck
 import { GAME_WIDTH, MAX_HEALTH } from '../../constants';
 import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
+import { gameTextXForOpaqueLeft } from '../../gameTextInk';
 import {
   type CoinRect,
   layoutMoneyHudRight,
@@ -39,7 +40,7 @@ const HUD_ROW_STEP = SILKSCREEN_SIZE;
 const HUD_ROW_GAP = 2;
 /** Vertical distance between left HUD text rows (hearts / weapon / credits). */
 export const HUD_LEFT_ROW_STEP = HUD_ROW_STEP + HUD_ROW_GAP;
-/** Left edge for hearts + HUD text (Silkscreen “A” has no left bearing at x). */
+/** First opaque column of the first heart icon. */
 export const HUD_LEFT_X = 4;
 
 export type HudBounds = {
@@ -89,8 +90,9 @@ export function refreshPlayHud(scene: PlayScene): void {
   scene.hud.clear();
   scene.hudLabels.removeAll(true);
 
-  const pushLabel = (text: string, x: number, y: number, color: number) => {
-    const node = addGameText(scene, x, y, text, color);
+  const pushLeftHudText = (text: string, rowY: number, color: number) => {
+    const x = gameTextXForOpaqueLeft(scene, HUD_LEFT_X, text);
+    const node = addGameText(scene, x, rowY, text, color);
     scene.hudLabels.add(node);
     return node;
   };
@@ -119,11 +121,11 @@ export function refreshPlayHud(scene: PlayScene): void {
 
   let weaponBounds: HudBounds | null = null;
   if (scene.reloading) {
-    weaponBounds = toBounds(pushLabel('RELOADING', HUD_LEFT_X, weaponRowY, 0xf0c14a));
+    weaponBounds = toBounds(pushLeftHudText('RELOADING', weaponRowY, 0xf0c14a));
   } else if (spinning) {
-    weaponBounds = toBounds(pushLabel('SPIN', HUD_LEFT_X, weaponRowY, 0xf0c14a));
+    weaponBounds = toBounds(pushLeftHudText('SPIN', weaponRowY, 0xf0c14a));
   } else {
-    weaponBounds = toBounds(pushLabel(label, HUD_LEFT_X, weaponRowY, 0xf4f4f4));
+    weaponBounds = toBounds(pushLeftHudText(label, weaponRowY, 0xf4f4f4));
   }
 
   const scoreGap = scoreValueGapPx(scene);
@@ -175,10 +177,10 @@ export function refreshPlayHud(scene: PlayScene): void {
     const creditsVal = String(scene.credits);
     const creditsW =
       gameTextWidth(scene, creditsWord) + creditsGap + gameTextWidth(scene, creditsVal);
-    const creditsLabelNode = pushLabel(creditsWord, HUD_LEFT_X, creditsRowY, creditsColor);
+    const creditsLabelNode = pushLeftHudText(creditsWord, creditsRowY, creditsColor);
     const creditsValueNode = addGameText(
       scene,
-      HUD_LEFT_X + gameTextWidth(scene, creditsWord) + creditsGap,
+      creditsLabelNode.x + gameTextWidth(scene, creditsWord) + creditsGap,
       creditsRowY,
       creditsVal,
       creditsColor,
@@ -226,11 +228,15 @@ export function refreshPlayHud(scene: PlayScene): void {
 
   if (scene.muteHud.length > 0) {
     const muteY = scene.levelIndex >= 2 ? creditsRowY + HUD_LEFT_ROW_STEP : creditsRowY;
-    pushLabel(
-      scene.muteHud,
-      GAME_WIDTH - 6 - gameTextWidth(scene, scene.muteHud),
-      muteY,
-      0x8aa0b5,
+    const muteText = scene.muteHud;
+    scene.hudLabels.add(
+      addGameText(
+        scene,
+        GAME_WIDTH - 6 - gameTextWidth(scene, muteText),
+        muteY,
+        muteText,
+        0x8aa0b5,
+      ),
     );
   }
 }

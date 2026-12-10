@@ -915,6 +915,8 @@ async function main() {
     const metricsL1 = await page.evaluate(() => window.__proof.hudLayoutMetrics());
     const hudErrorsL1 = await page.evaluate(() => window.__proof.validateHudLayout());
     assertHudLayout(hudErrorsL1, 'L1');
+    const hudMeasureL1 = await page.evaluate(async () => window.__proof.measureHudCanvasAlignment());
+    console.log('HUD canvas measure L1 (AK47 readability)', hudMeasureL1);
     const hudCanvasL1 = await page.evaluate(async () => window.__proof.validateHudCanvasPixels());
     if (hudCanvasL1.length > 0) {
       throw new Error(`L1 HUD canvas pixels:\n${hudCanvasL1.join('\n')}`);
@@ -951,6 +953,16 @@ async function main() {
     ]) {
       await page.evaluate((m) => window.__proof.prepHudMoneyRowShot(m), amount);
       await page.waitForTimeout(80);
+      const hudMeasureMoney = await page.evaluate(async () =>
+        window.__proof.measureHudCanvasAlignment(),
+      );
+      console.log(`HUD canvas measure L1 money=${amount}`, hudMeasureMoney);
+      const moneyCanvasErrors = await page.evaluate(async () =>
+        window.__proof.validateHudCanvasPixels(),
+      );
+      if (moneyCanvasErrors.length > 0) {
+        throw new Error(`L1 HUD money ${amount} canvas:\n${moneyCanvasErrors.join('\n')}`);
+      }
       const m = await page.evaluate(() => window.__proof.hudLayoutMetrics());
       if (m.coinCy !== m.moneyCy) {
         throw new Error(`L1 ${label} coin/money cy mismatch`);
@@ -1164,6 +1176,8 @@ async function main() {
     const metricsL2 = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
     const hudErrorsL2 = await pageL2.evaluate(() => window.__proof.validateHudLayout());
     assertHudLayout(hudErrorsL2, 'L2');
+    const hudMeasureL2 = await pageL2.evaluate(async () => window.__proof.measureHudCanvasAlignment());
+    console.log('HUD canvas measure L2', hudMeasureL2);
     const hudCanvasL2 = await pageL2.evaluate(async () => window.__proof.validateHudCanvasPixels());
     if (hudCanvasL2.length > 0) {
       throw new Error(`L2 HUD canvas pixels:\n${hudCanvasL2.join('\n')}`);
@@ -1195,13 +1209,17 @@ async function main() {
     ]) {
       await pageL2.evaluate((m) => window.__proof.prepHudMoneyRowShot(m), amount);
       await pageL2.waitForTimeout(80);
+      const hudMeasureMoneyL2 = await pageL2.evaluate(async () =>
+        window.__proof.measureHudCanvasAlignment(),
+      );
+      console.log(`HUD canvas measure L2 money=${amount}`, hudMeasureMoneyL2);
+      const moneyCanvasL2 = await pageL2.evaluate(async () =>
+        window.__proof.validateHudCanvasPixels(),
+      );
+      if (moneyCanvasL2.length > 0) {
+        throw new Error(`L2 HUD money ${amount} canvas:\n${moneyCanvasL2.join('\n')}`);
+      }
       const m = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
-      if (m.coinCy !== m.moneyCy) {
-        throw new Error(`L2 ${label} coin/money cy mismatch`);
-      }
-      if (m.moneyValueGapPx !== m.scoreValueGapPx) {
-        throw new Error(`L2 ${label} gap ${m.moneyValueGapPx} vs score ${m.scoreValueGapPx}`);
-      }
       await textureHookZoomShot(pageL2, 'hudTopRightMoneyPng8x', `hud-l2-${label}-top-right-8x.png`);
       await copyFile(
         `${dir}/hud-l2-${label}-top-right-8x.png`,

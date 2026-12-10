@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
 import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../gameText';
+import { silkscreenFirstOpaqueLeftInset, silkscreenGlyphInkBox } from '../gameTextInk';
+
+/** Opaque pixels between SCORE label right edge and value left edge (canvas-measured). */
+export const HUD_SCORE_OPAQUE_GAP = 5;
 
 /** Pixel coin drawn in code; vertically aligned with 8px Silkscreen digits. */
 export const MONEY_COIN_SIZE = 8;
@@ -23,6 +27,7 @@ export function drawCoinIcon(
   x: number,
   coinTop: number,
   size = MONEY_COIN_SIZE,
+  forHud = false,
 ): void {
   const top = coinTop;
   const rim = 0x8a5c12;
@@ -34,9 +39,11 @@ export function drawCoinIcon(
   gfx.fillStyle(gold, 1);
   gfx.fillRect(x + 1, top + 1, size - 2, size - 2);
   gfx.fillRect(x + 2, top + 2, size - 4, size - 4);
-  gfx.fillStyle(shine, 1);
-  gfx.fillRect(x + 2, top + 2, 2, 1);
-  gfx.fillRect(x + 2, top + 2, 1, 2);
+  if (!forHud) {
+    gfx.fillStyle(shine, 1);
+    gfx.fillRect(x + 2, top + 2, 2, 1);
+    gfx.fillRect(x + 2, top + 2, 1, 2);
+  }
 }
 
 export type MoneyHudNodes = {
@@ -72,6 +79,20 @@ export function coinRectAt(
   };
 }
 
+function moneyDigitInkCenterY(scene: Phaser.Scene, rowTop: number, amount: number): number {
+  const text = moneyAmountText(amount);
+  const code = text.codePointAt(0) ?? 48;
+  const box = silkscreenGlyphInkBox(scene, code);
+  const glyph = scene.cache.bitmapFont.get('silkscreen')?.data.chars[code] as
+    | { height: number }
+    | undefined;
+  if (!box || !glyph || glyph.height <= 0) {
+    return rowTop + SILKSCREEN_SIZE / 2;
+  }
+  const scale = SILKSCREEN_SIZE / glyph.height;
+  return Math.round(rowTop + ((box.top + box.bottom) / 2) * scale);
+}
+
 export function layoutMoneyHudRight(
   scene: Phaser.Scene,
   rightX: number,
@@ -81,15 +102,17 @@ export function layoutMoneyHudRight(
   coinGfx: Phaser.GameObjects.Graphics,
   outCoin?: CoinRect,
 ): Phaser.GameObjects.BitmapText {
-  const gap = scoreValueGapPx(scene);
   const text = moneyAmountText(amount);
-  const rowW = MONEY_COIN_SIZE + gap + gameTextWidth(scene, text);
+  const leftInset = silkscreenFirstOpaqueLeftInset(scene, text);
+  const coinRightOpaque = MONEY_COIN_SIZE - 1;
+  const digitsOpaqueLeft = coinRightOpaque + 1 + HUD_SCORE_OPAQUE_GAP;
+  const digitsX = digitsOpaqueLeft - leftInset;
+  const rowW = digitsX + gameTextWidth(scene, text);
   const coinX = rightX - rowW;
-  const digitsX = coinX + MONEY_COIN_SIZE + gap;
-  const amountText = addGameText(scene, digitsX, rowTop, text, color);
-  const rowCy = rowTop + SILKSCREEN_SIZE / 2;
-  const coinTop = rowTop + 1;
-  drawCoinIcon(coinGfx, coinX, coinTop);
+  const amountText = addGameText(scene, coinX + digitsX, rowTop, text, color);
+  const rowCy = moneyDigitInkCenterY(scene, rowTop, amount);
+  const coinTop = Math.round(rowCy - MONEY_COIN_SIZE / 2) + 1;
+  drawCoinIcon(coinGfx, coinX, coinTop, MONEY_COIN_SIZE, true);
   const coin = coinRectAt(coinX, coinTop, rowCy);
   if (outCoin) {
     Object.assign(outCoin, coin);
@@ -106,14 +129,17 @@ export function layoutMoneyRowRight(
   coinGfx: Phaser.GameObjects.Graphics,
   labels: Phaser.GameObjects.Container,
 ): CoinRect {
-  const gap = scoreValueGapPx(scene);
-  const rowW = moneyRowWidth(scene, amount);
-  const coinX = rightX - rowW;
   const text = moneyAmountText(amount);
-  const node = addGameText(scene, coinX + MONEY_COIN_SIZE + gap, rowTop, text, color);
+  const leftInset = silkscreenFirstOpaqueLeftInset(scene, text);
+  const coinRightOpaque = MONEY_COIN_SIZE - 1;
+  const digitsOpaqueLeft = coinRightOpaque + 1 + HUD_SCORE_OPAQUE_GAP;
+  const digitsX = digitsOpaqueLeft - leftInset;
+  const rowW = digitsX + gameTextWidth(scene, text);
+  const coinX = rightX - rowW;
+  const node = addGameText(scene, coinX + digitsX, rowTop, text, color);
   labels.add(node);
-  const rowCy = rowTop + SILKSCREEN_SIZE / 2;
-  const coinTop = rowTop + 1;
-  drawCoinIcon(coinGfx, coinX, coinTop);
+  const rowCy = moneyDigitInkCenterY(scene, rowTop, amount);
+  const coinTop = Math.round(rowCy - MONEY_COIN_SIZE / 2) + 1;
+  drawCoinIcon(coinGfx, coinX, coinTop, MONEY_COIN_SIZE, true);
   return coinRectAt(coinX, coinTop, rowCy);
 }
