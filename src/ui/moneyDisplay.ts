@@ -46,6 +46,13 @@ export type MoneyHudNodes = {
   amountText: Phaser.GameObjects.BitmapText;
 };
 
+export type CoinRect = { x: number; y: number; w: number; h: number; cx: number; cy: number };
+
+export function coinRectAt(x: number, rowTop: number, size = MONEY_COIN_SIZE): CoinRect {
+  const top = rowTop + Math.max(0, Math.floor((SILKSCREEN_SIZE - size) / 2));
+  return { x, y: top, w: size, h: size, cx: x + size / 2, cy: top + size / 2 };
+}
+
 export function layoutMoneyHudRight(
   scene: Phaser.Scene,
   rightX: number,
@@ -53,10 +60,40 @@ export function layoutMoneyHudRight(
   amount: number,
   color: number,
   coinGfx: Phaser.GameObjects.Graphics,
+  outCoin?: CoinRect,
 ): Phaser.GameObjects.BitmapText {
   const text = moneyAmountText(amount);
   const rowW = moneyRowWidth(scene, amount);
   const x = rightX - rowW;
   drawCoinIcon(coinGfx, x, y);
+  const coin = coinRectAt(x, y);
+  if (outCoin) {
+    Object.assign(outCoin, coin);
+  }
   return addGameText(scene, x + MONEY_COIN_SIZE + MONEY_COIN_GAP, y, text, color);
+}
+
+export function layoutMoneyRowRight(
+  scene: Phaser.Scene,
+  rightX: number,
+  rowTop: number,
+  amount: number,
+  color: number,
+  coinGfx: Phaser.GameObjects.Graphics,
+  labels: Phaser.GameObjects.Container,
+): CoinRect {
+  const rowW = moneyRowWidth(scene, amount);
+  const x = rightX - rowW;
+  drawCoinIcon(coinGfx, x, rowTop);
+  const coin = coinRectAt(x, rowTop);
+  labels.add(
+    addGameText(
+      scene,
+      x + MONEY_COIN_SIZE + MONEY_COIN_GAP,
+      rowTop,
+      moneyAmountText(amount),
+      color,
+    ),
+  );
+  return coin;
 }

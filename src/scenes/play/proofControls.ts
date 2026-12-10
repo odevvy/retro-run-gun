@@ -23,7 +23,13 @@ import { PLAYER_FRAMES } from '../../textures/playerSprites';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
-import { drawPlayUpgradeMenu } from './upgradeMenu';
+import { validateHudLayout } from './hudLayoutProof';
+import {
+  grantAk47ForMenuProof,
+  validateUpgradeMenuLayout,
+  validateUpgradeMenuOwnedWeapons,
+} from './upgradeMenuProof';
+import { drawPlayUpgradeMenu, upgradeMenuRows } from './upgradeMenu';
 
 export type PlayProofCallbacks = {
   prepEnemyMarkerFromProof: (markerX: number) => void;
@@ -247,6 +253,17 @@ teleportTo: (x) => {
         cam.stopFollow();
       },
       hudLayoutMetrics: () => scene.hudLayoutMetrics,
+      validateHudLayout: () => validateHudLayout(scene.hudLayoutMetrics),
+      validateUpgradeMenuLayout: () => validateUpgradeMenuLayout(scene),
+      validateUpgradeMenuOwnedWeapons: () => validateUpgradeMenuOwnedWeapons(scene),
+      prepUpgradeMenuOwnedAk47: () => {
+        grantAk47ForMenuProof(scene);
+        scene.money = 24;
+        scene.menuOpen = true;
+        scene.menuGfx.setVisible(true);
+        scene.menuLabels.setVisible(true);
+        drawPlayUpgradeMenu(scene);
+      },
       hudTopZoomPng4x: (): Promise<string | null> => {
         const crop = { x: 0, y: 0, w: GAME_WIDTH, h: 28 };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
@@ -445,8 +462,15 @@ teleportTo: (x) => {
           scene.carry.set('minigun', ammoFromEffective(mg.magSize, mg.reserve));
         }
         scene.syncOwnedWeapons();
-        scene.money = 9999;
-        scene.menuCursor = mode === 'all_lower' ? 9 : 0;
+        scene.money = mode === 'all_weapons_ak' ? 24 : 9999;
+        scene.menuCursor = 0;
+        if (mode === 'all_lower') {
+          scene.menuCursor = 9;
+        } else if (mode === 'all_weapons_ak') {
+          const rows = upgradeMenuRows(scene);
+          const akIdx = rows.findIndex((r) => r.weaponId === 'ak47');
+          scene.menuCursor = akIdx >= 0 ? akIdx : 0;
+        }
         scene.menuScrollY = 0;
         scene.physics.pause();
         scene.time.timeScale = 0;
@@ -459,7 +483,7 @@ teleportTo: (x) => {
         cam.stopFollow();
       },
       upgradeMenuZoomPng4x: (): Promise<string | null> => {
-        const crop = { x: 8, y: 22, w: 368, h: 182 };
+        const crop = { x: 8, y: 22, w: 368, h: 194 };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
       validateGunGripAnchors: () => validateGunGripOnCanvas(scene),

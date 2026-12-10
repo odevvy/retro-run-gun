@@ -2,14 +2,27 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../../constants';
 import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
+import { layoutMoneyRowRight } from '../../ui/moneyDisplay';
 import { drawMenuWeaponIcon } from '../../ui/menuWeaponIcon';
 import {
-  drawCoinIcon,
-  MONEY_COIN_GAP,
-  MONEY_COIN_SIZE,
-  moneyAmountText,
-  moneyRowWidth,
-} from '../../ui/moneyDisplay';
+  UPGRADE_FOOTER_DESC_GAP,
+  UPGRADE_FOOTER_PAD,
+  UPGRADE_HEADER_H,
+  UPGRADE_PANEL_H,
+  UPGRADE_PANEL_PAD,
+  UPGRADE_PANEL_W,
+  UPGRADE_PANEL_X,
+  UPGRADE_PANEL_Y,
+  UPGRADE_ROW_H,
+  UPGRADE_SECTION_GAP,
+  UPGRADE_VIEW_TOP_OFFSET,
+  upgradeHeaderIconY,
+  upgradeHeaderNameX,
+  upgradeMoneyRowRightX,
+  upgradePanelInnerBottom,
+  upgradeRowTextY,
+  upgradeTitleRowTop,
+} from '../../ui/upgradeMenuLayout';
 import {
   effectiveWeapon,
   levelsFor,
@@ -29,7 +42,7 @@ export function upgradeMenuRows(
   scene: PlayScene,
 ): { weaponId: WeaponId; kind: UpgradeKind }[] {
   const rows: { weaponId: WeaponId; kind: UpgradeKind }[] = [];
-  for (const weaponId of scene.ownedWeaponIds) {
+  for (const weaponId of scene.listOwnedWeaponIds()) {
     const def = weaponById(weaponId);
     for (const kind of UPGRADE_KINDS) {
       if (upgradeApplies(def, kind)) {
@@ -46,60 +59,63 @@ export function createPlayUpgradeMenu(scene: PlayScene): void {
 }
 
 export function drawPlayUpgradeMenu(scene: PlayScene): void {
+  scene.syncOwnedWeapons();
   const g = scene.menuGfx;
   g.clear();
   scene.menuLabels.removeAll(true);
-  const panelX = 16;
-  const panelY = 28;
-  const panelW = GAME_WIDTH - 32;
-  const panelH = 168;
+  const panelX = UPGRADE_PANEL_X;
+  const panelY = UPGRADE_PANEL_Y;
+  const panelW = UPGRADE_PANEL_W;
+  const panelH = UPGRADE_PANEL_H;
   g.fillStyle(0xf4f4f4, 1);
   g.fillRect(panelX, panelY, panelW, panelH);
   g.fillStyle(0x0e1016, 1);
   g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
 
+  const titleRow = upgradeTitleRowTop();
   const title = 'UPGRADES';
   scene.menuLabels.add(
     addGameText(
       scene,
       Math.round((GAME_WIDTH - gameTextWidth(scene, title)) / 2),
-      panelY + 4,
+      titleRow,
       title,
       0x8fce62,
     ),
   );
-  const moneyText = moneyAmountText(scene.money);
-  const moneyRowW = moneyRowWidth(scene, scene.money);
-  const moneyRowX = panelX + panelW - 6 - moneyRowW;
-  drawCoinIcon(g, moneyRowX, panelY + 4);
-  scene.menuLabels.add(
-    addGameText(scene, moneyRowX + MONEY_COIN_SIZE + MONEY_COIN_GAP, panelY + 4, moneyText, 0xf2c14a),
+  layoutMoneyRowRight(
+    scene,
+    upgradeMoneyRowRightX(),
+    titleRow,
+    scene.money,
+    0xf2c14a,
+    g,
+    scene.menuLabels,
   );
 
   const rows = upgradeMenuRows(scene);
-  const viewTop = panelY + 14;
-  const viewBottom = panelY + panelH - 24;
+  const viewTop = panelY + UPGRADE_VIEW_TOP_OFFSET;
+  const hintY = panelY + panelH - UPGRADE_FOOTER_PAD - SILKSCREEN_SIZE;
+  const descY = hintY - UPGRADE_FOOTER_DESC_GAP - SILKSCREEN_SIZE;
+  const viewBottom = descY - UPGRADE_FOOTER_DESC_GAP;
   const viewH = viewBottom - viewTop;
-  const rowH = 9;
-  const headerH = 10;
-  const sectionGap = 2;
 
   const placements = [];
   let y = viewTop;
-  for (const weaponId of scene.ownedWeaponIds) {
+  for (const weaponId of scene.listOwnedWeaponIds()) {
     const def = weaponById(weaponId);
     const kinds = UPGRADE_KINDS.filter((kind) => upgradeApplies(def, kind));
     if (kinds.length === 0) {
       continue;
     }
     placements.push({ kind: 'header', weaponId, y, index: -1 });
-    y += headerH;
+    y += UPGRADE_HEADER_H;
     for (const kind of kinds) {
       const index = rows.findIndex((r) => r.weaponId === weaponId && r.kind === kind);
       placements.push({ kind: 'row', weaponId, upgradeKind: kind, y, index });
-      y += rowH;
+      y += UPGRADE_ROW_H;
     }
-    y += sectionGap;
+    y += UPGRADE_SECTION_GAP;
   }
   const contentH = y - viewTop;
   const picked = placements.find((p) => p.kind === 'row' && p.index === scene.menuCursor);
@@ -107,8 +123,8 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     if (picked.y - scene.menuScrollY < viewTop) {
       scene.menuScrollY = picked.y - viewTop;
     }
-    if (picked.y + rowH - scene.menuScrollY > viewBottom) {
-      scene.menuScrollY = picked.y + rowH - viewBottom;
+    if (picked.y + UPGRADE_ROW_H - scene.menuScrollY > viewBottom) {
+      scene.menuScrollY = picked.y + UPGRADE_ROW_H - viewBottom;
     }
   }
   scene.menuScrollY = Phaser.Math.Clamp(
@@ -121,16 +137,18 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
   for (const slot of placements) {
     const lineY = slot.y - scroll;
     if (slot.kind === 'header') {
-      if (lineY + headerH < viewTop || lineY > viewBottom) {
+      if (lineY + UPGRADE_HEADER_H < viewTop || lineY > viewBottom) {
         continue;
       }
-      drawMenuWeaponIcon(g, slot.weaponId, panelX + 8, lineY);
+      const iconY = upgradeHeaderIconY(lineY);
+      const nameY = upgradeRowTextY(lineY + Math.floor((UPGRADE_HEADER_H - UPGRADE_ROW_H) / 2));
+      drawMenuWeaponIcon(g, slot.weaponId, panelX + UPGRADE_PANEL_PAD, iconY);
       scene.menuLabels.add(
-        addGameText(scene, panelX + 20, lineY, weaponName(slot.weaponId), 0x7ee0f2),
+        addGameText(scene, upgradeHeaderNameX(), nameY, weaponName(slot.weaponId), 0x7ee0f2),
       );
       continue;
     }
-    if (lineY + rowH < viewTop || lineY > viewBottom) {
+    if (lineY + UPGRADE_ROW_H < viewTop || lineY > viewBottom) {
       continue;
     }
     const row = rows[slot.index];
@@ -146,13 +164,26 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     const pickedRow = slot.index === scene.menuCursor;
     const label = UPGRADE_LABEL[row.kind];
     const line = `${label} L${level}/${MAX_UPGRADE_LEVEL} ${maxed ? 'MAX' : cost}`;
-    const color = maxed ? 0x5a5a5a : afford ? (pickedRow ? 0xf0c14a : 0xf4f4f4) : 0x5a5a5a;
+    const textY = upgradeRowTextY(lineY);
+    const color = maxed
+      ? 0x5a5a5a
+      : pickedRow
+        ? 0xf0c14a
+        : afford
+          ? 0xf4f4f4
+          : 0x5a5a5a;
     if (pickedRow) {
       g.fillStyle(0x2a3142, 1);
-      g.fillRect(panelX + 4, lineY - 1, panelW - 8, rowH);
+      g.fillRect(panelX + UPGRADE_PANEL_PAD - 4, textY, panelW - UPGRADE_PANEL_PAD * 2 + 8, SILKSCREEN_SIZE);
     }
     scene.menuLabels.add(
-      addGameText(scene, panelX + 12, lineY, pickedRow ? `> ${line}` : `  ${line}`, color),
+      addGameText(
+        scene,
+        panelX + UPGRADE_PANEL_PAD + 4,
+        textY,
+        pickedRow ? `> ${line}` : `  ${line}`,
+        color,
+      ),
     );
   }
 
@@ -160,13 +191,7 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
   if (selected) {
     const desc = UPGRADE_DESC[selected.kind];
     scene.menuLabels.add(
-      addGameText(
-        scene,
-        panelX + 8,
-        panelY + panelH - SILKSCREEN_SIZE - 12,
-        desc,
-        0x8aa0b5,
-      ),
+      addGameText(scene, panelX + UPGRADE_PANEL_PAD, descY, desc, 0x8aa0b5),
     );
   }
 
@@ -175,11 +200,20 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     addGameText(
       scene,
       Math.round((GAME_WIDTH - gameTextWidth(scene, hint)) / 2),
-      panelY + panelH - SILKSCREEN_SIZE - 2,
+      hintY,
       hint,
       0x8aa0b5,
     ),
   );
+
+  scene.lastUpgradeMenuLayout = {
+    panelX,
+    panelY,
+    panelW,
+    panelH,
+    innerBottom: upgradePanelInnerBottom(),
+    minPad: UPGRADE_PANEL_PAD,
+  };
 }
 
 export function togglePlayUpgradeMenu(scene: PlayScene): void {
@@ -188,6 +222,7 @@ export function togglePlayUpgradeMenu(scene: PlayScene): void {
   }
   scene.menuOpen = !scene.menuOpen;
   if (scene.menuOpen) {
+    scene.syncOwnedWeapons();
     scene.menuCursor = 0;
     scene.menuScrollY = 0;
     scene.physics.pause();

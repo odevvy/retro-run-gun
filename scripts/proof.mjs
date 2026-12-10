@@ -724,26 +724,21 @@ async function main() {
     );
 
     const hudAlignTol = 1;
-    const assertHudAlign = (metrics, label) => {
-      const d = (a, b) => Math.abs(a - b);
-      if (d(metrics.weaponCy, metrics.heartCy) > hudAlignTol) {
-        throw new Error(
-          `${label}: weapon/hearts cy ${metrics.weaponCy} vs ${metrics.heartCy}`,
-        );
-      }
-      if (d(metrics.weaponCy, metrics.scoreCy) > hudAlignTol) {
-        throw new Error(
-          `${label}: weapon/score cy ${metrics.weaponCy} vs ${metrics.scoreCy}`,
-        );
-      }
-      if (d(metrics.coinCy, metrics.moneyCy) > hudAlignTol) {
-        throw new Error(`${label}: coin/money cy ${metrics.coinCy} vs ${metrics.moneyCy}`);
+    const hudRowStep = 10;
+    const assertHudLayout = (errors, label) => {
+      if (errors.length > 0) {
+        throw new Error(`${label} HUD layout:\n${errors.join('\n')}`);
       }
     };
     const metricsL1 = await page.evaluate(() => window.__proof.hudLayoutMetrics());
-    assertHudAlign(metricsL1, 'L1 HUD');
+    const hudErrorsL1 = await page.evaluate(() => window.__proof.validateHudLayout());
+    assertHudLayout(hudErrorsL1, 'L1');
     await textureHookZoomShot(page, 'hudTopZoomPng4x', '82-hud-l1-top-4x.png');
-    console.log('L1 HUD alignment ok', metricsL1);
+    await copyFile(
+      `${dir}/82-hud-l1-top-4x.png`,
+      '/opt/cursor/artifacts/hud-v2-l1-top-4x.png',
+    );
+    console.log('L1 HUD layout ok', metricsL1);
 
     await page.evaluate(() => {
       window.__proof.toggleMenu();
@@ -757,12 +752,36 @@ async function main() {
     });
     await page.waitForTimeout(80);
 
+    await page.evaluate(() => window.__proof.prepUpgradeMenuOwnedAk47());
+    const ownedMenuErrors = await page.evaluate(() => window.__proof.validateUpgradeMenuOwnedWeapons());
+    if (ownedMenuErrors.length > 0) {
+      throw new Error(`upgrade menu owned weapons:\n${ownedMenuErrors.join('\n')}`);
+    }
+    await page.evaluate(() => window.__proof.toggleMenu());
+    await page.waitForTimeout(80);
+
     await page.evaluate(() => window.__proof.prepUpgradeMenuShot('deagle_only'));
     await page.waitForTimeout(120);
+    const menuLayoutDeagle = await page.evaluate(() => window.__proof.validateUpgradeMenuLayout());
+    if (menuLayoutDeagle.length > 0) {
+      throw new Error(`upgrade menu layout deagle:\n${menuLayoutDeagle.join('\n')}`);
+    }
     await textureHookZoomShot(page, 'upgradeMenuZoomPng4x', '86-upgrade-menu-deagle-4x.png');
-    await page.evaluate(() => window.__proof.prepUpgradeMenuShot('all_weapons'));
+    await copyFile(
+      `${dir}/86-upgrade-menu-deagle-4x.png`,
+      '/opt/cursor/artifacts/menu-v2-deagle-only-4x.png',
+    );
+    await page.evaluate(() => window.__proof.prepUpgradeMenuShot('all_weapons_ak'));
     await page.waitForTimeout(120);
+    const menuLayoutAll = await page.evaluate(() => window.__proof.validateUpgradeMenuLayout());
+    if (menuLayoutAll.length > 0) {
+      throw new Error(`upgrade menu layout all:\n${menuLayoutAll.join('\n')}`);
+    }
     await textureHookZoomShot(page, 'upgradeMenuZoomPng4x', '87-upgrade-menu-all-4x.png');
+    await copyFile(
+      `${dir}/87-upgrade-menu-all-4x.png`,
+      '/opt/cursor/artifacts/menu-v2-all-weapons-ak-select-4x.png',
+    );
     await page.evaluate(() => window.__proof.prepUpgradeMenuShot('all_lower'));
     await page.waitForTimeout(120);
     await textureHookZoomShot(page, 'upgradeMenuZoomPng4x', '88-upgrade-menu-lower-4x.png');
@@ -863,17 +882,22 @@ async function main() {
     await pageL2.evaluate(() => window.__proof.prepHudL2AlignShot());
     await pageL2.waitForTimeout(160);
     const metricsL2 = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
-    assertHudAlign(metricsL2, 'L2 HUD');
+    const hudErrorsL2 = await pageL2.evaluate(() => window.__proof.validateHudLayout());
+    assertHudLayout(hudErrorsL2, 'L2');
     if (metricsL2.creditsCy === null) {
       throw new Error('L2 HUD: expected credits row');
     }
-    if (Math.abs(metricsL2.creditsCy - metricsL2.moneyCy - 8) > hudAlignTol) {
+    if (Math.abs(metricsL2.creditsCy - metricsL2.moneyCy - hudRowStep) > hudAlignTol) {
       throw new Error(
         `L2 CREDITS spacing: moneyCy=${metricsL2.moneyCy} creditsCy=${metricsL2.creditsCy}`,
       );
     }
     await textureHookZoomShot(pageL2, 'hudTopZoomPng4x', '83-hud-l2-top-4x.png');
-    console.log('L2 HUD alignment ok', metricsL2);
+    await copyFile(
+      `${dir}/83-hud-l2-top-4x.png`,
+      '/opt/cursor/artifacts/hud-v2-l2-top-4x.png',
+    );
+    console.log('L2 HUD layout ok', metricsL2);
     const treeErrorsL2 = await pageL2.evaluate(() => window.__proof.validateTreePlacement());
     if (treeErrorsL2.length > 0) {
       throw new Error(`L2 tree placement:\n${treeErrorsL2.join('\n')}`);

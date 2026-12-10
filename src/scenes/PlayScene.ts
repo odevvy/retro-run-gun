@@ -209,6 +209,14 @@ export class PlayScene extends Phaser.Scene {
   private weaponId: WeaponId = 'deagle';
   private carry = new Map<WeaponId, WeaponAmmo>();
   private ownedWeaponIds: WeaponId[] = ['deagle'];
+  lastUpgradeMenuLayout: {
+    panelX: number;
+    panelY: number;
+    panelW: number;
+    panelH: number;
+    innerBottom: number;
+    minPad: number;
+  } | null = null;
   private readonly impactPool: Phaser.GameObjects.Graphics[] = [];
   private benchFrameDeltas: number[] = [];
   private benchSampling = false;
@@ -601,12 +609,17 @@ export class PlayScene extends Phaser.Scene {
     this.updateWeapon(time, delta);
   }
 
-  private weaponStats(id: WeaponId) {
-    return playWeaponStats(this.upgrades, id);
+  syncOwnedWeapons(): void {
+    this.ownedWeaponIds = WEAPON_ORDER.filter((id) => this.carry.has(id));
   }
 
-  private syncOwnedWeapons(): void {
-    this.ownedWeaponIds = WEAPON_ORDER.filter((id) => this.carry.has(id));
+  listOwnedWeaponIds(): WeaponId[] {
+    this.syncOwnedWeapons();
+    return this.ownedWeaponIds;
+  }
+
+  weaponStats(id: WeaponId) {
+    return playWeaponStats(this.upgrades, id);
   }
 
   private playerFeetY(): number {
@@ -1127,6 +1140,7 @@ export class PlayScene extends Phaser.Scene {
     }
     const stats = effectiveWeapon(def, levelsFor(this.upgrades, kind));
     this.carry.set(kind, ammoFromEffective(stats.magSize, stats.reserve));
+    this.syncOwnedWeapons();
     this.equip(kind);
   }
 
