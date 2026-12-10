@@ -915,6 +915,10 @@ async function main() {
     const metricsL1 = await page.evaluate(() => window.__proof.hudLayoutMetrics());
     const hudErrorsL1 = await page.evaluate(() => window.__proof.validateHudLayout());
     assertHudLayout(hudErrorsL1, 'L1');
+    const hudCanvasL1 = await page.evaluate(async () => window.__proof.validateHudCanvasPixels());
+    if (hudCanvasL1.length > 0) {
+      throw new Error(`L1 HUD canvas pixels:\n${hudCanvasL1.join('\n')}`);
+    }
     const weaponLineL1 = await page.evaluate(() => window.__proof.hudWeaponLine());
     if (!weaponLineL1.includes('AK47') || !weaponLineL1.includes('30/74')) {
       throw new Error(`L1 HUD weapon line: ${weaponLineL1}`);
@@ -1160,6 +1164,10 @@ async function main() {
     const metricsL2 = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
     const hudErrorsL2 = await pageL2.evaluate(() => window.__proof.validateHudLayout());
     assertHudLayout(hudErrorsL2, 'L2');
+    const hudCanvasL2 = await pageL2.evaluate(async () => window.__proof.validateHudCanvasPixels());
+    if (hudCanvasL2.length > 0) {
+      throw new Error(`L2 HUD canvas pixels:\n${hudCanvasL2.join('\n')}`);
+    }
     if (metricsL2.creditsCy === null || metricsL2.creditsRowY === null) {
       throw new Error('L2 HUD: expected credits row');
     }

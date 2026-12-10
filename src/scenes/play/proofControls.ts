@@ -37,6 +37,7 @@ import type { PlayScene } from '../PlayScene';
 import { prepHudAk47ProofLoadout, HUD_LEFT_ROW_STEP } from './hud';
 import { playAmmoLabel } from './playWeaponStats';
 import { validateHudLayout } from './hudLayoutProof';
+import { validateHudCanvasPixels } from './hudCanvasMetrics';
 import {
   bossIntroFullCrop,
   bossIntroSnapshot,
@@ -308,6 +309,7 @@ teleportTo: (x) => {
       hudWeaponLine: () => playAmmoLabel(scene.weaponId, scene.carry, scene.upgrades),
       hudLayoutMetrics: () => scene.hudLayoutMetrics,
       validateHudLayout: () => validateHudLayout(scene.hudLayoutMetrics),
+      validateHudCanvasPixels: () => validateHudCanvasPixels(scene),
       validateUpgradeMenuLayout: () => validateUpgradeMenuLayout(scene),
       validateUpgradeMenuOwnedWeapons: () => validateUpgradeMenuOwnedWeapons(scene),
       prepUpgradeMenuOwnedAk47: () => {
