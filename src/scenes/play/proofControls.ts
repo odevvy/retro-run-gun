@@ -25,6 +25,10 @@ import {
   validateTwoEyesOnAllPlayerFrames,
   type PlayerPoseId,
 } from '../../textures/playerSprites';
+import {
+  AIRBORNE_PLAYER_POSES,
+  GROUNDED_BOOT_POSES,
+} from './playerGroundCanvas';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
@@ -367,6 +371,29 @@ teleportTo: (x) => {
       validatePlayerTwoEyes: () => validateTwoEyesOnAllPlayerFrames(),
       validatePlayerFeetSeal: () => validatePlayerFeetSealOnAllFrames(),
       playerGroundGapPx: () => scene.proofPlayerGroundGapPx(),
+      proofBootGrassCanvasGap: () => scene.proofBootGrassCanvasGap(),
+      proofProbeSubpixelFootFloat: () => scene.proofProbeSubpixelFootFloat(),
+      proofSnapPlayerFeetForCanvas: () => scene.proofSnapPlayerFeetForCanvas(),
+      bootGrassCanvasGroundedPoses: () => [...GROUNDED_BOOT_POSES],
+      bootGrassCanvasAirbornePoses: () => [...AIRBORNE_PLAYER_POSES],
+      validateBootGrassCanvas: () => {
+        const errors = [];
+        for (const poseId of GROUNDED_BOOT_POSES) {
+          const frameIndex = PLAYER_FRAMES.findIndex((f) => f.id === poseId);
+          if (frameIndex < 0) {
+            errors.push(`${poseId}: missing frame`);
+            continue;
+          }
+          scene.proofTeleport(400, null);
+          scene.proofPlayerPoseFrame(frameIndex);
+          scene.proofSnapPlayerFeetForCanvas();
+          const gap = scene.proofBootGrassCanvasGap().gapPx;
+          if (gap !== 0) {
+            errors.push(`${poseId}: canvas boot–grass gap ${gap}px (expected 0)`);
+          }
+        }
+        return errors;
+      },
       prepPlayerBootsShot: (poseId: PlayerPoseId) => {
         const frameIndex = PLAYER_FRAMES.findIndex((f) => f.id === poseId);
         if (frameIndex < 0) {
@@ -374,6 +401,7 @@ teleportTo: (x) => {
         }
         scene.proofTeleport(400, null);
         scene.proofPlayerPoseFrame(frameIndex);
+        scene.proofSnapPlayerFeetForCanvas();
         const cam = scene.cameras.main;
         cam.setScroll(
           Phaser.Math.Clamp(scene.player.x - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),

@@ -85,6 +85,8 @@ import {
   playerGunAnchor,
   playerSpriteBottomPaddingPx,
 } from '../textures/playerSprites';
+import { measureBootGrassCanvasGap } from './play/playerGroundCanvas';
+import { snapPlayerFeetToWalkableTop, walkableTopAt } from './play/snapPlayerFeet';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
@@ -594,6 +596,8 @@ export class PlayScene extends Phaser.Scene {
     }
 
     this.updatePlayerAnim(body);
+    this.snapPlayerFeetToGround(body);
+    this.placeGun();
     this.rememberFooting(body);
     if (this.player.y > this.level.height) {
       this.hurtFromPit();
@@ -632,7 +636,20 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private playerFeetY(): number {
-    return this.player.y + 12;
+    return this.player.y + PLAYER_H / 2;
+  }
+
+  private snapPlayerFeetToGround(body: Phaser.Physics.Arcade.Body): void {
+    if (!(body.blocked.down || body.touching.down)) {
+      return;
+    }
+    const plank = this.standingOnOneWay();
+    const col = Math.floor(this.player.x / 16);
+    const top = walkableTopAt(this.level, col, this.playerFeetY(), plank);
+    if (top === null) {
+      return;
+    }
+    snapPlayerFeetToWalkableTop(this.player, body, top);
   }
 
   /** Proof: stand on the upper of two stacked one-way planks in level 2. */
@@ -681,6 +698,29 @@ export class PlayScene extends Phaser.Scene {
 
   proofPlayerGroundGapPx(): number {
     return playerSpriteBottomPaddingPx(this.playerFrameIndex());
+  }
+
+  proofSnapPlayerFeetForCanvas(): void {
+    const col = Phaser.Math.Clamp(
+      Math.floor(this.player.x / 16),
+      0,
+      this.level.surfaceY.length - 1,
+    );
+    const top = this.level.surfaceY[col];
+    if (typeof top === 'number') {
+      this.player.y = top - PLAYER_H / 2;
+    }
+  }
+
+  proofBootGrassCanvasGap() {
+    return measureBootGrassCanvasGap(this, this.player, this.proofGroundSurfaceY());
+  }
+
+  /** Subpixel center triggers a 1px canvas gap (used to prove the checker). */
+  proofProbeSubpixelFootFloat() {
+    const top = this.proofGroundSurfaceY();
+    this.player.y = top - PLAYER_H / 2 - 1;
+    return measureBootGrassCanvasGap(this, this.player, top);
   }
 
   proofGroundSurfaceY(): number {

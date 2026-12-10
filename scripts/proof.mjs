@@ -550,22 +550,54 @@ async function main() {
     if (feetSealErrors.length > 0) {
       throw new Error(`player feet seal:\n${feetSealErrors.join('\n')}`);
     }
+    const subpixelProbe = await page.evaluate(() => window.__proof.proofProbeSubpixelFootFloat());
+  await writeFile(
+    '/opt/cursor/artifacts/player-boot-grass-check-before.json',
+    `${JSON.stringify(
+      {
+        probe: subpixelProbe,
+        note: 'Subpixel player center (surface−12.04); checker must report gap≥1 when feet snap is skipped.',
+        airbornePosesExempt: await page.evaluate(() => window.__proof.bootGrassCanvasAirbornePoses()),
+      },
+      null,
+      2,
+    )}\n`,
+  );
+    if (subpixelProbe.gapPx < 1) {
+      throw new Error(`boot–grass probe expected gap≥1px on float, got ${subpixelProbe.gapPx}`);
+    }
+    const bootCanvasErrors = await page.evaluate(() => window.__proof.validateBootGrassCanvas());
+    await writeFile(
+      '/opt/cursor/artifacts/player-boot-grass-check-after.json',
+      `${JSON.stringify(
+        {
+          groundedPoses: await page.evaluate(() => window.__proof.bootGrassCanvasGroundedPoses()),
+          errors: bootCanvasErrors,
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    if (bootCanvasErrors.length > 0) {
+      throw new Error(`boot–grass canvas:\n${bootCanvasErrors.join('\n')}`);
+    }
     const bootsPoses = ['idle0', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5'];
     const bootGaps = [];
     for (const poseId of bootsPoses) {
       await page.evaluate((id) => window.__proof.prepPlayerBootsShot(id), poseId);
       await page.waitForTimeout(80);
-      const gap = await page.evaluate(() => window.__proof.playerGroundGapPx());
-      bootGaps.push(`${poseId}=${gap}px`);
-      if (gap !== 0) {
-        throw new Error(`player ground gap ${gap}px on pose ${poseId} (expected 0)`);
+      const canvasGap = await page.evaluate(() => window.__proof.proofBootGrassCanvasGap());
+      bootGaps.push(`${poseId}=canvas${canvasGap.gapPx}px`);
+      if (canvasGap.gapPx !== 0) {
+        throw new Error(`boot–grass canvas gap ${canvasGap.gapPx}px on L1 ${poseId}`);
       }
-      const bootsFile = `player-feet-${poseId}-8x.png`;
+      const bootsFile = `player-feet-l1-${poseId}-8x.png`;
       await textureHookZoomShot(page, 'playerBootsZoomPng8x', bootsFile);
       await assertZoomHasVisibleInk(page, `${dir}/${bootsFile}`);
       await copyFile(`${dir}/${bootsFile}`, `/opt/cursor/artifacts/${bootsFile}`);
+      await copyFile(`${dir}/${bootsFile}`, `/opt/cursor/artifacts/player-feet-${poseId}-8x.png`);
     }
-    console.log(`player feet ground contact ok (${bootGaps.join(', ')})`);
+    console.log(`player boot–grass canvas L1 ok (${bootGaps.join(', ')})`);
 
     const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
     assertViewportXNoOscillation(rightRunSamples, 'flat run right');
@@ -996,6 +1028,22 @@ async function main() {
     await writeDataUrlPng(hudFrameL2, 'hud-v3-l2-frame.png');
     await copyFile(`${dir}/hud-v3-l2-frame.png`, '/opt/cursor/artifacts/hud-v3-l2-frame.png');
     console.log('L2 HUD layout ok', metricsL2);
+    const bootsPosesL2 = ['idle0', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5'];
+    const bootGapsL2 = [];
+    for (const poseId of bootsPosesL2) {
+      await pageL2.evaluate((id) => window.__proof.prepPlayerBootsShot(id), poseId);
+      await pageL2.waitForTimeout(80);
+      const canvasGap = await pageL2.evaluate(() => window.__proof.proofBootGrassCanvasGap());
+      bootGapsL2.push(`${poseId}=canvas${canvasGap.gapPx}px`);
+      if (canvasGap.gapPx !== 0) {
+        throw new Error(`boot–grass canvas gap ${canvasGap.gapPx}px on L2 ${poseId}`);
+      }
+      const bootsFile = `player-feet-l2-${poseId}-8x.png`;
+      await textureHookZoomShot(pageL2, 'playerBootsZoomPng8x', bootsFile);
+      await assertZoomHasVisibleInk(pageL2, `${dir}/${bootsFile}`);
+      await copyFile(`${dir}/${bootsFile}`, `/opt/cursor/artifacts/${bootsFile}`);
+    }
+    console.log(`player boot–grass canvas L2 ok (${bootGapsL2.join(', ')})`);
     const treeErrorsL2 = await pageL2.evaluate(() => window.__proof.validateTreePlacement());
     if (treeErrorsL2.length > 0) {
       throw new Error(`L2 tree placement:\n${treeErrorsL2.join('\n')}`);
