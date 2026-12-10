@@ -696,8 +696,8 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Webm demo: follow camera, no enemies, no damage. */
-  proofPrepMovementVideo(): void {
-    this.prepMovementProofCommon(720);
+  proofPrepMovementVideo(atX = 720): void {
+    this.prepMovementProofCommon(atX);
     const cam = this.cameras.main;
     cam.setZoom(1);
     cam.startFollow(this.player, true, 1, 0);

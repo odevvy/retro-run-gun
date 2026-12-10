@@ -73,11 +73,12 @@ async function recordLevel(level, fileBase) {
     await page.goto(`${base}/${qs}`, { waitUntil: 'networkidle' });
     await page.waitForFunction(() => typeof window.__proof?.prepMovementVideo === 'function');
     await page.click('canvas');
-    await page.evaluate(() => window.__proof.prepMovementVideo());
+    const startX = level === 2 ? 720 : 480;
+    await page.evaluate((x) => window.__proof.prepMovementVideo(x), startX);
     await page.waitForTimeout(400);
 
     await page.keyboard.down('ArrowRight');
-    await page.waitForTimeout(2000);
+    await page.waitForTimeout(level === 2 ? 2000 : 1200);
     await page.keyboard.up('ArrowRight');
 
     for (let i = 0; i < 4; i += 1) {
