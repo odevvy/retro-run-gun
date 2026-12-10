@@ -5,6 +5,10 @@ export type HudCanvasMeasurements = {
   heartLeft: number;
   weaponLeft: number;
   creditsLeft: number | null;
+  heartCenterY: number;
+  scoreCenterY: number;
+  weaponCenterY: number;
+  moneyDigitCenterY: number;
   coinCenterY: number;
   digitCenterY: number;
   coinToDigitGap: number;
@@ -112,6 +116,10 @@ export async function measureHudCanvasAlignment(
     throw new Error('HUD canvas ink measure failed (crop empty)');
   }
 
+  const scoreInkTop = Math.min(scoreLabelInk.top, scoreValInk.top);
+  const scoreInkBottom = Math.max(scoreLabelInk.bottom, scoreValInk.bottom);
+  const scoreCenterY = (scoreInkTop + scoreInkBottom) / 2;
+
   const scoreGap = scoreValInk.left - scoreLabelInk.right - 1;
   const coinToDigitGap = moneyInk.left - coinInk.right - 1;
 
@@ -119,6 +127,10 @@ export async function measureHudCanvasAlignment(
     heartLeft: heartInk.left,
     weaponLeft: weaponInk.left,
     creditsLeft: creditsInk?.left ?? null,
+    heartCenterY: heartInk.cy,
+    scoreCenterY,
+    weaponCenterY: weaponInk.cy,
+    moneyDigitCenterY: moneyInk.cy,
     coinCenterY: coinInk.cy,
     digitCenterY: moneyInk.cy,
     coinToDigitGap,
@@ -143,6 +155,16 @@ export async function validateHudCanvasPixels(scene: PlayScene): Promise<string[
   if (measured.creditsLeft !== null && measured.heartLeft !== measured.creditsLeft) {
     errors.push(
       `credits left opaque ${measured.creditsLeft} !== heart ${measured.heartLeft}`,
+    );
+  }
+  if (Math.round(measured.heartCenterY) !== Math.round(measured.scoreCenterY)) {
+    errors.push(
+      `row1 heart cy ${measured.heartCenterY.toFixed(2)} !== SCORE cy ${measured.scoreCenterY.toFixed(2)}`,
+    );
+  }
+  if (Math.round(measured.weaponCenterY) !== Math.round(measured.moneyDigitCenterY)) {
+    errors.push(
+      `row2 weapon cy ${measured.weaponCenterY.toFixed(2)} !== money digit cy ${measured.moneyDigitCenterY.toFixed(2)}`,
     );
   }
   if (Math.round(measured.coinCenterY) !== Math.round(measured.digitCenterY)) {

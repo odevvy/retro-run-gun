@@ -10,31 +10,10 @@ import {
 import { weaponById } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
 import { playAmmoLabel } from './playWeaponStats';
+import { drawHudHeart, HEART_SPRITE_H, HEART_SPRITE_W } from './hudHeart';
 
-function drawHeart(
-  gfx: Phaser.GameObjects.Graphics,
-  x: number,
-  y: number,
-  filled: boolean,
-  flash = false,
-): void {
-  let color = filled ? 0xe23d3d : 0x3a2c32;
-  if (flash && filled) {
-    color = 0xffffff;
-  } else if (flash && !filled) {
-    color = 0x8fce62;
-  }
-  gfx.fillStyle(color, 1);
-  gfx.fillRect(x, y + 1, 1, 4);
-  gfx.fillRect(x + 1, y, 2, 1);
-  gfx.fillRect(x + 4, y, 2, 1);
-  gfx.fillRect(x, y + 1, 7, 2);
-  gfx.fillRect(x + 1, y + 3, 5, 1);
-  gfx.fillRect(x + 2, y + 4, 3, 1);
-  gfx.fillRect(x + 3, y + 5, 1, 1);
-}
-
-const HEART_PIXEL_H = 6;
+const HEART_PIXEL_H = HEART_SPRITE_H;
+const HEART_CELL_STEP = HEART_SPRITE_W + 2;
 const HUD_PAD_TOP = 4;
 const HUD_ROW_STEP = SILKSCREEN_SIZE;
 const HUD_ROW_GAP = 2;
@@ -106,11 +85,12 @@ export function refreshPlayHud(scene: PlayScene): void {
     return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
   };
 
-  const heartY = Math.round(textMid(heartRowY) - HEART_PIXEL_H / 2);
+  // Row 1: heart ink vertical centre matches SCORE ink (Silkscreen at heartRowY).
+  const heartY = heartRowY + 4;
   const heartFlash = heartBlink === 1;
-  const heartRight = HUD_LEFT_X + MAX_HEALTH * 9;
+  const heartRight = HUD_LEFT_X + MAX_HEALTH * HEART_CELL_STEP;
   for (let i = 0; i < MAX_HEALTH; i += 1) {
-    drawHeart(scene.hud, HUD_LEFT_X + i * 9, heartY, i < scene.health, heartFlash);
+    drawHudHeart(scene.hud, HUD_LEFT_X + i * HEART_CELL_STEP, heartY, i < scene.health, heartFlash);
   }
   const heartBounds: HudBounds = {
     left: HUD_LEFT_X,
@@ -151,10 +131,7 @@ export function refreshPlayHud(scene: PlayScene): void {
     right: scoreValueBounds.right,
     bottom: scoreLabelBounds.bottom,
   };
-  const moneyRowY = Math.max(
-    heartRowY + HUD_LEFT_ROW_STEP,
-    scoreBounds.bottom + 1,
-  );
+  const moneyRowY = weaponRowY;
 
   const coinRect: CoinRect = { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0, rowCy: 0 };
   const moneyText = layoutMoneyHudRight(
