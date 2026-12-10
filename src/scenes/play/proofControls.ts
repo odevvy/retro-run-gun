@@ -356,6 +356,7 @@ teleportTo: (x) => {
         );
         cam.stopFollow();
       },
+      aliveFlyerCount: () => scene.proofAliveFlyerCount(),
       prepFlyerArtShot: () => {
         scene.proofTeleport(1200, null);
         const cam = scene.cameras.main;

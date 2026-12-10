@@ -89,6 +89,7 @@ export type ProofControls = {
   prepSoldierArtShot(): void;
   prepGuardArtShot(): void;
   prepFlyerArtShot(): void;
+  aliveFlyerCount(): number;
   spawnMarkers(): readonly { kind: 'soldier' | 'flyer'; x: number; stand: boolean }[];
   /** Teleport near a spawn/flyer marker so it can activate. */
   prepEnemyMarker(markerX: number): void;

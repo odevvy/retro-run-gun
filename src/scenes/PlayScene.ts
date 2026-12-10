@@ -92,6 +92,10 @@ import {
   HEART_FULL_SCORE_BONUS,
   HEART_HEAL_AMOUNT,
   LEVEL2_START_CREDITS,
+  FLYER_MAX_ALIVE_BOSS,
+  FLYER_MAX_ALIVE_L2,
+  FLYER_SPAWN_INTERVAL_BOSS_MS,
+  FLYER_SPAWN_INTERVAL_L2_MS,
 } from '../tuning';
 import { GameSfx } from '../audio/gameSfx';
 import { JUICE } from '../juice/juiceConfig';
@@ -252,6 +256,9 @@ export class PlayScene extends Phaser.Scene {
   private boot: PlayBoot = {};
   private flyers: Flyer[] = [];
   private pendingFlyers: FlyerTrigger[] = [];
+  private flyerSpawnCooldownMs = 0;
+  private arenaFlyerQueue = 0;
+  private arenaFlyerSpot = 0;
   private flyerGroup!: Phaser.Physics.Arcade.Group;
   private boss!: BossController;
   private foeShots!: Phaser.Physics.Arcade.Group;
@@ -1604,6 +1611,9 @@ export class PlayScene extends Phaser.Scene {
     this.pending = [];
     this.flyers = [];
     this.pendingFlyers = [];
+    this.flyerSpawnCooldownMs = 0;
+    this.arenaFlyerQueue = 0;
+    this.arenaFlyerSpot = 0;
     this.bossBarKey = '';
     this.arenaLocked = false;
     this.endCard = 'none';
@@ -2219,18 +2229,99 @@ export class PlayScene extends Phaser.Scene {
     });
   }
 
+  proofAliveFlyerCount(): number {
+    return this.countAliveFlyers();
+  }
+
+  private countAliveFlyers(): number {
+    let count = 0;
+    for (const flyer of this.flyers) {
+      const sprite = flyer.sprite;
+      if (sprite.active && sprite.getData('dying') !== true) {
+        count += 1;
+      }
+    }
+    return count;
+  }
+
+  private flyerAliveCap(): number {
+    if (this.levelIndex < 2) {
+      return 0;
+    }
+    return this.arenaLocked ? FLYER_MAX_ALIVE_BOSS : FLYER_MAX_ALIVE_L2;
+  }
+
+  private flyerSpawnIntervalMs(): number {
+    return this.arenaLocked ? FLYER_SPAWN_INTERVAL_BOSS_MS : FLYER_SPAWN_INTERVAL_L2_MS;
+  }
+
+  /** Shared gate for level triggers, arena queue, and boss summons. */
+  private tryReleaseFlyer(spec: FlyerTrigger): boolean {
+    if (this.levelIndex < 2) {
+      return false;
+    }
+    if (this.flyerSpawnCooldownMs > 0) {
+      return false;
+    }
+    if (this.countAliveFlyers() >= this.flyerAliveCap()) {
+      return false;
+    }
+    const flyer = Flyer.spawn(this, this.flyerGroup, spec);
+    if (!flyer) {
+      return false;
+    }
+    this.flyers.push(flyer);
+    this.flyerSpawnCooldownMs = this.flyerSpawnIntervalMs();
+    this.trimFlyersToCap();
+    return true;
+  }
+
+  private trimFlyersToCap(): void {
+    while (this.countAliveFlyers() > this.flyerAliveCap()) {
+      let culled = false;
+      for (const flyer of this.flyers) {
+        const sprite = flyer.sprite;
+        if (sprite.active && sprite.getData('dying') !== true) {
+          sprite.disableBody(true, true);
+          culled = true;
+          break;
+        }
+      }
+      if (!culled) {
+        break;
+      }
+    }
+  }
+
+  private drainArenaFlyerQueue(): void {
+    if (!this.arenaLocked || this.arenaFlyerQueue <= 0) {
+      return;
+    }
+    const spots = [this.arena.x + 72, this.arena.x + 210];
+    const x = spots[this.arenaFlyerSpot % spots.length] ?? this.arena.x + 140;
+    const from: FlyerTrigger['from'] = this.player.x > x ? 'right' : 'left';
+    if (this.tryReleaseFlyer({ x, y: 96, from })) {
+      this.arenaFlyerQueue -= 1;
+      this.arenaFlyerSpot += 1;
+    }
+  }
+
   private updateFlyers(time: number, delta: number): void {
+    if (this.levelIndex < 2) {
+      return;
+    }
+    if (this.flyerSpawnCooldownMs > 0) {
+      this.flyerSpawnCooldownMs = Math.max(0, this.flyerSpawnCooldownMs - delta);
+    }
+    this.drainArenaFlyerQueue();
     for (let i = this.pendingFlyers.length - 1; i >= 0; i -= 1) {
       const spec = this.pendingFlyers[i];
       if (!spec || this.player.x < spec.x - FLYER_LEAD) {
         continue;
       }
-      const flyer = Flyer.spawn(this, this.flyerGroup, spec);
-      if (!flyer) {
-        continue;
+      if (this.tryReleaseFlyer(spec)) {
+        this.pendingFlyers.splice(i, 1);
       }
-      this.flyers.push(flyer);
-      this.pendingFlyers.splice(i, 1);
     }
     for (const flyer of this.flyers) {
       flyer.update(delta, time, this.player.x, this.player.y, this.flightFloor(flyer.sprite.x));
@@ -2472,15 +2563,7 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private spawnArenaFlyers(count: number): void {
-    const spots = [this.arena.x + 72, this.arena.x + 210];
-    for (let i = 0; i < count; i += 1) {
-      const x = spots[i] ?? this.arena.x + 140;
-      const from: FlyerTrigger['from'] = this.player.x > x ? 'right' : 'left';
-      const flyer = Flyer.spawn(this, this.flyerGroup, { x, y: 96, from });
-      if (flyer) {
-        this.flyers.push(flyer);
-      }
-    }
+    this.arenaFlyerQueue += count;
   }
 
   private soldiersInArena(): number {
@@ -2557,6 +2640,7 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     this.arenaLocked = true;
+    this.trimFlyersToCap();
     this.cameras.main.stopFollow();
     this.boss.activate();
 

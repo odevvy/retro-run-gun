@@ -42,3 +42,10 @@ export const ENEMY_MIN_STEP_RISE_PX = 8;
 export const FLYER_CRUISE_SPEED = 52;
 export const FLYER_DIVE_SPEED = 84;
 export const FLYER_RISE_SPEED = 70;
+
+/** Level 2: max scout drones alive outside the gunship arena. */
+export const FLYER_MAX_ALIVE_L2 = 3;
+/** Gunship fight: tighter cap and slower reinforcements. */
+export const FLYER_MAX_ALIVE_BOSS = 2;
+export const FLYER_SPAWN_INTERVAL_L2_MS = 2800;
+export const FLYER_SPAWN_INTERVAL_BOSS_MS = 5200;
