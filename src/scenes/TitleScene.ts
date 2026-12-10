@@ -23,6 +23,12 @@ const PARALLAX_LOOP_W = 512;
 const PARALLAX_STRIP_W = PARALLAX_LOOP_W + GAME_WIDTH;
 const SCROLL_SPEED = 28;
 const TILE = 16;
+/** Jungle prop spacing along the title parallax strip (~2–3 trees in view). */
+const TREE_SPACING = 144;
+const RUNNER_COUNT = 2;
+/** Stagger so at most 1–2 soldiers are on screen and respawns feel spaced out. */
+const RUNNER_SPAWN_GAP = GAME_WIDTH + 120;
+const RUNNER_PARADE_SPEED = ENEMY_SPEED * 0.85;
 
 type RunnerSprite = Phaser.GameObjects.Sprite & { laneOffset: number };
 
@@ -31,11 +37,15 @@ type TitleProofApi = {
   snapRunnerForProof(): void;
   advanceScroll(seconds: number): void;
   groundCoversViewport(): boolean;
+  treesOnScreen(): number;
+  soldiersOnScreen(): number;
+  heroRunFrame(): number;
 };
 
 export class TitleScene extends Phaser.Scene {
   private parallax!: Phaser.GameObjects.Container;
   private hero!: Phaser.GameObjects.Container;
+  private heroBody!: Phaser.GameObjects.Sprite;
   private runners: RunnerSprite[] = [];
   private promptLayer!: Phaser.GameObjects.Container;
   private scroll = 0;
@@ -59,9 +69,9 @@ export class TitleScene extends Phaser.Scene {
     this.hero = this.add.container(Math.floor(GAME_WIDTH / 2), heroCenterY).setDepth(5);
     this.buildHero();
 
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < RUNNER_COUNT; i += 1) {
       const runner = this.add.sprite(
-        GAME_WIDTH + 60 + i * 110,
+        GAME_WIDTH + 60 + i * RUNNER_SPAWN_GAP,
         GROUND_Y,
         SOLDIER_SHEET_KEY,
         0,
@@ -71,7 +81,7 @@ export class TitleScene extends Phaser.Scene {
       runner.play('soldier-run');
       runner.setFlipX(true);
       runner.setDepth(4);
-      runner.laneOffset = i * 110;
+      runner.laneOffset = i * RUNNER_SPAWN_GAP;
       this.runners.push(runner);
     }
 
@@ -132,6 +142,9 @@ export class TitleScene extends Phaser.Scene {
           this.parallax.x = -Math.floor(this.scroll);
         },
         groundCoversViewport: () => this.groundCoversViewport(),
+        treesOnScreen: () => this.treesOnScreen(),
+        soldiersOnScreen: () => this.soldiersOnScreen(),
+        heroRunFrame: () => this.heroRunFrame(),
       };
     }
   }
@@ -145,9 +158,8 @@ export class TitleScene extends Phaser.Scene {
     const heroCenterY = GROUND_Y - 12 * HERO_SCALE;
     this.hero.y = heroCenterY + Math.sin(this.heroBobPhase / 420) * 2;
 
-    const runnerSpeed = ENEMY_SPEED * 0.85;
     for (const runner of this.runners) {
-      runner.x -= runnerSpeed * dt;
+      runner.x -= RUNNER_PARADE_SPEED * dt;
       if (runner.x < -32) {
         runner.x = GAME_WIDTH + 40 + runner.laneOffset;
       }
@@ -168,16 +180,42 @@ export class TitleScene extends Phaser.Scene {
       );
       this.parallax.add(this.add.image(x, GROUND_Y, 'grass').setOrigin(0, 0));
     }
-    for (let x = 32; x < PARALLAX_STRIP_W; x += 72) {
+    for (let x = TREE_SPACING; x < PARALLAX_STRIP_W; x += TREE_SPACING) {
       const trunk = this.add.image(x, GROUND_Y, 'trunk').setOrigin(0.5, 1);
       const canopy = this.add.image(x, GROUND_Y - 48, 'canopy').setOrigin(0.5, 1);
       this.parallax.add([trunk, canopy]);
-      if (Math.floor(x / 72) % 2 === 0) {
+      if (Math.floor(x / TREE_SPACING) % 2 === 0) {
         this.parallax.add(
           this.add.image(x + 18, GROUND_Y, 'crate').setOrigin(0.5, 1),
         );
       }
     }
+  }
+
+  private treesOnScreen(): number {
+    const viewLeft = -this.parallax.x;
+    const viewRight = viewLeft + GAME_WIDTH;
+    let trunks = 0;
+    for (const child of this.parallax.list) {
+      if (!(child instanceof Phaser.GameObjects.Image) || child.texture.key !== 'trunk') {
+        continue;
+      }
+      const x = child.x;
+      if (x >= viewLeft - 8 && x <= viewRight + 8) {
+        trunks += 1;
+      }
+    }
+    return trunks;
+  }
+
+  private soldiersOnScreen(): number {
+    return this.runners.filter((r) => r.x >= -32 && r.x <= GAME_WIDTH + 32).length;
+  }
+
+  private heroRunFrame(): number {
+    const frame = this.heroBody.anims.currentFrame?.frame ?? this.heroBody.frame;
+    const n = Number(frame.name);
+    return Number.isFinite(n) ? n : 0;
   }
 
   /** True when grass+dirt tiles underlap every viewport column at the ground rows. */
@@ -208,12 +246,14 @@ export class TitleScene extends Phaser.Scene {
 
   private buildHero(): void {
     const s = HERO_SCALE;
-    const body = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 0).setScale(s);
+    this.heroBody = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 0).setScale(s);
+    this.heroBody.play('player-run', true);
+    this.heroBody.anims.timeScale = SCROLL_SPEED / RUNNER_PARADE_SPEED;
     const gun = this.add
       .image(s * 9, s * 2, 'gun')
       .setScale(s)
       .setOrigin(0.5, 0.5);
-    this.hero.add([body, gun]);
+    this.hero.add([this.heroBody, gun]);
   }
 
   private drawStartPrompt(visible: boolean): void {
