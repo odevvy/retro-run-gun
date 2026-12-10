@@ -3,7 +3,8 @@ import { GAME_WIDTH } from '../constants';
 import { unionGameCrop } from '../proofCanvasZoom';
 import type { PlayScene } from '../scenes/PlayScene';
 import { WEAPON_ORDER, type WeaponId } from '../weapons';
-import { PLAYER_FRAMES, validatePlayerGunAnchors } from './playerSprites';
+import { validateGunGripOnCanvas } from './gunGripCanvasProof';
+import { PLAYER_FRAMES } from './playerSprites';
 
 function cropPlayerGunToCanvas(
   scene: PlayScene,
@@ -34,9 +35,9 @@ function cropPlayerGunToCanvas(
 
 /** 8× sheet: rows = owned weapons in order, cols = every player pose frame. */
 export function buildGunPoseContactSheet8x(scene: PlayScene): string | null {
-  const gripErrors = validatePlayerGunAnchors();
+  const gripErrors = validateGunGripOnCanvas(scene);
   if (gripErrors.length > 0) {
-    throw new Error(gripErrors.join('\n'));
+    throw new Error(`Gun grip canvas:\n${gripErrors.join('\n')}`);
   }
   const weapons = WEAPON_ORDER.filter((id) => scene.carry.has(id)) as WeaponId[];
   if (weapons.length === 0) {
@@ -88,4 +89,4 @@ export function buildGunPoseContactSheet8x(scene: PlayScene): string | null {
   return sheet.toDataURL('image/png');
 }
 
-export { validatePlayerGunAnchors };
+export { validateGunGripOnCanvas } from './gunGripCanvasProof';

@@ -70,10 +70,13 @@ import {
   updateGuardAnim,
   updateSoldierAnim,
 } from '../textures/enemySprites';
+import { weaponGripOriginNorm } from '../textures/gunGripCanvasProof';
 import {
   GUN_ANCHOR_BASE,
   PLAYER_FRAMES,
+  PLAYER_H,
   PLAYER_SHEET_KEY,
+  PLAYER_W,
   playerGunAnchor,
 } from '../textures/playerSprites';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
@@ -1374,8 +1377,13 @@ export class PlayScene extends Phaser.Scene {
     let x: number;
     let y: number;
     if (aimUp) {
-      x = Math.round(this.player.x + dir * 2);
-      y = Math.round(this.player.y - 10);
+      const anchor = playerGunAnchor(this.playerFrameIndex());
+      const tlX = this.player.x - PLAYER_W / 2;
+      const tlY = this.player.y - PLAYER_H / 2;
+      const gripX = dir > 0 ? tlX + anchor.gunX : tlX + (PLAYER_W - anchor.gunX);
+      const gripY = tlY + anchor.gunY;
+      x = Math.round(gripX);
+      y = Math.round(gripY - def.gunW);
     } else {
       x = Math.round(
         this.player.x + dir * (def.offsetX + def.gunW / 2 + BULLET_W / 2),
@@ -1442,6 +1450,14 @@ export class PlayScene extends Phaser.Scene {
     return true;
   }
 
+  private playerFrameIndex(): number {
+    const cutX = this.player.frame?.cutX;
+    if (typeof cutX === 'number' && cutX >= 0) {
+      return Math.floor(cutX / PLAYER_W);
+    }
+    return this.player.anims.currentFrame?.index ?? 0;
+  }
+
   private placeGun(): void {
     const def = weaponById(this.weaponId);
     const dir = this.player.flipX ? -1 : 1;
@@ -1452,20 +1468,27 @@ export class PlayScene extends Phaser.Scene {
     if (this.gun.texture.key !== def.texture) {
       this.gun.setTexture(def.texture);
     }
-    const frameIndex = this.player.anims.currentFrame?.index ?? 0;
+    const frameIndex = this.playerFrameIndex();
     const anchor = playerGunAnchor(frameIndex);
     const poseDx = anchor.gunX - GUN_ANCHOR_BASE.gunX;
     const poseDy = anchor.gunY - GUN_ANCHOR_BASE.gunY;
     if (this.aimHeld()) {
+      const gripNorm = weaponGripOriginNorm(def);
+      const tlX = this.player.x - PLAYER_W / 2;
+      const tlY = this.player.y - PLAYER_H / 2;
+      const gripX =
+        dir > 0 ? tlX + anchor.gunX : tlX + (PLAYER_W - anchor.gunX);
+      const gripY = tlY + anchor.gunY - kick;
+      this.gun.setOrigin(gripNorm.ox, gripNorm.oy);
       this.gun.setAngle(-90);
       this.gun.setFlipX(false);
       this.gun.setFlipY(false);
-      this.gun.setPosition(
-        Math.round(this.player.x + dir * anchor.gunX),
-        Math.round(this.player.y + anchor.gunY - kick),
-      );
+      this.gun.setDepth(7);
+      this.gun.setPosition(Math.round(gripX), Math.round(gripY));
       return;
     }
+    this.gun.setOrigin(0.5, 0.5);
+    this.gun.setDepth(6);
     this.gun.setAngle(0);
     this.gun.setFlipX(dir < 0);
     this.gun.setPosition(

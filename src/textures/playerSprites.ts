@@ -58,7 +58,7 @@ export const PLAYER_FRAMES: PlayerFrameSpec[] = [
   { id: 'jumpMid', gunX: 11, gunY: 11 },
   { id: 'jumpFall', gunX: 11, gunY: 11 },
   { id: 'shoot', gunX: 11, gunY: 10 },
-  { id: 'aimUp', gunX: 12, gunY: 5 },
+  { id: 'aimUp', gunX: 12, gunY: 7 },
 ];
 
 type LegPose = {
@@ -193,6 +193,19 @@ export function playerGunAnchor(frameIndex: number): { gunX: number; gunY: numbe
     return { ...GUN_ANCHOR_BASE };
   }
   return { gunX: spec.gunX, gunY: spec.gunY };
+}
+
+export function frameHandGripSpriteRect(frameIndex: number): {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+} {
+  const spec = PLAYER_FRAMES[frameIndex];
+  if (!spec) {
+    return { x: 9, y: 10, w: 6, h: 5 };
+  }
+  return handGripRect(poseLegs(spec.id).arm);
 }
 
 function handGripRect(arm: LegPose['arm']): { x: number; y: number; w: number; h: number } {
