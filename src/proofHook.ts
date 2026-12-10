@@ -94,6 +94,7 @@ export type ProofControls = {
   playerZoomPng8x(): Promise<string | null>;
   /** 8× contact sheet of every player animation frame, labelled. */
   playerContactSheetPng8x(): string | null;
+  validatePlayerTwoEyes(): readonly string[];
   playerFaceZoomPng4x(): Promise<string | null>;
   validateTreePlacement(): readonly string[];
   enemyContactSheetsPng8x(): {

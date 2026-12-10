@@ -78,13 +78,14 @@ function drawHead(ctx: CanvasRenderingContext2D, bob = 0): void {
   ctx.fillRect(3, y + 2, 10, 6);
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
   ctx.fillRect(3, y + 6, 2, 2);
+  ctx.fillRect(10, y + 5, 1, 2);
   const ey = y + 4;
   ctx.fillStyle = `#${EYE.toString(16)}`;
-  ctx.fillRect(5, ey, 1, 1);
-  ctx.fillRect(9, ey, 1, 1);
+  ctx.fillRect(6, ey, 1, 1);
+  ctx.fillRect(8, ey, 1, 1);
   ctx.fillStyle = `#${EYE_HI.toString(16)}`;
-  ctx.fillRect(5, ey, 1, 1);
-  ctx.fillRect(10, ey, 1, 1);
+  ctx.fillRect(6, ey - 1, 1, 1);
+  ctx.fillRect(9, ey - 1, 1, 1);
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
@@ -185,6 +186,44 @@ function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void 
   drawTorso(ctx, bob);
   drawArm(ctx, legs.arm);
   drawLegs(ctx, legs.left, legs.right);
+}
+
+const EYE_RGB = (EYE >> 16) & 0xff;
+const EYE_G = (EYE >> 8) & 0xff;
+const EYE_RGB_B = EYE & 0xff;
+
+/** Proof: each frame shows two separate eye pixels in the face band. */
+export function validateTwoEyesOnAllPlayerFrames(): string[] {
+  const errors: string[] = [];
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return ['player eye validate: canvas failed'];
+  }
+  for (const spec of PLAYER_FRAMES) {
+    drawPlayerFrame(ctx, spec.id);
+    const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+    let eyes = 0;
+    for (let y = 3; y <= 6; y += 1) {
+      for (let x = 4; x <= 11; x += 1) {
+        const i = (y * PLAYER_W + x) * 4;
+        if (
+          data[i] === EYE_RGB &&
+          data[i + 1] === EYE_G &&
+          data[i + 2] === EYE_RGB_B &&
+          data[i + 3] === 255
+        ) {
+          eyes += 1;
+        }
+      }
+    }
+    if (eyes < 2) {
+      errors.push(`${spec.id}: expected 2 eye pixels, saw ${eyes}`);
+    }
+  }
+  return errors;
 }
 
 export function playerGunAnchor(frameIndex: number): { gunX: number; gunY: number } {
