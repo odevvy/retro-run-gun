@@ -1,4 +1,4 @@
-import type Phaser from 'phaser';
+import Phaser from 'phaser';
 import type { BuiltLevel } from './types';
 
 export const TREE_TRUNK_H = 48;
@@ -46,6 +46,37 @@ export function placeLevelTrees(
     }
   }
   return placed;
+}
+
+/** Trunk and canopy images spawned as level decoration (not title parallax). */
+export function countTreeSprites(scene: Phaser.Scene): number {
+  let count = 0;
+  for (const child of scene.children.list) {
+    if (!(child instanceof Phaser.GameObjects.Image)) {
+      continue;
+    }
+    const key = child.texture.key;
+    if (key === 'trunk' || key === 'canopy') {
+      count += 1;
+    }
+  }
+  return count;
+}
+
+export function validateLevelTreeCount(levelIndex: 1 | 2, placed: number, sprites: number): string[] {
+  const errors: string[] = [];
+  if (levelIndex === 2) {
+    if (placed !== 0) {
+      errors.push(`L2: expected 0 placed trees, got ${placed}`);
+    }
+    if (sprites !== 0) {
+      errors.push(`L2: expected 0 tree sprites, got ${sprites}`);
+    }
+  }
+  if (levelIndex === 1 && placed === 0) {
+    errors.push('L1: expected trees on the jungle level');
+  }
+  return errors;
 }
 
 export function validatePlacedTrees(level: BuiltLevel, trees: readonly PlacedTree[]): string[] {

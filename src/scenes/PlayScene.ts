@@ -989,16 +989,7 @@ export class PlayScene extends Phaser.Scene {
     for (let x = 24; x < this.level.width; x += 120) {
       this.add.image(x, 62, 'yard-silo').setScrollFactor(0.22).setDepth(0).setAlpha(0.85);
     }
-    this.placedTrees = placeLevelTrees(this, this.level, {
-      scrollFactor: treeScroll,
-      startCol: 3,
-      stepCol: 11,
-      withCrates: false,
-    });
-    for (const tree of this.placedTrees) {
-      const x = tree.x;
-      this.add.image(x + 18, tree.trunkBaseY, 'crate').setOrigin(0.5, 1).setDepth(1);
-    }
+    this.placedTrees = [];
   }
 
   private tileTexture(kind: TileKind): string {

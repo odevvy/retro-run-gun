@@ -3,7 +3,11 @@ import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, CAMERA_LERP_X } from '../../constants';
 import { MAX_HEALTH } from '../../tuning';
 import { levelDef } from '../../levels/catalog';
-import { validatePlacedTrees } from '../../levels/placeTrees';
+import {
+  countTreeSprites,
+  validateLevelTreeCount,
+  validatePlacedTrees,
+} from '../../levels/placeTrees';
 import { ammoFromEffective } from '../../weapons';
 import { soldierInAir, resetSoldierNavMetrics } from '../../enemies/soldierNav';
 import { ensureFlyerTexture } from '../../enemies/flyer';
@@ -65,6 +69,94 @@ import {
   validateUpgradeMenuOwnedWeapons,
 } from './upgradeMenuProof';
 import { drawPlayUpgradeMenu, upgradeMenuRows } from './upgradeMenu';
+
+function snapshotViewport(scene: PlayScene): Promise<HTMLImageElement | null> {
+  const renderer = scene.game.renderer;
+  if (!(renderer instanceof Phaser.Renderer.WebGL.WebGLRenderer)) {
+    return Promise.resolve(null);
+  }
+  return new Promise((resolve) => {
+    renderer.snapshotArea(0, 0, GAME_WIDTH, GAME_HEIGHT, (shot) => {
+      resolve(shot instanceof HTMLImageElement ? shot : null);
+    }, 'image/png', 1);
+  });
+}
+
+async function levelFullWidthStripPng2x(scene: PlayScene): Promise<string | null> {
+  const cam = scene.cameras.main;
+  cam.stopFollow();
+  const maxScroll = Math.max(0, scene.level.width - GAME_WIDTH);
+  const scale = 2;
+  const snaps: HTMLImageElement[] = [];
+  for (let scrollX = 0; scrollX <= maxScroll; scrollX += GAME_WIDTH) {
+    cam.setScroll(scrollX, 0);
+    await new Promise<void>((r) => {
+      scene.game.events.once(Phaser.Core.Events.POST_RENDER, () => r());
+    });
+    const shot = await snapshotViewport(scene);
+    if (!shot) {
+      cam.startFollow(scene.player, true, CAMERA_LERP_X, 0);
+      return null;
+    }
+    snaps.push(shot);
+  }
+  cam.startFollow(scene.player, true, CAMERA_LERP_X, 0);
+  const out = document.createElement('canvas');
+  out.width = snaps.length * GAME_WIDTH * scale;
+  out.height = GAME_HEIGHT * scale;
+  const ctx = out.getContext('2d');
+  if (!ctx) {
+    return null;
+  }
+  ctx.imageSmoothingEnabled = false;
+  for (let i = 0; i < snaps.length; i += 1) {
+    const shot = snaps[i];
+    if (!shot) {
+      continue;
+    }
+    ctx.drawImage(
+      shot,
+      0,
+      0,
+      shot.width,
+      shot.height,
+      i * GAME_WIDTH * scale,
+      0,
+      GAME_WIDTH * scale,
+      GAME_HEIGHT * scale,
+    );
+  }
+  return out.toDataURL('image/png');
+}
+
+async function levelMidViewportPng2x(scene: PlayScene): Promise<string | null> {
+  const cam = scene.cameras.main;
+  cam.stopFollow();
+  const scrollX = Phaser.Math.Clamp(
+    Math.floor(scene.level.width * 0.35 - GAME_WIDTH / 2),
+    0,
+    Math.max(0, scene.level.width - GAME_WIDTH),
+  );
+  cam.setScroll(scrollX, 0);
+  await new Promise<void>((r) => {
+    scene.game.events.once(Phaser.Core.Events.POST_RENDER, () => r());
+  });
+  const shot = await snapshotViewport(scene);
+  if (!shot) {
+    return null;
+  }
+  const scale = 2;
+  const out = document.createElement('canvas');
+  out.width = GAME_WIDTH * scale;
+  out.height = GAME_HEIGHT * scale;
+  const ctx = out.getContext('2d');
+  if (!ctx) {
+    return null;
+  }
+  ctx.imageSmoothingEnabled = false;
+  ctx.drawImage(shot, 0, 0, out.width, out.height);
+  return out.toDataURL('image/png');
+}
 
 export type PlayProofCallbacks = {
   prepEnemyMarkerFromProof: (markerX: number) => void;
@@ -515,6 +607,17 @@ teleportTo: (x) => {
       enemyContactSheetsPng8x: () => buildEnemyContactSheets8x(scene),
       validateTreePlacement: () =>
         validatePlacedTrees(scene.level, scene.placedTrees),
+      levelIndex: () => scene.levelIndex as 1 | 2,
+      countTreeSprites: () => countTreeSprites(scene),
+      placedTreeCount: () => scene.placedTrees.length,
+      validateLevelTreeCount: () =>
+        validateLevelTreeCount(
+          scene.levelIndex as 1 | 2,
+          scene.placedTrees.length,
+          countTreeSprites(scene),
+        ),
+      levelFullWidthStripPng2x: async () => levelFullWidthStripPng2x(scene),
+      levelMidViewportPng2x: async () => levelMidViewportPng2x(scene),
       soldierTextureZoomPng8x: (): Promise<string | null> => {
         let soldier: Phaser.Physics.Arcade.Sprite | null = null;
         for (const child of scene.enemies.getChildren()) {
