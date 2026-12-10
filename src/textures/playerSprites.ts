@@ -10,10 +10,10 @@ const SKIN = 0xf0c9a0;
 const SKIN_D = 0xd4a880;
 const HAIR = 0x5c4030;
 const HAIR_L = 0x7a5538;
-const SHADE_FRAME = 0x3a4a58;
-const SHADE_LENS = 0x243848;
-const SHADE_HI = 0x8ab0c8;
-const SHADE_BRIDGE = 0x4a5a68;
+/** Sunglasses: opaque lenses (not visor tint). */
+const SHADE_FRAME = 0x1c1c22;
+const SHADE_LENS = 0x08080c;
+const SHADE_HI = 0xf4f4fc;
 const SHIRT = 0xe23d3d;
 const SHIRT_D = 0xc42828;
 const COLLAR = 0xf4f4f4;
@@ -77,23 +77,36 @@ function drawHead(ctx: CanvasRenderingContext2D, bob = 0): void {
   ctx.fillStyle = `#${HAIR_L.toString(16)}`;
   ctx.fillRect(5, y, 2, 1);
   ctx.fillStyle = `#${SKIN.toString(16)}`;
-  ctx.fillRect(3, y + 2, 10, 6);
+  ctx.fillRect(3, y + 2, 10, 2);
+  ctx.fillRect(3, y + 6, 10, 2);
+  ctx.fillRect(3, y + 4, 1, 2);
+  ctx.fillRect(12, y + 4, 1, 2);
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
   ctx.fillRect(3, y + 6, 2, 2);
-  const sy = y + 4;
-  ctx.fillStyle = `#${SHADE_FRAME.toString(16)}`;
+  drawWayfarerShades(ctx, y + 4);
+}
+
+/** Classic wayfarers: solid lenses, thin frame, bridge, temple, lens glint. */
+function drawWayfarerShades(ctx: CanvasRenderingContext2D, sy: number): void {
+  const frame = SHADE_FRAME.toString(16);
+  const lens = SHADE_LENS.toString(16);
+  const hi = SHADE_HI.toString(16);
+  ctx.fillStyle = `#${frame}`;
   ctx.fillRect(4, sy - 1, 8, 1);
   ctx.fillRect(4, sy + 2, 8, 1);
-  ctx.fillRect(4, sy, 1, 2);
+  ctx.fillRect(3, sy, 1, 2);
   ctx.fillRect(11, sy, 1, 2);
-  ctx.fillStyle = `#${SHADE_BRIDGE.toString(16)}`;
-  ctx.fillRect(7, sy, 2, 2);
-  ctx.fillStyle = `#${SHADE_LENS.toString(16)}`;
-  ctx.fillRect(5, sy, 2, 2);
-  ctx.fillRect(9, sy, 2, 2);
-  ctx.fillStyle = `#${SHADE_HI.toString(16)}`;
+  ctx.fillRect(6, sy + 2, 2, 1);
+  ctx.fillStyle = `#${lens}`;
+  ctx.fillRect(4, sy, 3, 2);
+  ctx.fillRect(7, sy, 3, 2);
+  ctx.fillStyle = `#${frame}`;
+  ctx.fillRect(6, sy, 1, 2);
+  ctx.fillRect(11, sy, 1, 1);
+  ctx.fillRect(12, sy + 1, 1, 1);
+  ctx.fillStyle = `#${hi}`;
   ctx.fillRect(5, sy, 1, 1);
-  ctx.fillRect(10, sy, 1, 1);
+  ctx.fillRect(8, sy, 1, 1);
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
