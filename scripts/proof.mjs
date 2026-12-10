@@ -837,7 +837,38 @@ async function main() {
     await page.evaluate(() => {
       window.__proof.teleportTo(3112);
     });
-    await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 5000 });
+    await page.waitForFunction(
+      () => window.__proof.bossIntroSnapshot().introActive,
+      { timeout: 5000 },
+    );
+    const introStartL1 = await page.evaluate(() => window.__proof.bossIntroSnapshot());
+    const introStartErrL1 = await page.evaluate(
+      (snap) => window.__proof.validateBossIntroStart(snap),
+      introStartL1,
+    );
+    if (introStartErrL1.length > 0) {
+      throw new Error(`L1 boss intro start:\n${introStartErrL1.join('\n')}`);
+    }
+    await page.waitForTimeout(450);
+    await textureHookZoomShot(page, 'bossIntroHudZoomPng4x', '92-boss-intro-l1-mid-4x.png');
+    await copyFile(
+      `${dir}/92-boss-intro-l1-mid-4x.png`,
+      '/opt/cursor/artifacts/boss-intro-l1-mid-4x.png',
+    );
+    await page.waitForFunction(
+      () => !window.__proof.bossIntroSnapshot().introActive,
+      { timeout: 8000 },
+    );
+    const introEndErrL1 = await page.evaluate(() => window.__proof.validateBossIntroEnd());
+    if (introEndErrL1.length > 0) {
+      throw new Error(`L1 boss intro end:\n${introEndErrL1.join('\n')}`);
+    }
+    await textureHookZoomShot(page, 'bossIntroHudZoomPng4x', '93-boss-intro-l1-after-4x.png');
+    await copyFile(
+      `${dir}/93-boss-intro-l1-after-4x.png`,
+      '/opt/cursor/artifacts/boss-intro-l1-after-4x.png',
+    );
+    await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
     await shot(page, '14-boss-arena.png');
     await page.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 5000 });
     await shot(page, '15-boss-telegraph.png');
@@ -944,6 +975,37 @@ async function main() {
     console.log(`L2 yard flyer cap ok (peak ${maxFlyersYard})`);
 
     await pageL2.evaluate(() => window.__proof.teleportTo(3112));
+    await pageL2.waitForFunction(
+      () => window.__proof.bossIntroSnapshot().introActive,
+      { timeout: 8000 },
+    );
+    const introStartL2 = await pageL2.evaluate(() => window.__proof.bossIntroSnapshot());
+    const introStartErrL2 = await pageL2.evaluate(
+      (snap) => window.__proof.validateBossIntroStart(snap),
+      introStartL2,
+    );
+    if (introStartErrL2.length > 0) {
+      throw new Error(`L2 boss intro start:\n${introStartErrL2.join('\n')}`);
+    }
+    await pageL2.waitForTimeout(450);
+    await textureHookZoomShot(pageL2, 'bossIntroHudZoomPng4x', '94-boss-intro-l2-mid-4x.png');
+    await copyFile(
+      `${dir}/94-boss-intro-l2-mid-4x.png`,
+      '/opt/cursor/artifacts/boss-intro-l2-mid-4x.png',
+    );
+    await pageL2.waitForFunction(
+      () => !window.__proof.bossIntroSnapshot().introActive,
+      { timeout: 8000 },
+    );
+    const introEndErrL2 = await pageL2.evaluate(() => window.__proof.validateBossIntroEnd());
+    if (introEndErrL2.length > 0) {
+      throw new Error(`L2 boss intro end:\n${introEndErrL2.join('\n')}`);
+    }
+    await textureHookZoomShot(pageL2, 'bossIntroHudZoomPng4x', '95-boss-intro-l2-after-4x.png');
+    await copyFile(
+      `${dir}/95-boss-intro-l2-after-4x.png`,
+      '/opt/cursor/artifacts/boss-intro-l2-after-4x.png',
+    );
     await pageL2.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
     let maxFlyersBoss = 0;
     for (let i = 0; i < 30; i += 1) {

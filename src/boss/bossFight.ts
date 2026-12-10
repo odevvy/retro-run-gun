@@ -116,9 +116,13 @@ export class BossFight {
     this.enter('intro');
   }
 
+  isDamageable(): boolean {
+    return this.state !== 'wait' && this.state !== 'dying' && this.state !== 'dead';
+  }
+
   /** True when the bullet should disappear. Asleep armor does not count. */
   absorb(): boolean {
-    if (this.state === 'wait') {
+    if (!this.isDamageable()) {
       return false;
     }
     if (this.state === 'dying' || this.state === 'dead') {

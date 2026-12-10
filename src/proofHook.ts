@@ -28,6 +28,24 @@ export type ProofControls = {
   refillHearts(): void;
   bossHp(): number;
   bossMaxHp(): number;
+  proofPrepareBossArena(): void;
+  bossIntroSnapshot(): {
+    introActive: boolean;
+    bossX: number;
+    bossY: number;
+    arenaRight: number;
+    barVisible: boolean;
+    canDamage: boolean;
+  };
+  validateBossIntroStart(snapshot: {
+    introActive: boolean;
+    bossX: number;
+    arenaRight: number;
+    canDamage: boolean;
+  }): readonly string[];
+  validateBossIntroEnd(): readonly string[];
+  bossIntroHudZoomPng4x(): Promise<string | null>;
+  bossIntroProofWaitMs(): number;
   /** Stand on the arena floor beneath the boss sprite. */
   alignUnderBoss(): void;
   spawnHomingHeart(): void;

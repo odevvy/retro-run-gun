@@ -29,6 +29,11 @@ import {
   RUN_SPEED,
   SPAWN_LEAD,
 } from '../constants';
+import {
+  BossArenaIntro,
+  gunshipEntranceSpec,
+  walkerEntranceSpec,
+} from '../boss/bossArenaIntro';
 import type { BossController } from '../boss/bossController';
 import { BossFight, BOSS_H, BOSS_W, ensureFoeShotTexture } from '../boss/bossFight';
 import { ensureBossBombTexture, GunshipBoss } from '../boss/gunshipBoss';
@@ -278,6 +283,11 @@ export class PlayScene extends Phaser.Scene {
   private bossBar!: Phaser.GameObjects.Graphics;
   private bossBarKey = '';
   private arenaLocked = false;
+  private readonly bossArenaIntro = new BossArenaIntro();
+  private bossIntroBanner!: Phaser.GameObjects.BitmapText;
+  private bossIntroActivated = false;
+  private bossHomeX = 0;
+  private bossHomeY = 0;
   private soldierNavMetrics: SoldierNavMetrics = resetSoldierNavMetrics();
   private soldierHits = ENEMY_HITS;
   private soldierSpeed = ENEMY_SPEED;
@@ -599,7 +609,10 @@ export class PlayScene extends Phaser.Scene {
     this.updateFlyers(time, delta);
     this.lockArena();
     this.holdArenaCamera();
-    this.boss.update(delta, time, this.player.x, this.player.y);
+    this.updateBossArenaIntro(delta);
+    if (!this.bossArenaIntro.isActive) {
+      this.boss.update(delta, time, this.player.x, this.player.y);
+    }
     this.drawBossBar();
     this.cullFoeShots();
     this.cullBossBombs();
@@ -1653,6 +1666,11 @@ export class PlayScene extends Phaser.Scene {
     this.arenaFlyerSpot = 0;
     this.bossBarKey = '';
     this.arenaLocked = false;
+    this.bossArenaIntro.stop();
+    if (this.bossIntroBanner) {
+      this.bossIntroBanner.setVisible(false);
+    }
+    this.bossIntroActivated = false;
     this.endCard = 'none';
     this.soldierNavMetrics = resetSoldierNavMetrics();
     this.heartsFlashLeft = 0;
@@ -2518,9 +2536,13 @@ export class PlayScene extends Phaser.Scene {
         },
         ...sharedHooks,
       });
+      this.bossHomeX = this.boss.sprite.x;
+      this.bossHomeY = this.boss.sprite.y;
     } else {
       const x = this.arena.x + this.arena.width - BOSS_W / 2 - 4;
       const y = this.arena.floorY - BOSS_H / 2;
+      this.bossHomeX = x;
+      this.bossHomeY = y;
       this.boss = new BossFight(this, x, y, {
         fire: (sx, sy, vx, vy) => {
           this.spawnFoeShot(sx, sy, vx, vy);
@@ -2545,7 +2567,7 @@ export class PlayScene extends Phaser.Scene {
       shot.disableBody(true, true);
     });
     this.physics.add.overlap(this.player, this.boss.sprite, () => {
-      if (!this.boss.dangerous) {
+      if (!this.boss.dangerous || this.bossArenaIntro.isActive) {
         return;
       }
       this.hurtPlayer(this.boss.sprite.x);
@@ -2557,6 +2579,80 @@ export class PlayScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(23)
       .setVisible(false);
+    this.bossIntroBanner = this.add
+      .bitmapText(0, 18, 'silkscreen', 'BOSS FIGHT!', 8)
+      .setScrollFactor(0)
+      .setDepth(24)
+      .setTint(0xf0c14a)
+      .setVisible(false);
+  }
+
+  bossIntroActive(): boolean {
+    return this.bossArenaIntro.isActive;
+  }
+
+  proofBossCanTakeDamage(): boolean {
+    return this.boss.isDamageable();
+  }
+
+  proofBossHome(): { x: number; y: number } {
+    return { x: this.bossHomeX, y: this.bossHomeY };
+  }
+
+  proofPrepareBossArena(): void {
+    this.proofTeleport(this.arena.x + 48, null);
+    this.lockArena();
+  }
+
+  private startBossArenaIntro(): void {
+    const arenaRight = this.arena.x + this.arena.width;
+    const def = levelDef(this.levelIndex);
+    const spec =
+      def.boss === 'gunship'
+        ? gunshipEntranceSpec(arenaRight, this.bossHomeX, this.bossHomeY)
+        : walkerEntranceSpec(arenaRight, this.bossHomeX, this.bossHomeY);
+    this.bossIntroActivated = false;
+    this.boss.sprite.setPosition(spec.startX, spec.startY);
+    const body = this.boss.sprite.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      this.boss.sprite.enableBody(true, spec.startX, spec.startY, true, true);
+      body.reset(spec.startX, spec.startY);
+      body.setVelocity(0, 0);
+      body.setImmovable(true);
+    }
+    this.bossArenaIntro.start(spec);
+    const label = 'BOSS FIGHT!';
+    this.bossIntroBanner.setVisible(true);
+    this.bossIntroBanner.setX(
+      Math.round((GAME_WIDTH - gameTextWidth(this, label)) / 2),
+    );
+  }
+
+  private updateBossArenaIntro(delta: number): void {
+    if (!this.bossArenaIntro.isActive) {
+      return;
+    }
+    const step = this.bossArenaIntro.update(delta, this.boss.sprite);
+    this.bossIntroBanner.setVisible(this.bossArenaIntro.bannerVisible());
+    if (step.entranceComplete && !this.bossIntroActivated) {
+      this.boss.sprite.setPosition(this.bossHomeX, this.bossHomeY);
+      const body = this.boss.sprite.body;
+      if (body instanceof Phaser.Physics.Arcade.Body) {
+        body.reset(this.bossHomeX, this.bossHomeY);
+      }
+      this.boss.activate();
+      this.bossIntroActivated = true;
+    }
+    if (this.bossArenaIntro.introFinished()) {
+      this.boss.sprite.setPosition(this.bossHomeX, this.bossHomeY);
+      const settled = this.boss.sprite.body;
+      if (settled instanceof Phaser.Physics.Arcade.Body) {
+        settled.reset(this.bossHomeX, this.bossHomeY);
+        settled.setVelocity(0, 0);
+      }
+      this.bossArenaIntro.stop();
+      this.bossIntroBanner.setVisible(false);
+    }
   }
 
   private spawnFoeShot(x: number, y: number, vx: number, vy: number): void {
@@ -2717,7 +2813,7 @@ export class PlayScene extends Phaser.Scene {
     this.arenaLocked = true;
     this.trimFlyersToCap();
     this.cameras.main.stopFollow();
-    this.boss.activate();
+    this.startBossArenaIntro();
 
     const height = this.level.height;
     const wall = this.add.rectangle(this.arena.x - 12, height / 2, 16, height);

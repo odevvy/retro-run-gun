@@ -25,6 +25,13 @@ import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
 import { validateHudLayout } from './hudLayoutProof';
 import {
+  bossIntroHudCrop,
+  bossIntroSnapshot,
+  validateBossIntroEnd,
+  validateBossIntroStart,
+  BOSS_INTRO_PROOF_WAIT_MS,
+} from '../../boss/bossIntroProof';
+import {
   grantAk47ForMenuProof,
   validateUpgradeMenuLayout,
   validateUpgradeMenuOwnedWeapons,
@@ -81,6 +88,18 @@ teleportTo: (x) => {
       maxSoldierStuckMs: () => scene.soldierNavMetrics.maxStuckMs,
       bossHp: () => scene.boss.health,
       bossMaxHp: () => scene.boss.maxHp,
+      proofPrepareBossArena: () => scene.proofPrepareBossArena(),
+      bossIntroSnapshot: () => bossIntroSnapshot(scene),
+      validateBossIntroStart: (snap) => validateBossIntroStart(snap),
+      validateBossIntroEnd: () => {
+        const home = scene.proofBossHome();
+        return validateBossIntroEnd(scene, scene.boss, home.x, home.y);
+      },
+      bossIntroHudZoomPng4x: (): Promise<string | null> => {
+        const crop = bossIntroHudCrop();
+        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
+      bossIntroProofWaitMs: () => BOSS_INTRO_PROOF_WAIT_MS,
       alignUnderBoss: () => {
         scene.proofTeleport(scene.boss.sprite.x, null);
       },
