@@ -8,8 +8,19 @@ import {
 } from '../gameText';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
 import { SOLDIER_SHEET_KEY } from '../textures/enemySprites';
-import { PLAYER_SHEET_KEY } from '../textures/playerSprites';
-import { titleHeroGunLocalPosition, validateTitleHeroGunHandOverlap } from '../textures/titleHeroGun';
+import {
+  GUN_ANCHOR_BASE,
+  PLAYER_H,
+  PLAYER_SHEET_KEY,
+  playerGunAnchor,
+} from '../textures/playerSprites';
+import { weaponById } from '../weapons';
+import { TITLE_HERO_SCALE } from '../textures/titleHeroGun';
+import {
+  measureTitleLoopPacing,
+  titleHeroLiveStripPng8x,
+  validateTitleHeroGunHandOverlapLive,
+} from '../textures/titleHeroLiveProof';
 import { buildTitleHeroRunCycleStrip8x } from '../textures/titleHeroProof';
 import {
   TITLE_HERO_RUN_FPS,
@@ -22,10 +33,10 @@ import {
 
 const TITLE_LINE_1 = 'RETRO';
 const TITLE_LINE_2 = 'GUN';
-const PROMPT_LABEL = 'DRUK ENTER';
+const PROMPT_LABEL = 'PUSH ENTER TO START';
 const TITLE_FONT_SIZE = SILKSCREEN_SIZE * 3;
 const TITLE_LINE_GAP = 6;
-const HERO_SCALE = 2;
+const HERO_SCALE = TITLE_HERO_SCALE;
 /** Grass top row in level 1 jungle screens. */
 const GROUND_Y = 184;
 const PARALLAX_LOOP_W = 512;
@@ -59,7 +70,11 @@ type TitleProofApi = {
   };
   titleHeroRunCycleStrip8x(): string | null;
   titleHeroCanvasInk(): Promise<number>;
-  validateTitleHeroGunHandOverlap(): string[];
+  validateTitleHeroGunHandOverlapLive(): string[];
+  titleHeroLiveStripPng8x(): Promise<string | null>;
+  measureTitleLoopPacingLive(durationMs: number): Promise<import('../textures/titleHeroLiveProof').TitleLoopPacingReport>;
+  frameMetrics(): { deltaMs: number; scrollPx: number; scrollStepPx: number };
+  promptLabel(): string;
   sampleTitleLoopDeltas(frames: number): {
     scrollDeltas: number[];
     soldierDeltas: number[];
@@ -75,11 +90,14 @@ export class TitleScene extends Phaser.Scene {
   private heroGun!: Phaser.GameObjects.Image;
   private runners: RunnerSprite[] = [];
   private promptLayer!: Phaser.GameObjects.Container;
+  private promptText?: Phaser.GameObjects.BitmapText;
   private scrollPhase = 0;
   private paradeClock = 0;
   private promptY = 0;
   private blinkOn = true;
   private blinkMs = 0;
+  private lastFrameDeltaMs = 0;
+  private lastScrollStepPx = 0;
 
   constructor() {
     super('title');
@@ -167,7 +185,7 @@ export class TitleScene extends Phaser.Scene {
         advanceScroll: (seconds: number) => {
           this.scrollPhase = seconds * SCROLL_SPEED;
           this.paradeClock = seconds;
-          this.parallax.x = -this.wrapScroll(this.scrollPhase);
+          this.parallax.x = -this.scrollOffsetPx();
           this.placeSoldiers();
         },
         groundCoversViewport: () => this.groundCoversViewport(),
@@ -182,15 +200,43 @@ export class TitleScene extends Phaser.Scene {
         }),
         titleHeroRunCycleStrip8x: () => buildTitleHeroRunCycleStrip8x(this),
         titleHeroCanvasInk: () => this.titleHeroCanvasInk(),
-        validateTitleHeroGunHandOverlap: () => validateTitleHeroGunHandOverlap(),
+        validateTitleHeroGunHandOverlapLive: () => this.validateTitleHeroGunHandOverlapLive(),
+        titleHeroLiveStripPng8x: () => titleHeroLiveStripPng8x(this, this.heroBody, this.heroGun),
+        measureTitleLoopPacingLive: (durationMs: number) =>
+          measureTitleLoopPacing(
+            () => this.frameMetrics(),
+            durationMs,
+          ),
+        frameMetrics: () => this.frameMetrics(),
+        promptLabel: () => PROMPT_LABEL,
         sampleTitleLoopDeltas: (frames: number) => this.sampleTitleLoopDeltas(frames),
       };
     }
   }
 
-  private wrapScroll(phase: number): number {
-    const m = phase % PARALLAX_LOOP_W;
-    return m < 0 ? m + PARALLAX_LOOP_W : m;
+  frameMetrics(): { deltaMs: number; scrollPx: number; scrollStepPx: number } {
+    return {
+      deltaMs: this.lastFrameDeltaMs,
+      scrollPx: this.scrollOffsetPx(),
+      scrollStepPx: this.lastScrollStepPx,
+    };
+  }
+
+  private validateTitleHeroGunHandOverlapLive(): string[] {
+    const errors: string[] = [];
+    for (let frame = 2; frame <= 7; frame += 1) {
+      this.heroBody.setFrame(frame);
+      this.placeHeroGun();
+      errors.push(...validateTitleHeroGunHandOverlapLive(this.heroBody, this.heroGun, frame));
+    }
+    this.heroBody.play('player-run', true);
+    return errors;
+  }
+
+  private scrollOffsetPx(): number {
+    const loop = PARALLAX_LOOP_W;
+    const t = this.scrollPhase / loop;
+    return this.scrollPhase - Math.floor(t) * loop;
   }
 
   private placeSoldiers(): void {
@@ -212,7 +258,7 @@ export class TitleScene extends Phaser.Scene {
     const soldierDeltas: number[] = [];
     let maxScrollJump = 0;
     let maxSoldierJump = 0;
-    let prevScroll = this.wrapScroll(this.scrollPhase);
+    let prevScroll = this.scrollOffsetPx();
     let prevSoldier = this.runners[0]?.x ?? 0;
     const savedPhase = this.scrollPhase;
     const savedParade = this.paradeClock;
@@ -222,7 +268,7 @@ export class TitleScene extends Phaser.Scene {
     for (let i = 0; i < frameCount; i += 1) {
       this.scrollPhase += SCROLL_SPEED * dt;
       this.paradeClock += dt;
-      const scroll = this.wrapScroll(this.scrollPhase);
+      const scroll = this.scrollOffsetPx();
       this.parallax.x = -scroll;
       this.placeSoldiers();
       const s0 = this.runners[0]?.x ?? 0;
@@ -305,10 +351,13 @@ export class TitleScene extends Phaser.Scene {
   }
 
   update(_time: number, delta: number): void {
+    this.lastFrameDeltaMs = delta;
     const dt = delta / 1000;
+    const phaseBefore = this.scrollPhase;
     this.scrollPhase += SCROLL_SPEED * dt;
+    this.lastScrollStepPx = this.scrollPhase - phaseBefore;
     this.paradeClock += dt;
-    this.parallax.x = -this.wrapScroll(this.scrollPhase);
+    this.parallax.x = -this.scrollOffsetPx();
 
     this.placeHeroGun();
     this.placeSoldiers();
@@ -317,24 +366,31 @@ export class TitleScene extends Phaser.Scene {
     if (this.blinkMs >= 420) {
       this.blinkMs = 0;
       this.blinkOn = !this.blinkOn;
-      this.drawStartPrompt(this.blinkOn);
+      this.setPromptVisible(this.blinkOn);
     }
   }
 
   private buildParallaxStrip(): void {
+    this.buildParallaxSegment(0);
+    this.buildParallaxSegment(PARALLAX_LOOP_W);
+  }
+
+  private buildParallaxSegment(offsetX: number): void {
     for (let x = 0; x < PARALLAX_STRIP_W; x += TILE) {
+      const wx = offsetX + x;
       this.parallax.add(
-        this.add.image(x, GROUND_Y + TILE, 'dirt').setOrigin(0, 0),
+        this.add.image(wx, GROUND_Y + TILE, 'dirt').setOrigin(0, 0),
       );
-      this.parallax.add(this.add.image(x, GROUND_Y, 'grass').setOrigin(0, 0));
+      this.parallax.add(this.add.image(wx, GROUND_Y, 'grass').setOrigin(0, 0));
     }
     for (let x = TREE_SPACING; x < PARALLAX_STRIP_W; x += TREE_SPACING) {
-      const trunk = this.add.image(x, GROUND_Y, 'trunk').setOrigin(0.5, 1);
-      const canopy = this.add.image(x, GROUND_Y - 48, 'canopy').setOrigin(0.5, 1);
+      const wx = offsetX + x;
+      const trunk = this.add.image(wx, GROUND_Y, 'trunk').setOrigin(0.5, 1);
+      const canopy = this.add.image(wx, GROUND_Y - 48, 'canopy').setOrigin(0.5, 1);
       this.parallax.add([trunk, canopy]);
       if (Math.floor(x / TREE_SPACING) % 2 === 0) {
         this.parallax.add(
-          this.add.image(x + 18, GROUND_Y, 'crate').setOrigin(0.5, 1),
+          this.add.image(wx + 18, GROUND_Y, 'crate').setOrigin(0.5, 1),
         );
       }
     }
@@ -368,8 +424,20 @@ export class TitleScene extends Phaser.Scene {
 
   private placeHeroGun(): void {
     const frameIndex = this.heroRunFrame();
-    const local = titleHeroGunLocalPosition(frameIndex);
-    this.heroGun.setPosition(Math.round(local.x), Math.round(local.y));
+    const def = weaponById('deagle');
+    const anchor = playerGunAnchor(frameIndex);
+    const poseDx = anchor.gunX - GUN_ANCHOR_BASE.gunX;
+    const poseDy = anchor.gunY - GUN_ANCHOR_BASE.gunY;
+    const s = HERO_SCALE;
+    const cx = this.heroBody.x;
+    const cy = this.heroBody.y - (PLAYER_H * s) / 2;
+    this.heroGun.setOrigin(0.5, 0.5);
+    this.heroGun.setAngle(0);
+    this.heroGun.setFlipX(false);
+    this.heroGun.setPosition(
+      Math.round(cx + (def.offsetX + poseDx) * s),
+      Math.round(cy + (def.offsetY + poseDy) * s),
+    );
   }
 
   /** True when grass+dirt tiles underlap every viewport column at the ground rows. */
@@ -411,13 +479,20 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private drawStartPrompt(visible: boolean): void {
-    this.promptLayer.removeAll(true);
-    if (!visible) {
-      return;
-    }
     const promptW = gameTextWidth(this, PROMPT_LABEL);
     const promptX = Math.floor((GAME_WIDTH - promptW) / 2);
-    this.promptLayer.add(addGameText(this, promptX, this.promptY, PROMPT_LABEL, 0xf0c14a));
+    if (!this.promptText) {
+      this.promptText = addGameText(this, promptX, this.promptY, PROMPT_LABEL, 0xf0c14a);
+      this.promptLayer.add(this.promptText);
+    }
+    this.promptText.setPosition(promptX, this.promptY);
+    this.promptText.setVisible(visible);
+  }
+
+  private setPromptVisible(visible: boolean): void {
+    if (this.promptText) {
+      this.promptText.setVisible(visible);
+    }
   }
 
   private beginPlay(): void {

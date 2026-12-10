@@ -12,6 +12,7 @@
     "feel-video": "node scripts/feel-video.mjs",
     "feel-run-jitter": "node scripts/run-jitter-feel.mjs",
     "title-video": "node scripts/title-feel-video.mjs",
+    "capture-hud-v10-title": "node scripts/capture-hud-v10-title.mjs",
     "player-feel-video": "node scripts/player-feel-video.mjs",
     "enemy-feel-video": "node scripts/enemy-feel-video.mjs",
     "bench": "node scripts/bench-runtime.mjs"
