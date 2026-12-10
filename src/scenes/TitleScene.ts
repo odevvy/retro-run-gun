@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { ENEMY_SPEED, GAME_HEIGHT, GAME_WIDTH } from '../constants';
+import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { weaponById } from '../weapons';
 import {
   addGameText,
@@ -18,12 +18,12 @@ import {
 import { buildTitleHeroRunCycleStrip8x } from '../textures/titleHeroProof';
 import { measureBootGrassCanvasGap } from './play/playerGroundCanvas';
 import {
-  TITLE_HERO_RUN_ANIM_KEY,
   TITLE_HERO_RUN_FPS,
-  TITLE_RUN_FRAME_COUNT,
+  TITLE_RUNNER_PARADE_PX_S,
   TITLE_RUN_SHEET_START,
   TITLE_RUN_STRIDE_PX,
   TITLE_SCROLL_PX_S,
+  TITLE_SOLDIER_RUN_TIME_SCALE,
 } from './titleHeroRun';
 
 const TITLE_LINE_1 = 'RETRO';
@@ -44,7 +44,7 @@ const TREE_SPACING = 144;
 const RUNNER_COUNT = 2;
 /** Stagger so at most 1–2 soldiers are on screen and respawns feel spaced out. */
 const RUNNER_SPAWN_GAP = GAME_WIDTH + 120;
-const RUNNER_PARADE_SPEED = ENEMY_SPEED * 0.85;
+const RUNNER_PARADE_SPEED = TITLE_RUNNER_PARADE_PX_S;
 
 type RunnerSprite = Phaser.GameObjects.Sprite & { laneOffset: number };
 
@@ -56,7 +56,12 @@ type TitleProofApi = {
   treesOnScreen(): number;
   soldiersOnScreen(): number;
   heroRunFrame(): number;
-  heroRunMetrics(): { scrollPxS: number; stridePx: number; fps: number };
+  heroRunMetrics(): {
+    scrollPxS: number;
+    stridePx: number;
+    heroFps: number;
+    soldierPxS: number;
+  };
   titleHeroRunCycleStrip8x(): string | null;
 };
 
@@ -96,6 +101,7 @@ export class TitleScene extends Phaser.Scene {
       runner.setOrigin(0.5, 1);
       runner.setScale(HERO_SCALE);
       runner.play('soldier-run');
+      runner.anims.timeScale = TITLE_SOLDIER_RUN_TIME_SCALE;
       runner.setFlipX(true);
       runner.setDepth(4);
       runner.laneOffset = i * RUNNER_SPAWN_GAP;
@@ -165,7 +171,8 @@ export class TitleScene extends Phaser.Scene {
         heroRunMetrics: () => ({
           scrollPxS: TITLE_SCROLL_PX_S,
           stridePx: TITLE_RUN_STRIDE_PX,
-          fps: TITLE_HERO_RUN_FPS,
+          heroFps: TITLE_HERO_RUN_FPS,
+          soldierPxS: TITLE_RUNNER_PARADE_PX_S,
         }),
         titleHeroRunCycleStrip8x: () => buildTitleHeroRunCycleStrip8x(this),
       };
@@ -280,23 +287,11 @@ export class TitleScene extends Phaser.Scene {
 
   private buildHero(): void {
     const s = HERO_SCALE;
-    if (!this.anims.exists(TITLE_HERO_RUN_ANIM_KEY)) {
-      this.anims.create({
-        key: TITLE_HERO_RUN_ANIM_KEY,
-        frames: this.anims.generateFrameNumbers(PLAYER_SHEET_KEY, {
-          start: TITLE_RUN_SHEET_START,
-          end: TITLE_RUN_SHEET_START + TITLE_RUN_FRAME_COUNT - 1,
-        }),
-        frameRate: TITLE_HERO_RUN_FPS,
-        repeat: -1,
-        skipMissedFrames: false,
-      });
-    }
     this.heroBody = this.add
       .sprite(0, 0, PLAYER_SHEET_KEY, TITLE_RUN_SHEET_START)
       .setScale(s)
       .setOrigin(0.5, 1);
-    this.heroBody.play(TITLE_HERO_RUN_ANIM_KEY, true);
+    this.heroBody.play('player-run', true);
     this.heroGun = this.add.image(0, 0, 'gun').setScale(s).setOrigin(0.5, 0.5);
     this.hero.add([this.heroBody, this.heroGun]);
     this.placeHeroGun();
