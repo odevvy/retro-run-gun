@@ -96,26 +96,6 @@ function drawSharedFringe(ctx: CanvasRenderingContext2D): void {
   ctx.fillRect(3, PLAYER_FRINGE_ROW, 10, 1);
 }
 
-/** Front-facing head for idle only (symmetric eyes). */
-function drawHeadFront(ctx: CanvasRenderingContext2D, eyesClosed = false): void {
-  drawSharedHairCap(ctx, false);
-  drawSharedFringe(ctx);
-  ctx.fillStyle = `#${SKIN.toString(16)}`;
-  ctx.fillRect(3, PLAYER_EYE_ROW, 10, 5);
-  ctx.fillStyle = `#${SKIN_D.toString(16)}`;
-  ctx.fillRect(3, PLAYER_EYE_ROW + 3, 2, 2);
-  ctx.fillRect(10, PLAYER_EYE_ROW + 2, 1, 2);
-  if (!eyesClosed) {
-    ctx.fillStyle = `#${EYE.toString(16)}`;
-    ctx.fillRect(5, PLAYER_EYE_ROW, 1, 1);
-    ctx.fillRect(9, PLAYER_EYE_ROW, 1, 1);
-  } else {
-    ctx.fillStyle = `#${SKIN_D.toString(16)}`;
-    ctx.fillRect(5, PLAYER_EYE_ROW, 1, 1);
-    ctx.fillRect(9, PLAYER_EYE_ROW, 1, 1);
-  }
-}
-
 /** Pupils on the 3/4 head (same 1×1 size as idle). */
 function drawThreeQuarterEyes(ctx: CanvasRenderingContext2D): void {
   ctx.fillStyle = `#${EYE.toString(16)}`;
@@ -123,8 +103,14 @@ function drawThreeQuarterEyes(ctx: CanvasRenderingContext2D): void {
   ctx.fillRect(8, PLAYER_EYE_ROW, 1, 1);
 }
 
+function drawThreeQuarterEyesClosed(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = `#${SKIN_D.toString(16)}`;
+  ctx.fillRect(11, PLAYER_EYE_ROW, 1, 1);
+  ctx.fillRect(8, PLAYER_EYE_ROW, 1, 1);
+}
+
 /** 3/4 head facing right (+x); same hairstyle as idle, rotated. */
-function drawHeadThreeQuarterRight(ctx: CanvasRenderingContext2D): void {
+function drawHeadThreeQuarterRight(ctx: CanvasRenderingContext2D, eyesClosed = false): void {
   drawSharedHairCap(ctx, true);
   drawSharedFringe(ctx);
   ctx.fillStyle = `#${SKIN.toString(16)}`;
@@ -135,7 +121,41 @@ function drawHeadThreeQuarterRight(ctx: CanvasRenderingContext2D): void {
   ctx.fillRect(4, PLAYER_EYE_ROW + 2, 2, 3);
   ctx.fillRect(12, PLAYER_EYE_ROW + 1, 1, 1);
   ctx.fillRect(4, PLAYER_EYE_ROW, 1, 1);
-  drawThreeQuarterEyes(ctx);
+  if (eyesClosed) {
+    drawThreeQuarterEyesClosed(ctx);
+  } else {
+    drawThreeQuarterEyes(ctx);
+  }
+}
+
+export const THREE_QUARTER_EYE_PX = [
+  { x: 8, y: PLAYER_EYE_ROW },
+  { x: 11, y: PLAYER_EYE_ROW },
+] as const;
+
+export const EYE_INK_HEX = '#2a2018';
+export const LID_INK_HEX = '#d4a880';
+
+/** Sheet pixels at each 3/4 eye column (for proof). */
+export function sampleThreeQuarterEyeHex(id: PlayerPoseId): string[] {
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return [];
+  }
+  drawPlayerFrame(ctx, id);
+  const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+  const hex = (x: number, y: number): string => {
+    const i = (y * PLAYER_W + x) * 4;
+    const r = data[i] ?? 0;
+    const g = data[i + 1] ?? 0;
+    const b = data[i + 2] ?? 0;
+    return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+  };
+  const bob = idleTorsoBob(id);
+  return THREE_QUARTER_EYE_PX.map((p) => hex(p.x, p.y + bob));
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
@@ -290,11 +310,7 @@ function drawIdleBreathUpper(
   const bob = exhale ? 1 : 0;
   ctx.save();
   ctx.translate(0, bob);
-  if (id === 'idleBlink') {
-    drawHeadFront(ctx, true);
-  } else {
-    drawHeadThreeQuarterRight(ctx);
-  }
+  drawHeadThreeQuarterRight(ctx, id === 'idleBlink');
   drawTorso(ctx, 0);
   drawArm(ctx, 'down');
   ctx.restore();
@@ -314,11 +330,7 @@ function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void 
   drawLegs(ctx, legs.left, legs.right);
   ctx.save();
   ctx.translate(0, upperBob);
-  if (profileHead) {
-    drawHeadThreeQuarterRight(ctx);
-  } else {
-    drawHeadFront(ctx, false);
-  }
+  drawHeadThreeQuarterRight(ctx, false);
   drawTorso(ctx, 0);
   drawArm(ctx, legs.arm);
   if (profileHead && id === 'aimUp') {
@@ -934,7 +946,7 @@ export function headV9ProofPng16x(): string | null {
   if (!cctx) {
     return null;
   }
-  const labels = ['IDLE FRONT', '3/4 RIGHT', '3/4 LEFT'];
+  const labels = ['IDLE 3/4', '3/4 RIGHT', '3/4 LEFT'];
   const draws: (() => void)[] = [
     () => drawPlayerFrame(cctx, 'idle0'),
     () => drawPlayerFrame(cctx, 'run0'),
@@ -1037,6 +1049,24 @@ export function validateIdleFrameArt(): string[] {
     if (legBands[i] !== first) {
       errors.push('idle frames: leg/waist pixels differ (must be identical)');
       break;
+    }
+  }
+  return errors;
+}
+
+/** idleBlink uses 3/4 lids, not black pupils. */
+export function validateIdleBlinkEyeArt(): string[] {
+  const errors: string[] = [];
+  for (const id of ['idle0', 'idle1'] as const) {
+    for (const hex of sampleThreeQuarterEyeHex(id)) {
+      if (hex !== EYE_INK_HEX) {
+        errors.push(`${id}: eye ${hex} expected ${EYE_INK_HEX}`);
+      }
+    }
+  }
+  for (const hex of sampleThreeQuarterEyeHex('idleBlink')) {
+    if (hex !== LID_INK_HEX) {
+      errors.push(`idleBlink: lid ${hex} expected ${LID_INK_HEX}`);
     }
   }
   return errors;
@@ -1226,7 +1256,7 @@ export function registerPlayerSprites(scene: Phaser.Scene): void {
         { key: PLAYER_SHEET_KEY, frame: 0, duration: 500 },
         { key: PLAYER_SHEET_KEY, frame: 0, duration: 500 },
         ...(blinkFrame >= 0
-          ? [{ key: PLAYER_SHEET_KEY, frame: blinkFrame, duration: 500 } as Phaser.Types.Animations.AnimationFrame]
+          ? [{ key: PLAYER_SHEET_KEY, frame: blinkFrame, duration: 130 } as Phaser.Types.Animations.AnimationFrame]
           : []),
       ],
       repeat: -1,
