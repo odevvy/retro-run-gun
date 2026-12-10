@@ -182,6 +182,7 @@ export class PlayScene extends Phaser.Scene {
   private bullets!: Phaser.Physics.Arcade.Group;
   private hud!: Phaser.GameObjects.Graphics;
   hudLabels!: Phaser.GameObjects.Container;
+  hudLayoutMetrics!: import('./play/hud').HudLayoutMetrics;
   menuLabels!: Phaser.GameObjects.Container;
   private bossBarCaption!: Phaser.GameObjects.BitmapText;
   private hudState = '';

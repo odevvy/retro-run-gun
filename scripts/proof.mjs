@@ -711,6 +711,28 @@ async function main() {
       `hud score text ink ok (${scoreAfter.opaque} opaque px vs before ${scoreBefore.opaque})`,
     );
 
+    const hudAlignTol = 1;
+    const assertHudAlign = (metrics, label) => {
+      const d = (a, b) => Math.abs(a - b);
+      if (d(metrics.weaponCy, metrics.heartCy) > hudAlignTol) {
+        throw new Error(
+          `${label}: weapon/hearts cy ${metrics.weaponCy} vs ${metrics.heartCy}`,
+        );
+      }
+      if (d(metrics.weaponCy, metrics.scoreCy) > hudAlignTol) {
+        throw new Error(
+          `${label}: weapon/score cy ${metrics.weaponCy} vs ${metrics.scoreCy}`,
+        );
+      }
+      if (d(metrics.coinCy, metrics.moneyCy) > hudAlignTol) {
+        throw new Error(`${label}: coin/money cy ${metrics.coinCy} vs ${metrics.moneyCy}`);
+      }
+    };
+    const metricsL1 = await page.evaluate(() => window.__proof.hudLayoutMetrics());
+    assertHudAlign(metricsL1, 'L1 HUD');
+    await textureHookZoomShot(page, 'hudTopZoomPng4x', '82-hud-l1-top-4x.png');
+    console.log('L1 HUD alignment ok', metricsL1);
+
     await page.evaluate(() => {
       window.__proof.toggleMenu();
     });
@@ -772,6 +794,20 @@ async function main() {
       { timeout: 10000 },
     );
     await pageL2.click('canvas');
+    await pageL2.evaluate(() => window.__proof.prepHudL2AlignShot());
+    await pageL2.waitForTimeout(160);
+    const metricsL2 = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
+    assertHudAlign(metricsL2, 'L2 HUD');
+    if (metricsL2.creditsCy === null) {
+      throw new Error('L2 HUD: expected credits row');
+    }
+    if (Math.abs(metricsL2.creditsCy - metricsL2.moneyCy - 8) > hudAlignTol) {
+      throw new Error(
+        `L2 CREDITS spacing: moneyCy=${metricsL2.moneyCy} creditsCy=${metricsL2.creditsCy}`,
+      );
+    }
+    await textureHookZoomShot(pageL2, 'hudTopZoomPng4x', '83-hud-l2-top-4x.png');
+    console.log('L2 HUD alignment ok', metricsL2);
     const treeErrorsL2 = await pageL2.evaluate(() => window.__proof.validateTreePlacement());
     if (treeErrorsL2.length > 0) {
       throw new Error(`L2 tree placement:\n${treeErrorsL2.join('\n')}`);

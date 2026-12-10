@@ -48,6 +48,16 @@ export type ProofControls = {
   /** 8× nearest-neighbor crop of the AK chest from the game canvas. */
   chestZoomPng8x(): string | null;
   prepHudReadabilityShot(): void;
+  prepHudL2AlignShot(): void;
+  hudLayoutMetrics(): {
+    weaponCy: number;
+    heartCy: number;
+    scoreCy: number;
+    coinCy: number;
+    moneyCy: number;
+    creditsCy: number | null;
+  };
+  hudTopZoomPng4x(): Promise<string | null>;
   hudMoneyZoomPng8x(): Promise<string | null>;
   hudScoreZoomPng8x(): Promise<string | null>;
   /** Sky-backed pose for an 8× player+gun crop. */
