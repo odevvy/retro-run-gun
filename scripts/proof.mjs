@@ -785,6 +785,22 @@ async function main() {
     await shot(pageL2, '52-enemy-flyer-after.png');
     await textureHookZoomShot(pageL2, 'flyerTextureZoomPng8x', '53-enemy-flyer-zoom-after.png');
     await assertZoomHasVisibleInk(pageL2, `${dir}/53-enemy-flyer-zoom-after.png`);
+    await pageL2.evaluate(() => window.__proof.prepPlankDropProof());
+    await pageL2.waitForTimeout(280);
+    const plankFeetBefore = await pageL2.evaluate(() => window.__proof.playerFeetY());
+    await shot(pageL2, '80-plank-drop-before.png');
+    await pageL2.keyboard.down('KeyS');
+    await pageL2.waitForTimeout(320);
+    await pageL2.keyboard.up('KeyS');
+    await pageL2.waitForTimeout(120);
+    const plankFeetAfter = await pageL2.evaluate(() => window.__proof.playerFeetY());
+    if (plankFeetAfter <= plankFeetBefore + 6) {
+      throw new Error(
+        `Plank drop: feet before=${plankFeetBefore} after=${plankFeetAfter} (expected lower)`,
+      );
+    }
+    await shot(pageL2, '81-plank-drop-after.png');
+
     await pageL2.evaluate(() => window.__proof.teleportTo(720));
     await pageL2.waitForTimeout(280);
     await shot(pageL2, '18-level2-yard.png');

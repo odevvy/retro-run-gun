@@ -390,5 +390,9 @@ teleportTo: (x) => {
       prepRegressionStuckSpot: (x) => {
         scene.proofTeleport(Math.min(scene.level.width - 32, x + 200), null);
       },
+      prepPlankDropProof: () => {
+        scene.prepPlankDropProof();
+      },
+      playerFeetY: () => scene.proofPlayerFeetY(),
   });
 }

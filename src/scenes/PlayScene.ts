@@ -172,6 +172,9 @@ export class PlayScene extends Phaser.Scene {
   private readonly sfx = new GameSfx();
   private readonly juice = new JuiceFx(this);
   private wasOnGround = false;
+  private playerOneWayCollider!: Phaser.Physics.Arcade.Collider;
+  private dropThroughUntil = 0;
+  private dropThroughPlankTop = 0;
   private muteHud = '';
   /** True after an early jump release has already shortened this hop. */
   private jumpCut = false;
@@ -546,7 +549,9 @@ export class PlayScene extends Phaser.Scene {
     if (this.knockbackLeft > 0) {
       this.knockbackLeft = Math.max(0, this.knockbackLeft - delta);
     } else {
+      this.pollDropThrough(body);
       this.applyMove(body);
+      this.updateDropThroughCollider();
     }
 
     this.updatePlayerAnim(body);
@@ -577,6 +582,95 @@ export class PlayScene extends Phaser.Scene {
 
   private syncOwnedWeapons(): void {
     this.ownedWeaponIds = WEAPON_ORDER.filter((id) => this.carry.has(id));
+  }
+
+  private playerFeetY(): number {
+    return this.player.y + 12;
+  }
+
+  /** Proof: stand on the upper of two stacked one-way planks in level 2. */
+  prepPlankDropProof(): void {
+    const planks = [...this.level.oneWays].sort((a, b) => a.y - b.y);
+    for (const upper of planks) {
+      const midX = upper.x + upper.w / 2;
+      let lowerFeet: number | null = null;
+      for (const lower of planks) {
+        if (lower.y <= upper.y + 2) {
+          continue;
+        }
+        if (midX < lower.x || midX > lower.x + lower.w) {
+          continue;
+        }
+        lowerFeet = lowerFeet === null ? lower.y : Math.min(lowerFeet, lower.y);
+      }
+      if (lowerFeet === null) {
+        continue;
+      }
+      this.dropThroughUntil = 0;
+      this.playerOneWayCollider.active = true;
+      this.proofTeleport(midX, upper.y);
+      const cam = this.cameras.main;
+      cam.setScroll(
+        Phaser.Math.Clamp(midX - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+        0,
+      );
+      cam.stopFollow();
+      return;
+    }
+    throw new Error('No stacked one-way planks for drop proof');
+  }
+
+  proofPlayerFeetY(): number {
+    return this.playerFeetY();
+  }
+
+  private standingOnOneWay(): import('../levels/types').Rect | null {
+    const body = this.player.body;
+    if (!(body instanceof Phaser.Physics.Arcade.Body)) {
+      return null;
+    }
+    if (!(body.blocked.down || body.touching.down)) {
+      return null;
+    }
+    const feet = this.playerFeetY();
+    for (const rect of this.level.oneWays) {
+      if (this.player.x < rect.x - 1 || this.player.x > rect.x + rect.w + 1) {
+        continue;
+      }
+      if (Math.abs(feet - rect.y) <= 4) {
+        return rect;
+      }
+    }
+    return null;
+  }
+
+  private pollDropThrough(body: Phaser.Physics.Arcade.Body): void {
+    const pressed =
+      Phaser.Input.Keyboard.JustDown(this.keyS) ||
+      Phaser.Input.Keyboard.JustDown(this.cursors.down);
+    if (!pressed) {
+      return;
+    }
+    const plank = this.standingOnOneWay();
+    if (!plank) {
+      return;
+    }
+    this.playerOneWayCollider.active = false;
+    this.dropThroughUntil = this.time.now + 200;
+    this.dropThroughPlankTop = plank.y;
+    body.setVelocityY(Math.max(body.velocity.y, 90));
+  }
+
+  private updateDropThroughCollider(): void {
+    if (this.playerOneWayCollider.active) {
+      return;
+    }
+    if (
+      this.time.now >= this.dropThroughUntil ||
+      this.playerFeetY() > this.dropThroughPlankTop + 4
+    ) {
+      this.playerOneWayCollider.active = true;
+    }
   }
 
   /** Run and jump. Same rules as before soldiers existed. */
@@ -741,7 +835,7 @@ export class PlayScene extends Phaser.Scene {
     body.setSize(12, 24);
 
     this.physics.add.collider(this.player, solids);
-    this.physics.add.collider(this.player, oneWays);
+    this.playerOneWayCollider = this.physics.add.collider(this.player, oneWays);
   }
 
   /**

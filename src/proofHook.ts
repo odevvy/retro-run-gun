@@ -90,6 +90,10 @@ export type ProofControls = {
   prepFlatChaseProbe(x: number): void;
   /** Place the player beyond the spot so soldiers chase through it. */
   prepRegressionStuckSpot(x: number): void;
+  /** Level 2: stand on the top of stacked steel planks for drop-through proof. */
+  prepPlankDropProof(): void;
+  /** Player feet y in world space (sprite center + 12). */
+  playerFeetY(): number;
   startBenchFrameSample(): void;
   stopBenchFrameSample(): {
     frames: number;
