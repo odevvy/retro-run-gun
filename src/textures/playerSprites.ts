@@ -80,12 +80,14 @@ function drawHead(ctx: CanvasRenderingContext2D, bob = 0): void {
   ctx.fillRect(3, y + 6, 2, 2);
   ctx.fillRect(10, y + 5, 1, 2);
   const ey = y + 4;
+  const leftEyeX = 6;
+  const rightEyeX = 8;
   ctx.fillStyle = `#${EYE.toString(16)}`;
-  ctx.fillRect(6, ey, 1, 1);
-  ctx.fillRect(8, ey, 1, 1);
+  ctx.fillRect(leftEyeX, ey, 1, 1);
+  ctx.fillRect(rightEyeX, ey, 1, 1);
   ctx.fillStyle = `#${EYE_HI.toString(16)}`;
-  ctx.fillRect(6, ey - 1, 1, 1);
-  ctx.fillRect(9, ey - 1, 1, 1);
+  ctx.fillRect(leftEyeX - 1, ey - 1, 1, 1);
+  ctx.fillRect(rightEyeX + 1, ey - 1, 1, 1);
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
@@ -191,6 +193,21 @@ function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void 
 const EYE_RGB = (EYE >> 16) & 0xff;
 const EYE_G = (EYE >> 8) & 0xff;
 const EYE_RGB_B = EYE & 0xff;
+const EYE_HI_RGB = (EYE_HI >> 16) & 0xff;
+const EYE_HI_G = (EYE_HI >> 8) & 0xff;
+const EYE_HI_RGB_B = EYE_HI & 0xff;
+
+function pixelAt(
+  data: Uint8ClampedArray,
+  x: number,
+  y: number,
+  r: number,
+  g: number,
+  b: number,
+): boolean {
+  const i = (y * PLAYER_W + x) * 4;
+  return data[i] === r && data[i + 1] === g && data[i + 2] === b && data[i + 3] === 255;
+}
 
 /** Proof: each frame shows two separate eye pixels in the face band. */
 export function validateTwoEyesOnAllPlayerFrames(): string[] {
@@ -221,6 +238,17 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
     }
     if (eyes < 2) {
       errors.push(`${spec.id}: expected 2 eye pixels, saw ${eyes}`);
+    }
+    const ey = (spec.id === 'idle1' ? 1 : 0) + 4;
+    const hasLeftPupil = pixelAt(data, 6, ey, EYE_RGB, EYE_G, EYE_RGB_B);
+    const hasRightPupil = pixelAt(data, 8, ey, EYE_RGB, EYE_G, EYE_RGB_B);
+    const hasLeftHi = pixelAt(data, 5, ey - 1, EYE_HI_RGB, EYE_HI_G, EYE_HI_RGB_B);
+    const hasRightHi = pixelAt(data, 9, ey - 1, EYE_HI_RGB, EYE_HI_G, EYE_HI_RGB_B);
+    if (!hasLeftPupil || !hasRightPupil) {
+      errors.push(`${spec.id}: missing dark pupil (L=${hasLeftPupil} R=${hasRightPupil})`);
+    }
+    if (!hasLeftHi || !hasRightHi) {
+      errors.push(`${spec.id}: missing eye highlight (L=${hasLeftHi} R=${hasRightHi})`);
     }
   }
   return errors;

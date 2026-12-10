@@ -541,10 +541,18 @@ async function main() {
       '/opt/cursor/artifacts/two-eyes-face-4x.png',
     );
     await copyFile(
+      `${dir}/45-player-face-l1-4x.png`,
+      '/opt/cursor/artifacts/two-eyes-symmetric-face-4x.png',
+    );
+    await copyFile(
       `${dir}/44-player-sheet-contact-8x.png`,
       '/opt/cursor/artifacts/two-eyes-player-contact-8x.png',
     );
-    console.log('two-eyes player proof ok');
+    await copyFile(
+      `${dir}/44-player-sheet-contact-8x.png`,
+      '/opt/cursor/artifacts/two-eyes-symmetric-contact-8x.png',
+    );
+    console.log('two-eyes symmetric player proof ok');
 
     const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
     assertViewportXNoOscillation(rightRunSamples, 'flat run right');
