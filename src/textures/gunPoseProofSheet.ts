@@ -31,7 +31,6 @@ async function snapshotCropToCanvas(
   crop: { x: number; y: number; w: number; h: number },
   upscale: number,
 ): Promise<HTMLCanvasElement | null> {
-  scene.game.render();
   const dataUrl = await canvasCropZoomDataUrlAsync(scene, crop, upscale);
   if (!dataUrl) {
     return null;
