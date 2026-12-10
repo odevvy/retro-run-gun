@@ -100,28 +100,40 @@ function drawHeadFront(ctx: CanvasRenderingContext2D, eyesClosed = false): void 
   }
 }
 
-/** 3/4 profile facing right (+x). Flips with sprite.flipX so the face matches travel. */
-function drawHeadProfileRight(ctx: CanvasRenderingContext2D): void {
-  const faceTop = 4;
-  ctx.fillStyle = `#${HAIR.toString(16)}`;
-  ctx.fillRect(3, 1, 4, 1);
-  ctx.fillRect(3, 2, 5, 2);
-  ctx.fillRect(3, 3, 4, 1);
-  ctx.fillRect(5, 1, 6, 1);
-  ctx.fillRect(6, 2, 5, 2);
-  ctx.fillStyle = `#${HAIR_L.toString(16)}`;
-  ctx.fillRect(3, 2, 2, 1);
-  ctx.fillRect(4, 3, 1, 1);
-  ctx.fillStyle = `#${SKIN.toString(16)}`;
-  ctx.fillRect(6, faceTop, 7, 6);
-  ctx.fillRect(5, faceTop + 2, 1, 4);
-  ctx.fillStyle = `#${SKIN_D.toString(16)}`;
-  ctx.fillRect(11, faceTop + 2, 1, 3);
-  ctx.fillRect(10, faceTop + 4, 1, 2);
-  const pupilY = faceTop + 1;
+/** Pupils on top of the 3/4 head (re-draw after arms if something covers the face). */
+function drawThreeQuarterEyes(ctx: CanvasRenderingContext2D): void {
+  const eyeY = 5;
   ctx.fillStyle = `#${EYE.toString(16)}`;
-  ctx.fillRect(8, pupilY, 1, 1);
-  ctx.fillRect(9, pupilY, 1, 1);
+  ctx.fillRect(11, eyeY, 1, 2);
+  ctx.fillRect(8, eyeY, 1, 2);
+}
+
+function drawHeadThreeQuarterRight(ctx: CanvasRenderingContext2D): void {
+  const faceTop = 4;
+  const eyeY = faceTop + 1;
+
+  ctx.fillStyle = `#${HAIR.toString(16)}`;
+  ctx.fillRect(5, 1, 6, 1);
+  ctx.fillRect(4, 2, 7, 2);
+  ctx.fillRect(3, 3, 9, 1);
+  ctx.fillRect(3, 2, 1, 3);
+  ctx.fillStyle = `#${HAIR_L.toString(16)}`;
+  ctx.fillRect(4, 2, 2, 1);
+  ctx.fillRect(3, 3, 1, 1);
+
+  ctx.fillStyle = `#${SKIN.toString(16)}`;
+  ctx.fillRect(4, faceTop, 9, 6);
+
+  ctx.fillStyle = `#${HAIR.toString(16)}`;
+  ctx.fillRect(6, faceTop, 3, 1);
+  ctx.fillRect(3, faceTop, 1, 3);
+
+  ctx.fillStyle = `#${SKIN_D.toString(16)}`;
+  ctx.fillRect(4, faceTop + 3, 2, 3);
+  ctx.fillRect(12, eyeY + 1, 1, 1);
+  ctx.fillRect(4, eyeY, 1, 1);
+
+  drawThreeQuarterEyes(ctx);
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
@@ -298,12 +310,15 @@ function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void 
   ctx.save();
   ctx.translate(0, upperBob);
   if (profileHead) {
-    drawHeadProfileRight(ctx);
+    drawHeadThreeQuarterRight(ctx);
   } else {
     drawHeadFront(ctx, false);
   }
   drawTorso(ctx, 0);
   drawArm(ctx, legs.arm);
+  if (profileHead && id === 'aimUp') {
+    drawThreeQuarterEyes(ctx);
+  }
   ctx.restore();
   sealFeetToCanvasBottom(ctx);
 }
@@ -395,47 +410,37 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
     }
     drawPlayerFrame(ctx, spec.id);
     const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
-    let eyes = 0;
-    for (let y = 3; y <= 6; y += 1) {
-      for (let x = 4; x <= 11; x += 1) {
-        const i = (y * PLAYER_W + x) * 4;
-        if (
-          data[i] === EYE_RGB &&
-          data[i + 1] === EYE_G &&
-          data[i + 2] === EYE_RGB_B &&
-          data[i + 3] === 255
-        ) {
-          eyes += 1;
-        }
-      }
-    }
-    if (eyes !== 2) {
-      errors.push(`${spec.id}: expected exactly 2 eye pixels, saw ${eyes}`);
-    }
     const pupilY = 5;
     if (usesProfileHead(spec.id)) {
-      const eyesX: number[] = [];
-      for (let y = 3; y <= 6; y += 1) {
-        for (let x = 4; x <= 11; x += 1) {
-          if (pixelAt(data, x, y, EYE_RGB, EYE_G, EYE_RGB_B)) {
-            eyesX.push(x);
-          }
-        }
-      }
-      if (eyesX.length < 1) {
-        errors.push(`${spec.id}: profile needs eye ink on the +x face side`);
+      const clusters = eyeClustersInBand(data, 3, 7);
+      if (clusters.length !== 2) {
+        errors.push(`${spec.id}: expected 2 eye clusters, saw ${clusters.length}`);
       } else {
-        const cx = eyesX.reduce((a, b) => a + b, 0) / eyesX.length;
-        if (cx <= PLAYER_W / 2) {
-          errors.push(`${spec.id}: eyes centroid x=${cx.toFixed(1)} (expected > ${PLAYER_W / 2} facing right)`);
+        const headCx = headCenterX(data);
+        const sorted = [...clusters].sort((a, b) => clusterMeanX(b) - clusterMeanX(a));
+        const near = sorted[0];
+        if (near && clusterMeanX(near) <= headCx) {
+          errors.push(`${spec.id}: near eye not on +x side of head centre`);
         }
       }
     } else {
-      if (!pixelAt(data, 5, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
-        errors.push(`${spec.id}: missing left pupil at (5,${pupilY})`);
+      let eyes = 0;
+      for (let y = 3; y <= 7; y += 1) {
+        for (let x = 4; x <= 11; x += 1) {
+          if (pixelAt(data, x, y, EYE_RGB, EYE_G, EYE_RGB_B)) {
+            eyes += 1;
+          }
+        }
       }
-      if (!pixelAt(data, 9, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
-        errors.push(`${spec.id}: missing right pupil at (9,${pupilY})`);
+      if (eyes !== 2) {
+        errors.push(`${spec.id}: expected exactly 2 eye pixels, saw ${eyes}`);
+      }
+      const row = spec.id === 'idle1' ? pupilY + 1 : pupilY;
+      if (!pixelAt(data, 5, row, EYE_RGB, EYE_G, EYE_RGB_B)) {
+        errors.push(`${spec.id}: missing left pupil at (5,${row})`);
+      }
+      if (!pixelAt(data, 9, row, EYE_RGB, EYE_G, EYE_RGB_B)) {
+        errors.push(`${spec.id}: missing right pupil at (9,${row})`);
       }
     }
     for (let y = 2; y <= 6; y += 1) {
@@ -455,6 +460,133 @@ const SHIRT_RGB_B = SHIRT & 0xff;
 const HAIR_RGB = (HAIR >> 16) & 0xff;
 const HAIR_G = (HAIR >> 8) & 0xff;
 const HAIR_RGB_B = HAIR & 0xff;
+const HAIR_L_RGB = (HAIR_L >> 16) & 0xff;
+const HAIR_L_G = (HAIR_L >> 8) & 0xff;
+const HAIR_L_RGB_B = HAIR_L & 0xff;
+const SKIN_RGB = (SKIN >> 16) & 0xff;
+const SKIN_G = (SKIN >> 8) & 0xff;
+const SKIN_RGB_B = SKIN & 0xff;
+const SKIN_D_RGB = (SKIN_D >> 16) & 0xff;
+const SKIN_D_G = (SKIN_D >> 8) & 0xff;
+const SKIN_D_RGB_B = SKIN_D & 0xff;
+
+const HEAD_ROW_MAX = 9;
+
+function isHeadInk(data: Uint8ClampedArray, x: number, y: number): boolean {
+  if (y < 1 || y > HEAD_ROW_MAX || x < 0 || x >= PLAYER_W) {
+    return false;
+  }
+  const i = (y * PLAYER_W + x) * 4;
+  if ((data[i + 3] ?? 0) < 128) {
+    return false;
+  }
+  const r = data[i];
+  const g = data[i + 1];
+  const b = data[i + 2];
+  const hair =
+    (r === HAIR_RGB && g === HAIR_G && b === HAIR_RGB_B) ||
+    (r === HAIR_L_RGB && g === HAIR_L_G && b === HAIR_L_RGB_B);
+  const skin =
+    (r === SKIN_RGB && g === SKIN_G && b === SKIN_RGB_B) ||
+    (r === SKIN_D_RGB && g === SKIN_D_G && b === SKIN_D_RGB_B);
+  const eye = r === EYE_RGB && g === EYE_G && b === EYE_RGB_B;
+  return hair || skin || eye;
+}
+
+type EyeCluster = { xs: number[]; ys: number[] };
+
+function eyeClustersInBand(
+  data: Uint8ClampedArray,
+  y0: number,
+  y1: number,
+): EyeCluster[] {
+  const visited = new Set<string>();
+  const clusters: EyeCluster[] = [];
+  const key = (x: number, y: number) => `${x},${y}`;
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = 0; x < PLAYER_W; x += 1) {
+      if (!pixelAt(data, x, y, EYE_RGB, EYE_G, EYE_RGB_B)) {
+        continue;
+      }
+      if (visited.has(key(x, y))) {
+        continue;
+      }
+      const xs: number[] = [];
+      const ys: number[] = [];
+      const stack: [number, number][] = [[x, y]];
+      while (stack.length > 0) {
+        const pop = stack.pop();
+        if (!pop) {
+          break;
+        }
+        const [cx, cy] = pop;
+        if (visited.has(key(cx, cy))) {
+          continue;
+        }
+        if (!pixelAt(data, cx, cy, EYE_RGB, EYE_G, EYE_RGB_B)) {
+          continue;
+        }
+        visited.add(key(cx, cy));
+        xs.push(cx);
+        ys.push(cy);
+        stack.push([cx + 1, cy], [cx - 1, cy], [cx, cy + 1], [cx, cy - 1]);
+      }
+      if (xs.length > 0) {
+        clusters.push({ xs, ys });
+      }
+    }
+  }
+  return clusters;
+}
+
+function clusterMeanX(c: EyeCluster): number {
+  return c.xs.reduce((a, b) => a + b, 0) / c.xs.length;
+}
+
+function headCenterX(data: Uint8ClampedArray): number {
+  let min = PLAYER_W;
+  let max = -1;
+  for (let y = 1; y <= HEAD_ROW_MAX; y += 1) {
+    for (let x = 0; x < PLAYER_W; x += 1) {
+      if (isHeadInk(data, x, y)) {
+        min = Math.min(min, x);
+        max = Math.max(max, x);
+      }
+    }
+  }
+  if (max < min) {
+    return PLAYER_W / 2;
+  }
+  return (min + max) / 2;
+}
+
+function orphanHeadPixels(data: Uint8ClampedArray): [number, number][] {
+  const orphans: [number, number][] = [];
+  for (let y = 1; y <= HEAD_ROW_MAX; y += 1) {
+    for (let x = 0; x < PLAYER_W; x += 1) {
+      if (!isHeadInk(data, x, y)) {
+        continue;
+      }
+      let n = 0;
+      if (isHeadInk(data, x + 1, y)) {
+        n += 1;
+      }
+      if (isHeadInk(data, x - 1, y)) {
+        n += 1;
+      }
+      if (isHeadInk(data, x, y + 1)) {
+        n += 1;
+      }
+      if (isHeadInk(data, x, y - 1)) {
+        n += 1;
+      }
+      if (n === 0) {
+        orphans.push([x, y]);
+      }
+    }
+  }
+  return orphans;
+}
 
 function firstOpaqueRowInBand(
   data: Uint8ClampedArray,
@@ -491,47 +623,38 @@ export function validateRunHeadFacingAndTorso(): string[] {
   for (const id of runIds) {
     drawPlayerFrame(ctx, id);
     const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
-    const eyesX: number[] = [];
-    for (let y = 3; y <= 7; y += 1) {
-      for (let x = 0; x < PLAYER_W; x += 1) {
-        const i = (y * PLAYER_W + x) * 4;
-        if (
-          data[i] === EYE_RGB &&
-          data[i + 1] === EYE_G &&
-          data[i + 2] === EYE_RGB_B &&
-          data[i + 3] === 255
-        ) {
-          eyesX.push(x);
+    const clusters = eyeClustersInBand(data, 3, 7);
+    if (clusters.length !== 2) {
+      errors.push(`${id}: expected 2 eye clusters, saw ${clusters.length}`);
+    } else {
+      const headCx = headCenterX(data);
+      const sorted = [...clusters].sort((a, b) => clusterMeanX(b) - clusterMeanX(a));
+      const near = sorted[0];
+      if (near && clusterMeanX(near) <= headCx) {
+        errors.push(`${id}: near eye not on +x side of head centre`);
+      }
+      for (const cluster of clusters) {
+        for (let i = 0; i < cluster.xs.length; i += 1) {
+          const x = cluster.xs[i] ?? 0;
+          const y = cluster.ys[i] ?? 0;
+          if (!isHeadInk(data, x, y)) {
+            errors.push(`${id}: eye pixel (${x},${y}) outside head mask`);
+          }
         }
       }
     }
-    if (eyesX.length === 0) {
-      errors.push(`${id}: no eye pixels`);
-      continue;
-    }
-    const meanEye = eyesX.reduce((a, b) => a + b, 0) / eyesX.length;
-    if (meanEye <= PLAYER_W / 2) {
-      errors.push(`${id}: eyes not on +x side (mean x ${meanEye.toFixed(2)})`);
+    const orphans = orphanHeadPixels(data);
+    if (orphans.length > 0) {
+      errors.push(`${id}: orphan head pixel(s): ${orphans.map(([x, y]) => `(${x},${y})`).join(', ')}`);
     }
     const flipped = flipImageDataH(data, PLAYER_W, PLAYER_H);
-    const flipEyes: number[] = [];
-    for (let y = 3; y <= 7; y += 1) {
-      for (let x = 0; x < PLAYER_W; x += 1) {
-        const i = (y * PLAYER_W + x) * 4;
-        if (
-          flipped[i] === EYE_RGB &&
-          flipped[i + 1] === EYE_G &&
-          flipped[i + 2] === EYE_RGB_B &&
-          flipped[i + 3] === 255
-        ) {
-          flipEyes.push(x);
-        }
-      }
-    }
-    if (flipEyes.length > 0) {
-      const meanFlip = flipEyes.reduce((a, b) => a + b, 0) / flipEyes.length;
-      if (meanFlip >= PLAYER_W / 2) {
-        errors.push(`${id}: flipped eyes not on -x side (mean x ${meanFlip.toFixed(2)})`);
+    const flipClusters = eyeClustersInBand(flipped, 3, 7);
+    if (flipClusters.length === 2) {
+      const headCxF = headCenterX(flipped);
+      const sortedF = [...flipClusters].sort((a, b) => clusterMeanX(a) - clusterMeanX(b));
+      const nearF = sortedF[0];
+      if (nearF && clusterMeanX(nearF) >= headCxF) {
+        errors.push(`${id}: flipped near eye not on -x side of head centre`);
       }
     }
     const hairTop = firstOpaqueRowInBand(data, 0, 6, (i) => {
@@ -627,6 +750,87 @@ export function runFacingProofPng8x(facingLeft: boolean): string | null {
   g.fillStyle = '#f4f4f4';
   g.font = '10px monospace';
   g.fillText(facingLeft ? 'RUN LEFT (mirrored)' : 'RUN RIGHT', pad, pad - 2);
+  return out.toDataURL('image/png');
+}
+
+/** Idle front + 3/4 run head crops at 16× (right and mirrored left). */
+export function headV8ProofPng16x(): string | null {
+  const scale = 16;
+  const cropX = 2;
+  const cropY = 0;
+  const cropW = 12;
+  const cropH = 10;
+  const pad = 10;
+  const cellW = cropW * scale;
+  const cellH = cropH * scale;
+  const w = pad * 4 + cellW * 3;
+  const h = pad * 2 + cellH + 18;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const g = out.getContext('2d');
+  if (!g) {
+    return null;
+  }
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#6f93a4';
+  g.fillRect(0, 0, w, h);
+  const cell = document.createElement('canvas');
+  cell.width = PLAYER_W;
+  cell.height = PLAYER_H;
+  const cctx = cell.getContext('2d');
+  if (!cctx) {
+    return null;
+  }
+  const labels = ['IDLE FRONT', '3/4 RIGHT', '3/4 LEFT'];
+  const draws: (() => void)[] = [
+    () => drawPlayerFrame(cctx, 'idle0'),
+    () => drawPlayerFrame(cctx, 'run0'),
+    () => drawPlayerFrame(cctx, 'run0'),
+  ];
+  for (let i = 0; i < 3; i += 1) {
+    cctx.clearRect(0, 0, PLAYER_W, PLAYER_H);
+    const draw = draws[i];
+    if (!draw) {
+      continue;
+    }
+    draw();
+    const x0 = pad + i * (cellW + pad);
+    g.save();
+    if (i === 2) {
+      g.translate(x0 + cellW, pad);
+      g.scale(-1, 1);
+      g.drawImage(
+        cell,
+        cropX,
+        cropY,
+        cropW,
+        cropH,
+        0,
+        0,
+        cellW,
+        cellH,
+      );
+    } else {
+      g.drawImage(
+        cell,
+        cropX,
+        cropY,
+        cropW,
+        cropH,
+        x0,
+        pad,
+        cellW,
+        cellH,
+      );
+    }
+    g.restore();
+    g.fillStyle = '#0e1016';
+    g.fillRect(x0, pad + cellH, cellW, 16);
+    g.fillStyle = '#f4f4f4';
+    g.font = '11px monospace';
+    g.fillText(labels[i] ?? '', x0 + 4, pad + cellH + 3);
+  }
   return out.toDataURL('image/png');
 }
 
