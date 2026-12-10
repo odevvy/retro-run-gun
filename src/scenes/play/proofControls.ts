@@ -14,7 +14,10 @@ import {
 } from '../../proofCanvasZoom';
 import { textureZoomDataUrl } from '../../proofTextureZoom';
 import { buildEnemyContactSheets8x } from '../../textures/enemyProofSheet';
-import { buildGunPoseContactSheet8x, validatePlayerGunAnchors } from '../../textures/gunPoseProofSheet';
+import {
+  buildGunPoseContactSheet8x,
+  validateGunGripOnCanvas,
+} from '../../textures/gunPoseProofSheet';
 import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
 import { PLAYER_FRAMES } from '../../textures/playerSprites';
 import { attachProofHook } from '../../proofHook';
@@ -459,7 +462,7 @@ teleportTo: (x) => {
         const crop = { x: 8, y: 22, w: 368, h: 182 };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
-      validateGunGripAnchors: () => validatePlayerGunAnchors(),
+      validateGunGripAnchors: () => validateGunGripOnCanvas(scene),
       gunPoseContactSheetPng8x: () => {
         for (const id of ['ak47', 'minigun'] as const) {
           if (!scene.carry.has(id)) {
@@ -492,7 +495,7 @@ teleportTo: (x) => {
         if (!crop) {
           return Promise.resolve(null);
         }
-        return canvasCropZoomDataUrlAsync(scene, crop, 8);
+        return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
   });
 }

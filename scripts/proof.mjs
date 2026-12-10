@@ -778,12 +778,20 @@ async function main() {
       throw new Error('gun pose contact sheet missing');
     }
     await writeDataUrlPng(gunPoseSheet, '89-gun-poses-contact-8x.png');
+    await copyFile(
+      `${dir}/89-gun-poses-contact-8x.png`,
+      '/opt/cursor/artifacts/aimup-v3-gun-poses-contact-8x.png',
+    );
     for (const id of ['deagle', 'ak47', 'minigun']) {
       await page.evaluate((weaponId) => window.__proof.prepAimUpWeaponShot(weaponId), id);
       await page.waitForTimeout(120);
-      await textureHookZoomShot(page, 'aimUpWeaponZoomPng8x', `90-aim-up-${id}-8x.png`);
+      await textureHookZoomShot(page, 'aimUpWeaponZoomPng8x', `90-aim-up-${id}-4x.png`);
+      await copyFile(
+        `${dir}/90-aim-up-${id}-4x.png`,
+        `/opt/cursor/artifacts/aimup-v3-${id}-4x.png`,
+      );
     }
-    console.log('gun grip anchors ok');
+    console.log('aimup-v3 gun grip canvas ok');
 
     // AK47 sits on the ground past the first pit. Walk into it, then hold fire.
     await page.evaluate(() => {
