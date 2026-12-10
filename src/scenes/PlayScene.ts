@@ -86,7 +86,7 @@ import {
   playerSpriteBottomPaddingPx,
 } from '../textures/playerSprites';
 import { measureBootGrassCanvasGap } from './play/playerGroundCanvas';
-import { snapPlayerFeetToWalkableTop, walkableTopAt } from './play/snapPlayerFeet';
+import { configurePlayerPhysicsBody } from './play/playerPhysicsBody';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
@@ -596,7 +596,6 @@ export class PlayScene extends Phaser.Scene {
     }
 
     this.updatePlayerAnim(body);
-    this.snapPlayerFeetToGround(body);
     this.placeGun();
     this.rememberFooting(body);
     if (this.player.y > this.level.height) {
@@ -639,17 +638,76 @@ export class PlayScene extends Phaser.Scene {
     return this.player.y + PLAYER_H / 2;
   }
 
-  private snapPlayerFeetToGround(body: Phaser.Physics.Arcade.Body): void {
-    if (!(body.blocked.down || body.touching.down)) {
-      return;
+  private movementProofStartX = 0;
+  private movementProofGroundY = 0;
+
+  proofPrepMovementRegression(): void {
+    this.proofTeleport(720, null);
+    this.movementProofStartX = this.player.x;
+    this.movementProofGroundY = this.walkableTopUnderFeet();
+    const cam = this.cameras.main;
+    cam.setScroll(
+      Phaser.Math.Clamp(this.player.x - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+      0,
+    );
+    cam.stopFollow();
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
     }
-    const plank = this.standingOnOneWay();
+  }
+
+  proofStopMovement(): void {
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
+    }
+  }
+
+  proofMovementDeltaX(): number {
+    return this.player.x - this.movementProofStartX;
+  }
+
+  proofMovementGroundY(): number {
+    return this.movementProofGroundY;
+  }
+
+  private walkableTopUnderFeet(): number {
+    const feet = this.playerFeetY();
     const col = Math.floor(this.player.x / 16);
-    const top = walkableTopAt(this.level, col, this.playerFeetY(), plank);
-    if (top === null) {
-      return;
+    const candidates: number[] = [];
+    const surface = this.level.surfaceY[col];
+    if (typeof surface === 'number') {
+      candidates.push(surface);
     }
-    snapPlayerFeetToWalkableTop(this.player, body, top);
+    for (const rect of this.level.oneWays) {
+      if (this.player.x < rect.x - 2 || this.player.x > rect.x + rect.w + 2) {
+        continue;
+      }
+      candidates.push(rect.y);
+    }
+    if (candidates.length === 0) {
+      return this.proofGroundSurfaceY();
+    }
+    let best = candidates[0];
+    let bestDist = Math.abs(feet - best);
+    for (let i = 1; i < candidates.length; i += 1) {
+      const y = candidates[i];
+      const dist = Math.abs(feet - y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = y;
+      }
+    }
+    return best;
+  }
+
+  proofWalkableSurfaceY(): number {
+    return this.walkableTopUnderFeet();
+  }
+
+  proofFeetPenetrationPx(): number {
+    return this.playerFeetY() - this.walkableTopUnderFeet();
   }
 
   /** Proof: stand on the upper of two stacked one-way planks in level 2. */
@@ -960,7 +1018,7 @@ export class PlayScene extends Phaser.Scene {
     if (!(body instanceof Phaser.Physics.Arcade.Body)) {
       throw new Error('Player is missing an arcade body');
     }
-    body.setSize(12, 24);
+    configurePlayerPhysicsBody(body);
 
     this.physics.add.collider(this.player, solids);
     this.playerOneWayCollider = this.physics.add.collider(this.player, oneWays);
@@ -1003,6 +1061,7 @@ export class PlayScene extends Phaser.Scene {
     if (body instanceof Phaser.Physics.Arcade.Body) {
       body.reset(clamped, y);
     }
+    this.placeGun();
     this.safeX = clamped;
     this.safeY = y;
     const maxScroll = Math.max(0, this.level.width - GAME_WIDTH);
