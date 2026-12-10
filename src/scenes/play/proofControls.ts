@@ -37,7 +37,8 @@ import type { PlayScene } from '../PlayScene';
 import { prepHudAk47ProofLoadout, HUD_LEFT_ROW_STEP } from './hud';
 import { playAmmoLabel } from './playWeaponStats';
 import { validateHudLayout } from './hudLayoutProof';
-import { validateHudCanvasPixels } from './hudCanvasMetrics';
+import { measureHudCanvasAlignment, validateHudCanvasPixels } from './hudCanvasMetrics';
+import { silkscreenFirstOpaqueLeftInset } from '../../gameTextInk';
 import {
   bossIntroFullCrop,
   bossIntroSnapshot,
@@ -310,6 +311,8 @@ teleportTo: (x) => {
       hudLayoutMetrics: () => scene.hudLayoutMetrics,
       validateHudLayout: () => validateHudLayout(scene.hudLayoutMetrics),
       validateHudCanvasPixels: () => validateHudCanvasPixels(scene),
+      measureHudCanvasAlignment: () => measureHudCanvasAlignment(scene),
+      silkscreenInset: (text: string) => silkscreenFirstOpaqueLeftInset(scene, text),
       validateUpgradeMenuLayout: () => validateUpgradeMenuLayout(scene),
       validateUpgradeMenuOwnedWeapons: () => validateUpgradeMenuOwnedWeapons(scene),
       prepUpgradeMenuOwnedAk47: () => {

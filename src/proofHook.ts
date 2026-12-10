@@ -137,6 +137,8 @@ export type ProofControls = {
   ): void;
   upgradeMenuZoomPng4x(): Promise<string | null>;
   validateHudLayout(): readonly string[];
+  measureHudCanvasAlignment(): Promise<import('./scenes/play/hudCanvasMetrics').HudCanvasMeasurements>;
+  validateHudCanvasPixels(): Promise<string[]>;
   validateUpgradeMenuLayout(): readonly string[];
   validateUpgradeMenuOwnedWeapons(): readonly string[];
   prepUpgradeMenuOwnedAk47(): void;
