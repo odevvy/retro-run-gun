@@ -230,12 +230,27 @@ teleportTo: (x) => {
         cam.setScroll(0, 0);
         cam.stopFollow();
       },
+      prepHudL2AlignShot: () => {
+        scene.proofTeleport(240, null);
+        scene.money = 1250;
+        scene.score = 9876;
+        scene.credits = 3;
+        scene.refreshHud();
+        const cam = scene.cameras.main;
+        cam.setScroll(0, 0);
+        cam.stopFollow();
+      },
+      hudLayoutMetrics: () => scene.hudLayoutMetrics,
+      hudTopZoomPng4x: (): Promise<string | null> => {
+        const crop = { x: 0, y: 0, w: GAME_WIDTH, h: 28 };
+        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
       hudMoneyZoomPng8x: (): Promise<string | null> => {
-        const crop = { x: 268, y: 14, w: 112, h: 14 };
+        const crop = { x: 268, y: 10, w: 112, h: 14 };
         return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
       hudScoreZoomPng8x: (): Promise<string | null> => {
-        const crop = { x: 238, y: 4, w: 142, h: 14 };
+        const crop = { x: 238, y: 0, w: 142, h: 14 };
         return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
       prepWeaponArtShot: () => {

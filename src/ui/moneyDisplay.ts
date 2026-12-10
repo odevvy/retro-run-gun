@@ -14,13 +14,19 @@ export function moneyRowWidth(scene: Phaser.Scene, amount: number): number {
 }
 
 /** Draw a small gold coin with dark rim and highlight at integer coords. */
+/** Silkscreen row top `y`: vertical center of the coin icon. */
+export function moneyCoinCenterY(y: number, size = MONEY_COIN_SIZE): number {
+  const cy = y + Math.max(0, Math.floor((SILKSCREEN_SIZE - size) / 2));
+  return cy + size / 2;
+}
+
 export function drawCoinIcon(
   gfx: Phaser.GameObjects.Graphics,
   x: number,
   y: number,
   size = MONEY_COIN_SIZE,
 ): void {
-  const cy = y + Math.max(1, Math.floor((SILKSCREEN_SIZE - size + 1) / 2));
+  const cy = y + Math.max(0, Math.floor((SILKSCREEN_SIZE - size) / 2));
   const rim = 0x8a5c12;
   const gold = 0xf2c14a;
   const shine = 0xfff0a8;
