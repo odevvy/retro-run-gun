@@ -30,6 +30,8 @@ import {
   headV8ProofPng16x,
   headV9ProofPng16x,
   validatePlayerHairFringe,
+  validateStandShootHeadStable,
+  standShootProofPng8x,
   type PlayerPoseId,
 } from '../../textures/playerSprites';
 import { buildIdleFramesStrip8x } from '../../textures/idlePlayerProof';
@@ -411,6 +413,8 @@ teleportTo: (x) => {
       headV8ProofPng16x: () => headV8ProofPng16x(),
       headV9ProofPng16x: () => headV9ProofPng16x(),
       validatePlayerHairFringe: () => validatePlayerHairFringe(),
+      validateStandShootHeadStable: () => validateStandShootHeadStable(),
+      standShootProofPng8x: () => standShootProofPng8x(),
       validatePlayerFeetSeal: () => validatePlayerFeetSealOnAllFrames(),
       playerGroundGapPx: () => scene.proofPlayerGroundGapPx(),
       proofBootGrassCanvasGap: () => scene.proofBootGrassCanvasGap(),
