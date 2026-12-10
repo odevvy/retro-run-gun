@@ -69,15 +69,12 @@ export type ProofControls = {
   chestZoomPng8x(): string | null;
   prepHudReadabilityShot(): void;
   prepHudL2AlignShot(): void;
-  hudLayoutMetrics(): {
-    weaponCy: number;
-    heartCy: number;
-    scoreCy: number;
-    coinCy: number;
-    moneyCy: number;
-    creditsCy: number | null;
-  };
+  hudLayoutMetrics(): import('./scenes/play/hud').HudLayoutMetrics;
+  hudWeaponLine(): string;
   hudTopZoomPng4x(): Promise<string | null>;
+  hudLeftZoomPng4x(): Promise<string | null>;
+  hudFramePng1x(): Promise<string | null>;
+  hudLeftRowStep(): number;
   hudMoneyZoomPng8x(): Promise<string | null>;
   hudScoreZoomPng8x(): Promise<string | null>;
   /** Sky-backed pose for an 8× player+gun crop. */

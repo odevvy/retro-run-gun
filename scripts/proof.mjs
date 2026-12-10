@@ -774,8 +774,6 @@ async function main() {
       `hud score text ink ok (${scoreAfter.opaque} opaque px vs before ${scoreBefore.opaque})`,
     );
 
-    const hudAlignTol = 1;
-    const hudRowStep = 10;
     const assertHudLayout = (errors, label) => {
       if (errors.length > 0) {
         throw new Error(`${label} HUD layout:\n${errors.join('\n')}`);
@@ -784,11 +782,18 @@ async function main() {
     const metricsL1 = await page.evaluate(() => window.__proof.hudLayoutMetrics());
     const hudErrorsL1 = await page.evaluate(() => window.__proof.validateHudLayout());
     assertHudLayout(hudErrorsL1, 'L1');
-    await textureHookZoomShot(page, 'hudTopZoomPng4x', '82-hud-l1-top-4x.png');
+    const weaponLineL1 = await page.evaluate(() => window.__proof.hudWeaponLine());
+    if (!weaponLineL1.includes('AK47') || !weaponLineL1.includes('30/74')) {
+      throw new Error(`L1 HUD weapon line: ${weaponLineL1}`);
+    }
+    await textureHookZoomShot(page, 'hudLeftZoomPng4x', '82-hud-l1-left-4x.png');
     await copyFile(
-      `${dir}/82-hud-l1-top-4x.png`,
-      '/opt/cursor/artifacts/hud-v2-l1-top-4x.png',
+      `${dir}/82-hud-l1-left-4x.png`,
+      '/opt/cursor/artifacts/hud-v3-l1-top-left-4x.png',
     );
+    const hudFrameL1 = await page.evaluate(async () => window.__proof.hudFramePng1x());
+    await writeDataUrlPng(hudFrameL1, 'hud-v3-l1-frame.png');
+    await copyFile(`${dir}/hud-v3-l1-frame.png`, '/opt/cursor/artifacts/hud-v3-l1-frame.png');
     console.log('L1 HUD layout ok', metricsL1);
 
     await page.evaluate(() => {
@@ -979,19 +984,26 @@ async function main() {
     const metricsL2 = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
     const hudErrorsL2 = await pageL2.evaluate(() => window.__proof.validateHudLayout());
     assertHudLayout(hudErrorsL2, 'L2');
-    if (metricsL2.creditsCy === null) {
+    if (metricsL2.creditsCy === null || metricsL2.creditsRowY === null) {
       throw new Error('L2 HUD: expected credits row');
     }
-    if (Math.abs(metricsL2.creditsCy - metricsL2.moneyCy - hudRowStep) > hudAlignTol) {
+    if (metricsL2.creditsRowY - metricsL2.weaponRowY !== 10) {
       throw new Error(
-        `L2 CREDITS spacing: moneyCy=${metricsL2.moneyCy} creditsCy=${metricsL2.creditsCy}`,
+        `L2 HUD credits row step ${metricsL2.creditsRowY - metricsL2.weaponRowY} (expected 10)`,
       );
     }
-    await textureHookZoomShot(pageL2, 'hudTopZoomPng4x', '83-hud-l2-top-4x.png');
+    const weaponLineL2 = await pageL2.evaluate(() => window.__proof.hudWeaponLine());
+    if (!weaponLineL2.includes('AK47')) {
+      throw new Error(`L2 HUD weapon line: ${weaponLineL2}`);
+    }
+    await textureHookZoomShot(pageL2, 'hudLeftZoomPng4x', '83-hud-l2-left-4x.png');
     await copyFile(
-      `${dir}/83-hud-l2-top-4x.png`,
-      '/opt/cursor/artifacts/hud-v2-l2-top-4x.png',
+      `${dir}/83-hud-l2-left-4x.png`,
+      '/opt/cursor/artifacts/hud-v3-l2-top-left-4x.png',
     );
+    const hudFrameL2 = await pageL2.evaluate(async () => window.__proof.hudFramePng1x());
+    await writeDataUrlPng(hudFrameL2, 'hud-v3-l2-frame.png');
+    await copyFile(`${dir}/hud-v3-l2-frame.png`, '/opt/cursor/artifacts/hud-v3-l2-frame.png');
     console.log('L2 HUD layout ok', metricsL2);
     const treeErrorsL2 = await pageL2.evaluate(() => window.__proof.validateTreePlacement());
     if (treeErrorsL2.length > 0) {
