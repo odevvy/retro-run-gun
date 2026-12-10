@@ -1,11 +1,12 @@
 // @ts-nocheck
-import { GAME_WIDTH } from '../constants';
+import { GAME_HEIGHT, GAME_WIDTH } from '../constants';
 import { BOSS_INTRO_ENTRANCE_MS } from './bossArenaIntro';
 import type { BossController } from './bossController';
 import type { PlayScene } from '../scenes/PlayScene';
 
 export type BossIntroSnapshot = {
   introActive: boolean;
+  bannerVisible: boolean;
   bossX: number;
   bossY: number;
   arenaRight: number;
@@ -18,6 +19,7 @@ export function bossIntroSnapshot(scene: PlayScene): BossIntroSnapshot {
   const introActive = scene.bossIntroActive();
   return {
     introActive,
+    bannerVisible: introActive && scene.bossIntroBannerVisible(),
     bossX: scene.boss.sprite.x,
     bossY: scene.boss.sprite.y,
     arenaRight,
@@ -72,6 +74,6 @@ export function bossIntroBannerY(): number {
   return 18;
 }
 
-export function bossIntroHudCrop(): { x: number; y: number; w: number; h: number } {
-  return { x: 0, y: 0, w: GAME_WIDTH, h: 48 };
+export function bossIntroFullCrop(): { x: number; y: number; w: number; h: number } {
+  return { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT };
 }

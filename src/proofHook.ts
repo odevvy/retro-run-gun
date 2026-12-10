@@ -38,13 +38,15 @@ export type ProofControls = {
     canDamage: boolean;
   };
   validateBossIntroStart(snapshot: {
+    bannerVisible?: boolean;
     introActive: boolean;
     bossX: number;
     arenaRight: number;
     canDamage: boolean;
   }): readonly string[];
   validateBossIntroEnd(): readonly string[];
-  bossIntroHudZoomPng4x(): Promise<string | null>;
+  proofBossIntroHoldBanner(on: boolean): void;
+  bossIntroCanvasPng1x(): Promise<string | null>;
   bossIntroProofWaitMs(): number;
   /** Stand on the arena floor beneath the boss sprite. */
   alignUnderBoss(): void;

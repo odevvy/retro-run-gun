@@ -2623,6 +2623,21 @@ export class PlayScene extends Phaser.Scene {
     return this.bossArenaIntro.isActive;
   }
 
+  bossIntroBannerVisible(): boolean {
+    return (
+      this.bossArenaIntro.isActive &&
+      this.bossArenaIntro.bannerVisible() &&
+      this.bossIntroBanner.visible
+    );
+  }
+
+  proofBossIntroHoldBanner(on: boolean): void {
+    this.bossArenaIntro.proofHoldBannerOn = on;
+    if (this.bossArenaIntro.isActive) {
+      this.bossIntroBanner.setVisible(this.bossArenaIntro.bannerVisible());
+    }
+  }
+
   proofBossCanTakeDamage(): boolean {
     return this.boss.isDamageable();
   }
