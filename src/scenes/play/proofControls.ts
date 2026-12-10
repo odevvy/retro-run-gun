@@ -186,6 +186,7 @@ teleportTo: (x) => {
         scene.invulnLeft = INVULN_MS;
         scene.physics.resume();
         scene.time.timeScale = 1;
+        scene.dismissEndPanel();
         scene.refreshHud();
       },
       standBesideAkChest: () => {
