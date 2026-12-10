@@ -21,6 +21,16 @@ export function validateHudLayout(metrics: HudLayoutMetrics): string[] {
     );
   }
 
+  if (
+    typeof metrics.scoreValueGapPx === 'number' &&
+    typeof metrics.moneyValueGapPx === 'number' &&
+    metrics.moneyValueGapPx !== metrics.scoreValueGapPx
+  ) {
+    errors.push(
+      `money icon→digit gap ${metrics.moneyValueGapPx}px !== SCORE gap ${metrics.scoreValueGapPx}px`,
+    );
+  }
+
   if (metrics.weaponBounds && d(metrics.weaponBounds.left, metrics.hudLeftX) > LEFT_X_TOL) {
     errors.push(`weapon row left ${metrics.weaponBounds.left} !== hudLeftX ${metrics.hudLeftX}`);
   }
@@ -64,9 +74,9 @@ export function validateHudLayout(metrics: HudLayoutMetrics): string[] {
   const score = metrics.scoreBounds;
   const money = metrics.moneyBounds;
   const coin = metrics.coinBounds;
-  if (score && money && overlaps(score, money)) {
+  if (score && money && money.top < score.bottom) {
     errors.push(
-      `score/money bounds overlap score(${score.left},${score.top}) money(${money.left},${money.top})`,
+      `score/money vertical overlap score bottom ${score.bottom} vs money top ${money.top}`,
     );
   }
   if (score && coin && overlaps(score, coin)) {
