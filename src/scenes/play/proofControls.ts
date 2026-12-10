@@ -3,6 +3,7 @@ import Phaser from 'phaser';
 import { GAME_WIDTH, GAME_HEIGHT, CAMERA_LERP_X } from '../../constants';
 import { MAX_HEALTH } from '../../tuning';
 import { levelDef } from '../../levels/catalog';
+import { validatePlacedTrees } from '../../levels/placeTrees';
 import { ammoFromEffective } from '../../weapons';
 import { soldierInAir, resetSoldierNavMetrics } from '../../enemies/soldierNav';
 import { ensureFlyerTexture } from '../../enemies/flyer';
@@ -285,6 +286,8 @@ teleportTo: (x) => {
       },
       playerContactSheetPng8x: (): string | null => buildPlayerContactSheet8x(scene),
       enemyContactSheetsPng8x: () => buildEnemyContactSheets8x(scene),
+      validateTreePlacement: () =>
+        validatePlacedTrees(scene.level, scene.placedTrees),
       soldierTextureZoomPng8x: (): Promise<string | null> => {
         let soldier: Phaser.Physics.Arcade.Sprite | null = null;
         for (const child of scene.enemies.getChildren()) {

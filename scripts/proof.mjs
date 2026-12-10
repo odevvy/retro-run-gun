@@ -609,6 +609,17 @@ async function main() {
     await page.evaluate(() => window.__proof.teleportTo(1152));
     await page.waitForTimeout(260);
     await shot(page, '28-level1-trees.png');
+    await page.evaluate(() => window.__proof.teleportTo(624));
+    await page.waitForTimeout(220);
+    await shot(page, '76-l1-trees-raised.png');
+    await page.evaluate(() => window.__proof.teleportTo(928));
+    await page.waitForTimeout(220);
+    await shot(page, '77-l1-trees-pit-edge.png');
+    const treeErrorsL1 = await page.evaluate(() => window.__proof.validateTreePlacement());
+    if (treeErrorsL1.length > 0) {
+      throw new Error(`L1 tree placement:\n${treeErrorsL1.join('\n')}`);
+    }
+    console.log('L1 tree placement ok');
 
     await page.evaluate(() => window.__proof.standBesideAkChest());
     await page.waitForTimeout(320);
@@ -761,6 +772,11 @@ async function main() {
       { timeout: 10000 },
     );
     await pageL2.click('canvas');
+    const treeErrorsL2 = await pageL2.evaluate(() => window.__proof.validateTreePlacement());
+    if (treeErrorsL2.length > 0) {
+      throw new Error(`L2 tree placement:\n${treeErrorsL2.join('\n')}`);
+    }
+    console.log('L2 tree placement ok');
     await pageL2.evaluate(() => window.__proof.teleportTo(720));
     await pageL2.waitForTimeout(350);
     await shot(pageL2, '72-l2-characters.png');
