@@ -18,8 +18,10 @@ import { weaponById } from '../weapons';
 import { TITLE_HERO_SCALE } from '../textures/titleHeroGun';
 import {
   measureTitleLoopPacing,
+  measureTitleTreeStability,
   titleHeroLiveStripPng8x,
   validateTitleHeroGunHandOverlapLive,
+  type TitleTreeStabilityReport,
 } from '../textures/titleHeroLiveProof';
 import { buildTitleHeroRunCycleStrip8x } from '../textures/titleHeroProof';
 import {
@@ -45,14 +47,23 @@ const SOLDIER_PARADE_SPAN = GAME_WIDTH + 200;
 const PARALLAX_STRIP_W = PARALLAX_LOOP_W + GAME_WIDTH;
 const SCROLL_SPEED = TITLE_SCROLL_PX_S;
 const TILE = 16;
-/** Jungle prop spacing along the title parallax strip (~2–3 trees in view). */
-const TREE_SPACING = 144;
+/** Evenly spaced title trees: three across the 384px viewport (~128px apart). */
+const TITLE_TREE_SPACING = 128;
+const TITLE_TREE_X_IN_LOOP = [
+  TITLE_TREE_SPACING,
+  TITLE_TREE_SPACING * 2,
+  TITLE_TREE_SPACING * 3,
+] as const;
+/** Recycle when trunk centre passes this far outside the view (trunk is ~16px wide). */
+const TITLE_TREE_RECYCLE_MARGIN = 48;
 const RUNNER_COUNT = 2;
 /** Stagger so at most 1–2 soldiers are on screen and respawns feel spaced out. */
 const RUNNER_SPAWN_GAP = GAME_WIDTH + 120;
 const RUNNER_PARADE_SPEED = TITLE_RUNNER_PARADE_PX_S;
 
 type RunnerSprite = Phaser.GameObjects.Sprite & { laneOffset: number };
+
+type TitleTreeSlot = { trunk: Phaser.GameObjects.Image; canopy: Phaser.GameObjects.Image };
 
 type TitleProofApi = {
   active(): boolean;
@@ -81,6 +92,8 @@ type TitleProofApi = {
     maxScrollJump: number;
     maxSoldierJump: number;
   };
+  sampleTitleTrees(): { fullyVisibleCount: number; trunkFullyVisible: boolean[]; trunkCenterX: number[] };
+  measureTitleTreeStabilityLive(durationMs: number): Promise<TitleTreeStabilityReport>;
 };
 
 export class TitleScene extends Phaser.Scene {
@@ -98,6 +111,8 @@ export class TitleScene extends Phaser.Scene {
   private blinkMs = 0;
   private lastFrameDeltaMs = 0;
   private lastScrollStepPx = 0;
+  private prevScrollOffset = 0;
+  private titleTrees: TitleTreeSlot[] = [];
 
   constructor() {
     super('title');
@@ -109,6 +124,7 @@ export class TitleScene extends Phaser.Scene {
 
     this.parallax = this.add.container(0, 0).setDepth(0);
     this.buildParallaxStrip();
+    this.buildTitleTrees();
 
     this.hero = this.add.container(Math.floor(GAME_WIDTH / 2), GROUND_Y).setDepth(5);
     this.buildHero();
@@ -185,7 +201,18 @@ export class TitleScene extends Phaser.Scene {
         advanceScroll: (seconds: number) => {
           this.scrollPhase = seconds * SCROLL_SPEED;
           this.paradeClock = seconds;
-          this.parallax.x = -this.scrollOffsetPx();
+          const scrollOffset = this.scrollOffsetPx();
+          if (scrollOffset + PARALLAX_LOOP_W / 2 < this.prevScrollOffset) {
+            for (const slot of this.titleTrees) {
+              if (slot.trunk.x >= PARALLAX_LOOP_W) {
+                slot.trunk.x -= PARALLAX_LOOP_W;
+                slot.canopy.x -= PARALLAX_LOOP_W;
+              }
+            }
+          }
+          this.prevScrollOffset = scrollOffset;
+          this.parallax.x = -scrollOffset;
+          this.recycleTitleTrees();
           this.placeSoldiers();
         },
         groundCoversViewport: () => this.groundCoversViewport(),
@@ -210,8 +237,35 @@ export class TitleScene extends Phaser.Scene {
         frameMetrics: () => this.frameMetrics(),
         promptLabel: () => PROMPT_LABEL,
         sampleTitleLoopDeltas: (frames: number) => this.sampleTitleLoopDeltas(frames),
+        sampleTitleTrees: () => this.sampleTitleTrees(),
+        measureTitleTreeStabilityLive: (durationMs: number) =>
+          measureTitleTreeStability(
+            () => ({
+              ...this.sampleTitleTrees(),
+              scrollStepPx: this.lastScrollStepPx,
+            }),
+            durationMs,
+          ),
       };
     }
+  }
+
+  /** Proof: trunk fully inside the 384px view and screen centres for pop checks. */
+  sampleTitleTrees(): {
+    fullyVisibleCount: number;
+    trunkFullyVisible: boolean[];
+    trunkCenterX: number[];
+  } {
+    const trunkFullyVisible: boolean[] = [];
+    const trunkCenterX: number[] = [];
+    for (const slot of this.titleTrees) {
+      const b = slot.trunk.getBounds();
+      const full = b.left >= 0 && b.right <= GAME_WIDTH;
+      trunkFullyVisible.push(full);
+      trunkCenterX.push(b.centerX);
+    }
+    const fullyVisibleCount = trunkFullyVisible.filter(Boolean).length;
+    return { fullyVisibleCount, trunkFullyVisible, trunkCenterX };
   }
 
   frameMetrics(): { deltaMs: number; scrollPx: number; scrollStepPx: number } {
@@ -270,6 +324,7 @@ export class TitleScene extends Phaser.Scene {
       this.paradeClock += dt;
       const scroll = this.scrollOffsetPx();
       this.parallax.x = -scroll;
+      this.recycleTitleTrees();
       this.placeSoldiers();
       const s0 = this.runners[0]?.x ?? 0;
       let dScroll = scroll - prevScroll;
@@ -357,7 +412,18 @@ export class TitleScene extends Phaser.Scene {
     this.scrollPhase += SCROLL_SPEED * dt;
     this.lastScrollStepPx = this.scrollPhase - phaseBefore;
     this.paradeClock += dt;
-    this.parallax.x = -this.scrollOffsetPx();
+    const scrollOffset = this.scrollOffsetPx();
+    if (scrollOffset + PARALLAX_LOOP_W / 2 < this.prevScrollOffset) {
+      for (const slot of this.titleTrees) {
+        if (slot.trunk.x >= PARALLAX_LOOP_W) {
+          slot.trunk.x -= PARALLAX_LOOP_W;
+          slot.canopy.x -= PARALLAX_LOOP_W;
+        }
+      }
+    }
+    this.prevScrollOffset = scrollOffset;
+    this.parallax.x = -scrollOffset;
+    this.recycleTitleTrees();
 
     this.placeHeroGun();
     this.placeSoldiers();
@@ -383,33 +449,42 @@ export class TitleScene extends Phaser.Scene {
       );
       this.parallax.add(this.add.image(wx, GROUND_Y, 'grass').setOrigin(0, 0));
     }
-    for (let x = TREE_SPACING; x < PARALLAX_STRIP_W; x += TREE_SPACING) {
-      const wx = offsetX + x;
-      const trunk = this.add.image(wx, GROUND_Y, 'trunk').setOrigin(0.5, 1);
-      const canopy = this.add.image(wx, GROUND_Y - 48, 'canopy').setOrigin(0.5, 1);
+  }
+
+  private buildTitleTrees(): void {
+    this.titleTrees = [];
+    for (const x of TITLE_TREE_X_IN_LOOP) {
+      const trunk = this.add.image(x, GROUND_Y, 'trunk').setOrigin(0.5, 1);
+      const canopy = this.add.image(x, GROUND_Y - 48, 'canopy').setOrigin(0.5, 1);
       this.parallax.add([trunk, canopy]);
-      if (Math.floor(x / TREE_SPACING) % 2 === 0) {
-        this.parallax.add(
-          this.add.image(wx + 18, GROUND_Y, 'crate').setOrigin(0.5, 1),
-        );
+      this.titleTrees.push({ trunk, canopy });
+    }
+    this.recycleTitleTrees();
+  }
+
+  /** Keep three trunks on the 512px lattice; recycle only off-screen (never pop in-view). */
+  private recycleTitleTrees(): void {
+    const scroll = this.scrollOffsetPx();
+    const span = PARALLAX_LOOP_W;
+    const leftBound = scroll - TITLE_TREE_RECYCLE_MARGIN;
+    const rightBound = scroll + GAME_WIDTH + TITLE_TREE_RECYCLE_MARGIN;
+    for (const slot of this.titleTrees) {
+      let x = slot.trunk.x;
+      while (x < leftBound) {
+        x += span;
+      }
+      while (x > rightBound) {
+        x -= span;
+      }
+      if (x !== slot.trunk.x) {
+        slot.trunk.setX(x);
+        slot.canopy.setX(x);
       }
     }
   }
 
   private treesOnScreen(): number {
-    const viewLeft = -this.parallax.x;
-    const viewRight = viewLeft + GAME_WIDTH;
-    let trunks = 0;
-    for (const child of this.parallax.list) {
-      if (!(child instanceof Phaser.GameObjects.Image) || child.texture.key !== 'trunk') {
-        continue;
-      }
-      const x = child.x;
-      if (x >= viewLeft - 8 && x <= viewRight + 8) {
-        trunks += 1;
-      }
-    }
-    return trunks;
+    return this.sampleTitleTrees().fullyVisibleCount;
   }
 
   private soldiersOnScreen(): number {
