@@ -4,7 +4,6 @@ import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
 import {
   type CoinRect,
   layoutMoneyHudRight,
-  moneyCoinCenterY,
 } from '../../ui/moneyDisplay';
 import { weaponById } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
@@ -36,7 +35,9 @@ const HEART_PIXEL_H = 6;
 const HUD_PAD_TOP = 4;
 const HUD_ROW_STEP = SILKSCREEN_SIZE;
 const HUD_ROW_GAP = 2;
-const LABEL_HEART_GAP = 8;
+/** Vertical distance between left HUD text rows (hearts / weapon / credits). */
+export const HUD_LEFT_ROW_STEP = HUD_ROW_STEP + HUD_ROW_GAP;
+export const HUD_LEFT_X = 6;
 
 export type HudBounds = {
   left: number;
@@ -46,12 +47,19 @@ export type HudBounds = {
 };
 
 export type HudLayoutMetrics = {
-  weaponCy: number;
+  hudLeftX: number;
+  heartRowY: number;
+  weaponRowY: number;
+  creditsRowY: number | null;
   heartCy: number;
+  weaponCy: number;
   scoreCy: number;
   coinCy: number;
   moneyCy: number;
   creditsCy: number | null;
+  heartBounds: HudBounds;
+  weaponBounds: HudBounds | null;
+  creditsBounds: HudBounds | null;
   scoreBounds: HudBounds | null;
   moneyBounds: HudBounds | null;
   coinBounds: HudBounds | null;
@@ -77,33 +85,51 @@ export function refreshPlayHud(scene: PlayScene): void {
   const pushLabel = (text: string, x: number, y: number, color: number) => {
     const node = addGameText(scene, x, y, text, color);
     scene.hudLabels.add(node);
+    return node;
   };
 
-  const topY = HUD_PAD_TOP;
-  const moneyY = topY + HUD_ROW_STEP + HUD_ROW_GAP;
-  const creditsY = moneyY + HUD_ROW_STEP + HUD_ROW_GAP;
+  const heartRowY = HUD_PAD_TOP;
+  const weaponRowY = heartRowY + HUD_LEFT_ROW_STEP;
+  const creditsRowY = weaponRowY + HUD_LEFT_ROW_STEP;
+  const moneyY = heartRowY + HUD_LEFT_ROW_STEP;
   const textMid = (y: number) => y + SILKSCREEN_SIZE / 2;
   const toBounds = (node: Phaser.GameObjects.BitmapText): HudBounds => {
     const b = node.getBounds();
     return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
   };
 
-  pushLabel(label, 6, topY, 0xf4f4f4);
-  const heartsX = 6 + gameTextWidth(scene, label) + LABEL_HEART_GAP;
-  const heartY = Math.round(textMid(topY) - HEART_PIXEL_H / 2);
+  const heartY = Math.round(textMid(heartRowY) - HEART_PIXEL_H / 2);
   const heartFlash = heartBlink === 1;
+  const heartRight = HUD_LEFT_X + MAX_HEALTH * 9;
   for (let i = 0; i < MAX_HEALTH; i += 1) {
-    drawHeart(scene.hud, heartsX + i * 9, heartY, i < scene.health, heartFlash);
+    drawHeart(scene.hud, HUD_LEFT_X + i * 9, heartY, i < scene.health, heartFlash);
   }
+  const heartBounds: HudBounds = {
+    left: HUD_LEFT_X,
+    top: heartY,
+    right: heartRight,
+    bottom: heartY + HEART_PIXEL_H,
+  };
+
+  let weaponBounds: HudBounds | null = null;
+  if (scene.reloading) {
+    weaponBounds = toBounds(pushLabel('RELOADING', HUD_LEFT_X, weaponRowY, 0xf0c14a));
+  } else if (spinning) {
+    weaponBounds = toBounds(pushLabel('SPIN', HUD_LEFT_X, weaponRowY, 0xf0c14a));
+  } else {
+    weaponBounds = toBounds(pushLabel(label, HUD_LEFT_X, weaponRowY, 0xf4f4f4));
+  }
+
   const scoreLabel = `SCORE ${scene.score}`;
   const scoreNode = addGameText(
     scene,
     GAME_WIDTH - 6 - gameTextWidth(scene, scoreLabel),
-    topY,
+    heartRowY,
     scoreLabel,
     0xf4f4f4,
   );
   scene.hudLabels.add(scoreNode);
+
   const coinRect: CoinRect = { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0 };
   const moneyText = layoutMoneyHudRight(
     scene,
@@ -115,13 +141,30 @@ export function refreshPlayHud(scene: PlayScene): void {
     coinRect,
   );
   scene.hudLabels.add(moneyText);
+
+  let creditsBounds: HudBounds | null = null;
+  let creditsCy: number | null = null;
+  if (scene.levelIndex >= 2) {
+    const creditsLabel = `CREDITS ${scene.credits}`;
+    const creditsColor = creditsBlink === 1 ? 0xffffff : 0x7ee0f2;
+    creditsBounds = toBounds(pushLabel(creditsLabel, HUD_LEFT_X, creditsRowY, creditsColor));
+    creditsCy = textMid(creditsRowY);
+  }
+
   scene.hudLayoutMetrics = {
-    weaponCy: textMid(topY),
+    hudLeftX: HUD_LEFT_X,
+    heartRowY,
+    weaponRowY,
+    creditsRowY: scene.levelIndex >= 2 ? creditsRowY : null,
     heartCy: heartY + HEART_PIXEL_H / 2,
-    scoreCy: textMid(topY),
+    weaponCy: textMid(weaponRowY),
+    scoreCy: textMid(heartRowY),
     coinCy: coinRect.cy,
     moneyCy: textMid(moneyY),
-    creditsCy: null,
+    creditsCy,
+    heartBounds,
+    weaponBounds,
+    creditsBounds,
     scoreBounds: toBounds(scoreNode),
     moneyBounds: toBounds(moneyText),
     coinBounds: {
@@ -131,19 +174,9 @@ export function refreshPlayHud(scene: PlayScene): void {
       bottom: coinRect.y + coinRect.h,
     },
   };
-  if (scene.reloading) {
-    pushLabel('RELOADING', 6, moneyY, 0xf0c14a);
-  } else if (spinning) {
-    pushLabel('SPIN', 6, moneyY, 0xf0c14a);
-  }
-  if (scene.levelIndex >= 2) {
-    const creditsLabel = `CREDITS ${scene.credits}`;
-    const creditsColor = creditsBlink === 1 ? 0xffffff : 0x7ee0f2;
-    pushLabel(creditsLabel, 6, creditsY, creditsColor);
-    scene.hudLayoutMetrics.creditsCy = textMid(creditsY);
-  }
+
   if (scene.muteHud.length > 0) {
-    const muteY = scene.levelIndex >= 2 ? creditsY + HUD_ROW_STEP : creditsY;
+    const muteY = scene.levelIndex >= 2 ? creditsRowY + HUD_LEFT_ROW_STEP : creditsRowY;
     pushLabel(
       scene.muteHud,
       GAME_WIDTH - 6 - gameTextWidth(scene, scene.muteHud),
@@ -151,4 +184,15 @@ export function refreshPlayHud(scene: PlayScene): void {
       0x8aa0b5,
     );
   }
+}
+
+/** Proof helper: AK47 with a readable mag/reserve line on the weapon row. */
+export function prepHudAk47ProofLoadout(scene: PlayScene): void {
+  if (!scene.carry.has('ak47')) {
+    const stats = scene.weaponStats('ak47');
+    scene.carry.set('ak47', { mag: stats.magSize, reserve: stats.reserve });
+    scene.syncOwnedWeapons();
+  }
+  scene.carry.set('ak47', { mag: 30, reserve: 74 });
+  scene.equip('ak47');
 }

@@ -28,6 +28,8 @@ import {
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
+import { prepHudAk47ProofLoadout, HUD_LEFT_ROW_STEP } from './hud';
+import { playAmmoLabel } from './playWeaponStats';
 import { validateHudLayout } from './hudLayoutProof';
 import {
   bossIntroFullCrop,
@@ -261,6 +263,7 @@ teleportTo: (x) => {
         scene.proofTeleport(240, null);
         scene.money = 1250;
         scene.score = 9876;
+        prepHudAk47ProofLoadout(scene);
         scene.refreshHud();
         const cam = scene.cameras.main;
         cam.setScroll(0, 0);
@@ -271,11 +274,14 @@ teleportTo: (x) => {
         scene.money = 1250;
         scene.score = 9876;
         scene.credits = 3;
+        prepHudAk47ProofLoadout(scene);
         scene.refreshHud();
         const cam = scene.cameras.main;
         cam.setScroll(0, 0);
         cam.stopFollow();
       },
+      hudLeftRowStep: () => HUD_LEFT_ROW_STEP,
+      hudWeaponLine: () => playAmmoLabel(scene.weaponId, scene.carry, scene.upgrades),
       hudLayoutMetrics: () => scene.hudLayoutMetrics,
       validateHudLayout: () => validateHudLayout(scene.hudLayoutMetrics),
       validateUpgradeMenuLayout: () => validateUpgradeMenuLayout(scene),
@@ -291,6 +297,16 @@ teleportTo: (x) => {
       hudTopZoomPng4x: (): Promise<string | null> => {
         const crop = { x: 0, y: 0, w: GAME_WIDTH, h: 28 };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
+      hudLeftZoomPng4x: (): Promise<string | null> => {
+        const rows = scene.levelIndex >= 2 ? 3 : 2;
+        const h = 4 + rows * HUD_LEFT_ROW_STEP + 4;
+        const crop = { x: 0, y: 0, w: 132, h: Math.min(h, 40) };
+        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
+      hudFramePng1x: (): Promise<string | null> => {
+        const crop = { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT };
+        return canvasCropZoomDataUrlAsync(scene, crop, 1);
       },
       hudMoneyZoomPng8x: (): Promise<string | null> => {
         const crop = { x: 268, y: 10, w: 112, h: 14 };
