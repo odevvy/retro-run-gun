@@ -141,6 +141,16 @@ export type ProofControls = {
   validateHudCanvasPixels(): Promise<string[]>;
   validateUpgradeMenuLayout(): readonly string[];
   validateUpgradeMenuOwnedWeapons(): readonly string[];
+  validatePlayerShirtOutsideTorsoMask(): readonly string[];
+  playerShirtOutsideTorsoReport(): readonly {
+    id: string;
+    count: number;
+    leaks: string[];
+  }[];
+  measureUpgradeMenuInk(): import('./scenes/PlayScene').PlayScene['lastUpgradeMenuInkMetrics'];
+  validateUpgradeMenuDeagleIconInk(): readonly string[];
+  validateUpgradeMenuRowHighlightInk(): readonly string[];
+  measureUpgradeMenuRowHighlightGaps(): readonly { label: string; gapTop: number; gapBottom: number }[];
   prepUpgradeMenuOwnedAk47(): void;
   validateGunGripAnchors(): readonly string[];
   gunPoseContactSheetPng8x(): Promise<string | null>;

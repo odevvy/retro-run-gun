@@ -225,6 +225,20 @@ export class PlayScene extends Phaser.Scene {
     innerBottom: number;
     minPad: number;
   } | null = null;
+  lastUpgradeMenuInkMetrics: {
+    deagleIconCenterY: number;
+    deagleNameInkCenterY: number;
+    deagleIconDeltaY: number;
+    selectedRow: {
+      label: string;
+      inkTop: number;
+      inkBottom: number;
+      highlightTop: number;
+      highlightBottom: number;
+      gapTop: number;
+      gapBottom: number;
+    } | null;
+  } | null = null;
   private readonly impactPool: Phaser.GameObjects.Graphics[] = [];
   private benchFrameDeltas: number[] = [];
   private benchSampling = false;
