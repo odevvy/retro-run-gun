@@ -25,6 +25,8 @@ import {
   idleBreathProofPng8x,
   validatePlayerFeetSealOnAllFrames,
   validateTwoEyesOnAllPlayerFrames,
+  validateRunHeadFacingAndTorso,
+  runFacingProofPng8x,
   type PlayerPoseId,
 } from '../../textures/playerSprites';
 import { buildIdleFramesStrip8x } from '../../textures/idlePlayerProof';
@@ -401,6 +403,8 @@ teleportTo: (x) => {
       },
       playerContactSheetPng8x: (): string | null => buildPlayerContactSheet8x(scene),
       validatePlayerTwoEyes: () => validateTwoEyesOnAllPlayerFrames(),
+      validateRunHeadFacingAndTorso: () => validateRunHeadFacingAndTorso(),
+      runFacingProofPng8x: (facingLeft: boolean) => runFacingProofPng8x(facingLeft),
       validatePlayerFeetSeal: () => validatePlayerFeetSealOnAllFrames(),
       playerGroundGapPx: () => scene.proofPlayerGroundGapPx(),
       proofBootGrassCanvasGap: () => scene.proofBootGrassCanvasGap(),

@@ -634,6 +634,10 @@ async function main() {
     if (eyeErrors.length > 0) {
       throw new Error(`player two eyes:\n${eyeErrors.join('\n')}`);
     }
+    const runHeadErrors = await page.evaluate(() => window.__proof.validateRunHeadFacingAndTorso());
+    if (runHeadErrors.length > 0) {
+      throw new Error(`run head facing/torso:\n${runHeadErrors.join('\n')}`);
+    }
     await copyFile(
       `${dir}/44-player-sheet-contact-8x.png`,
       '/opt/cursor/artifacts/black-eyes-player-contact-8x.png',
