@@ -97,8 +97,8 @@ export type ProofControls = {
   validatePlayerFeetSeal(): readonly string[];
   playerGroundGapPx(): number;
   prepPlayerBootsShot(poseId: string): void;
-  playerBootsZoomPng4x(): Promise<string | null>;
-  playerFaceZoomPng4x(): Promise<string | null>;
+  playerBootsZoomPng8x(): Promise<string | null>;
+  playerFaceZoomPng8x(): Promise<string | null>;
   validateTreePlacement(): readonly string[];
   enemyContactSheetsPng8x(): {
     soldier: string | null;

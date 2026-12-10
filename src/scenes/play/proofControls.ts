@@ -380,25 +380,29 @@ teleportTo: (x) => {
         );
         cam.stopFollow();
       },
-      playerBootsZoomPng4x: (): Promise<string | null> => {
-        const surfaceY = scene.proofGroundSurfaceY();
+      playerBootsZoomPng8x: (): Promise<string | null> => {
+        const cam = scene.cameras.main;
+        const p = spriteGameCrop(scene, scene.player);
+        const grassTop = Math.floor(scene.proofGroundSurfaceY() - cam.scrollY);
+        const feetBottom = p.y + p.h;
+        const top = Math.max(0, Math.min(grassTop - 4, feetBottom - 20));
         const crop = {
-          x: Math.floor(scene.player.x - 22),
-          y: Math.floor(surfaceY - 10),
-          w: 44,
-          h: 18,
+          x: Math.max(0, p.x - 10),
+          y: top,
+          w: Math.min(GAME_WIDTH - Math.max(0, p.x - 10), p.w + 20),
+          h: Math.min(GAME_HEIGHT - top, feetBottom - top + 6),
         };
-        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
-      playerFaceZoomPng4x: (): Promise<string | null> => {
+      playerFaceZoomPng8x: (): Promise<string | null> => {
         const crop = spriteGameCrop(scene, scene.player);
         const face = {
           x: crop.x,
           y: crop.y,
           w: Math.min(crop.w, 16),
-          h: Math.min(10, crop.h),
+          h: Math.min(14, crop.h),
         };
-        return canvasCropZoomDataUrlAsync(scene, face, 4);
+        return canvasCropZoomDataUrlAsync(scene, face, 8);
       },
       enemyContactSheetsPng8x: () => buildEnemyContactSheets8x(scene),
       validateTreePlacement: () =>

@@ -79,15 +79,10 @@ function drawHead(ctx: CanvasRenderingContext2D, bob = 0): void {
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
   ctx.fillRect(3, y + 6, 2, 2);
   ctx.fillRect(10, y + 5, 1, 2);
-  const ey = y + 4;
-  const leftEyeX = 6;
-  const rightEyeX = 8;
+  const pupilY = y + 3;
   ctx.fillStyle = `#${EYE.toString(16)}`;
-  ctx.fillRect(leftEyeX, ey, 1, 1);
-  ctx.fillRect(rightEyeX, ey, 1, 1);
-  ctx.fillStyle = `#${EYE_HI.toString(16)}`;
-  ctx.fillRect(leftEyeX - 1, ey - 1, 1, 1);
-  ctx.fillRect(rightEyeX + 1, ey - 1, 1, 1);
+  ctx.fillRect(5, pupilY, 1, 1);
+  ctx.fillRect(9, pupilY, 1, 1);
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
@@ -319,19 +314,23 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
         }
       }
     }
-    if (eyes < 2) {
-      errors.push(`${spec.id}: expected 2 eye pixels, saw ${eyes}`);
+    if (eyes !== 2) {
+      errors.push(`${spec.id}: expected exactly 2 eye pixels, saw ${eyes}`);
     }
-    const ey = (spec.id === 'idle1' ? 1 : 0) + 4;
-    const hasLeftPupil = pixelAt(data, 6, ey, EYE_RGB, EYE_G, EYE_RGB_B);
-    const hasRightPupil = pixelAt(data, 8, ey, EYE_RGB, EYE_G, EYE_RGB_B);
-    const hasLeftHi = pixelAt(data, 5, ey - 1, EYE_HI_RGB, EYE_HI_G, EYE_HI_RGB_B);
-    const hasRightHi = pixelAt(data, 9, ey - 1, EYE_HI_RGB, EYE_HI_G, EYE_HI_RGB_B);
-    if (!hasLeftPupil || !hasRightPupil) {
-      errors.push(`${spec.id}: missing dark pupil (L=${hasLeftPupil} R=${hasRightPupil})`);
+    const bob = spec.id === 'idle1' ? 1 : 0;
+    const pupilY = bob + 3;
+    if (!pixelAt(data, 5, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
+      errors.push(`${spec.id}: missing left pupil at (5,${pupilY})`);
     }
-    if (!hasLeftHi || !hasRightHi) {
-      errors.push(`${spec.id}: missing eye highlight (L=${hasLeftHi} R=${hasRightHi})`);
+    if (!pixelAt(data, 9, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
+      errors.push(`${spec.id}: missing right pupil at (9,${pupilY})`);
+    }
+    for (let y = 2; y <= 6; y += 1) {
+      for (let x = 4; x <= 11; x += 1) {
+        if (pixelAt(data, x, y, EYE_HI_RGB, EYE_HI_G, EYE_HI_RGB_B)) {
+          errors.push(`${spec.id}: white eye highlight at (${x},${y})`);
+        }
+      }
     }
   }
   return errors;
