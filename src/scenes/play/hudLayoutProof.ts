@@ -25,8 +25,10 @@ export function validateHudLayout(metrics: HudLayoutMetrics): string[] {
   if (d(metrics.weaponCy, metrics.scoreCy) > CY_TOL) {
     errors.push(`weapon/score cy ${metrics.weaponCy} vs ${metrics.scoreCy}`);
   }
-  if (d(metrics.coinCy, metrics.moneyCy) > CY_TOL) {
-    errors.push(`coin/money cy ${metrics.coinCy} vs ${metrics.moneyCy}`);
+  if (d(metrics.coinCy, metrics.moneyCy) > 0) {
+    errors.push(
+      `coin/money cy delta ${Math.abs(metrics.coinCy - metrics.moneyCy).toFixed(3)} (coin ${metrics.coinCy} vs money ${metrics.moneyCy})`,
+    );
   }
 
   const score = metrics.scoreBounds;
