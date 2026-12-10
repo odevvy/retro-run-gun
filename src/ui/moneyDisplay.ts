@@ -1,5 +1,5 @@
 import Phaser from 'phaser';
-import { addGameText, gameTextWidth } from '../gameText';
+import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../gameText';
 
 /** Pixel coin drawn in code; vertically aligned with 8px Silkscreen digits. */
 export const MONEY_COIN_SIZE = 8;
@@ -87,9 +87,8 @@ export function layoutMoneyHudRight(
   const coinX = rightX - rowW;
   const digitsX = coinX + MONEY_COIN_SIZE + gap;
   const amountText = addGameText(scene, digitsX, rowTop, text, color);
-  const tb = amountText.getBounds();
-  const rowCy = Math.round(tb.y + tb.height / 2);
-  const coinTop = rowCy - MONEY_COIN_SIZE / 2;
+  const rowCy = rowTop + SILKSCREEN_SIZE / 2;
+  const coinTop = rowTop + 1;
   drawCoinIcon(coinGfx, coinX, coinTop);
   const coin = coinRectAt(coinX, coinTop, rowCy);
   if (outCoin) {
@@ -113,9 +112,8 @@ export function layoutMoneyRowRight(
   const text = moneyAmountText(amount);
   const node = addGameText(scene, coinX + MONEY_COIN_SIZE + gap, rowTop, text, color);
   labels.add(node);
-  const tb = node.getBounds();
-  const rowCy = Math.round(tb.y + tb.height / 2);
-  const coinTop = rowCy - MONEY_COIN_SIZE / 2;
+  const rowCy = rowTop + SILKSCREEN_SIZE / 2;
+  const coinTop = rowTop + 1;
   drawCoinIcon(coinGfx, coinX, coinTop);
   return coinRectAt(coinX, coinTop, rowCy);
 }

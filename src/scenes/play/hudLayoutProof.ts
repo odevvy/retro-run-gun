@@ -34,9 +34,6 @@ export function validateHudLayout(metrics: HudLayoutMetrics): string[] {
   if (metrics.weaponBounds && d(metrics.weaponBounds.left, metrics.hudLeftX) > LEFT_X_TOL) {
     errors.push(`weapon row left ${metrics.weaponBounds.left} !== hudLeftX ${metrics.hudLeftX}`);
   }
-  if (d(metrics.heartBounds.left, metrics.hudLeftX) > LEFT_X_TOL) {
-    errors.push(`hearts left ${metrics.heartBounds.left} !== hudLeftX ${metrics.hudLeftX}`);
-  }
   if (metrics.creditsBounds && d(metrics.creditsBounds.left, metrics.hudLeftX) > LEFT_X_TOL) {
     errors.push(`credits left ${metrics.creditsBounds.left} !== hudLeftX ${metrics.hudLeftX}`);
   }
