@@ -4,6 +4,7 @@ import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
 import {
   type CoinRect,
   layoutMoneyHudRight,
+  scoreValueGapPx,
 } from '../../ui/moneyDisplay';
 import { weaponById } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
@@ -63,6 +64,8 @@ export type HudLayoutMetrics = {
   scoreBounds: HudBounds | null;
   moneyBounds: HudBounds | null;
   coinBounds: HudBounds | null;
+  scoreValueGapPx: number;
+  moneyValueGapPx: number;
 };
 
 export function refreshPlayHud(scene: PlayScene): void {
@@ -91,7 +94,6 @@ export function refreshPlayHud(scene: PlayScene): void {
   const heartRowY = HUD_PAD_TOP;
   const weaponRowY = heartRowY + HUD_LEFT_ROW_STEP;
   const creditsRowY = weaponRowY + HUD_LEFT_ROW_STEP;
-  const moneyY = heartRowY + HUD_LEFT_ROW_STEP;
   const textMid = (y: number) => y + SILKSCREEN_SIZE / 2;
   const toBounds = (node: Phaser.GameObjects.BitmapText): HudBounds => {
     const b = node.getBounds();
@@ -129,12 +131,17 @@ export function refreshPlayHud(scene: PlayScene): void {
     0xf4f4f4,
   );
   scene.hudLabels.add(scoreNode);
+  const scoreBounds = toBounds(scoreNode);
+  const moneyRowY = Math.max(
+    heartRowY + HUD_LEFT_ROW_STEP,
+    Math.ceil(scoreBounds.bottom) + 1,
+  );
 
-  const coinRect: CoinRect = { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0 };
+  const coinRect: CoinRect = { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0, rowCy: 0 };
   const moneyText = layoutMoneyHudRight(
     scene,
     GAME_WIDTH - 6,
-    moneyY,
+    moneyRowY,
     scene.money,
     0xf2c14a,
     scene.hud,
@@ -151,6 +158,14 @@ export function refreshPlayHud(scene: PlayScene): void {
     creditsCy = textMid(creditsRowY);
   }
 
+  const moneyBounds = toBounds(moneyText);
+  const coinBounds: HudBounds = {
+    left: coinRect.x,
+    top: coinRect.y,
+    right: coinRect.x + coinRect.w,
+    bottom: coinRect.y + coinRect.h,
+  };
+
   scene.hudLayoutMetrics = {
     hudLeftX: HUD_LEFT_X,
     heartRowY,
@@ -159,20 +174,17 @@ export function refreshPlayHud(scene: PlayScene): void {
     heartCy: heartY + HEART_PIXEL_H / 2,
     weaponCy: textMid(weaponRowY),
     scoreCy: textMid(heartRowY),
-    coinCy: coinRect.cy,
-    moneyCy: textMid(moneyY),
+    coinCy: coinRect.rowCy,
+    moneyCy: coinRect.rowCy,
     creditsCy,
     heartBounds,
     weaponBounds,
     creditsBounds,
     scoreBounds: toBounds(scoreNode),
-    moneyBounds: toBounds(moneyText),
-    coinBounds: {
-      left: coinRect.x,
-      top: coinRect.y,
-      right: coinRect.x + coinRect.w,
-      bottom: coinRect.y + coinRect.h,
-    },
+    moneyBounds,
+    coinBounds,
+    scoreValueGapPx: scoreValueGapPx(scene),
+    moneyValueGapPx: Math.round(moneyBounds.left - coinBounds.right),
   };
 
   if (scene.muteHud.length > 0) {

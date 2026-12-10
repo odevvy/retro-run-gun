@@ -287,6 +287,23 @@ teleportTo: (x) => {
         cam.setScroll(0, 0);
         cam.stopFollow();
       },
+      prepHudMoneyRowShot: (money: number) => {
+        scene.proofTeleport(240, null);
+        scene.money = money;
+        scene.score = 9876;
+        if (scene.levelIndex >= 2) {
+          scene.credits = 3;
+        }
+        prepHudAk47ProofLoadout(scene);
+        scene.refreshHud();
+        const cam = scene.cameras.main;
+        cam.setScroll(0, 0);
+        cam.stopFollow();
+      },
+      hudTopRightMoneyPng8x: (): Promise<string | null> => {
+        const crop = { x: 232, y: 0, w: 152, h: 28 };
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
+      },
       hudLeftRowStep: () => HUD_LEFT_ROW_STEP,
       hudWeaponLine: () => playAmmoLabel(scene.weaponId, scene.carry, scene.upgrades),
       hudLayoutMetrics: () => scene.hudLayoutMetrics,

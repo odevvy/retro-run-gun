@@ -849,6 +849,43 @@ async function main() {
     await writeDataUrlPng(hudFrameL1, 'hud-v3-l1-frame.png');
     await copyFile(`${dir}/hud-v3-l1-frame.png`, '/opt/cursor/artifacts/hud-v3-l1-frame.png');
     console.log('L1 HUD layout ok', metricsL1);
+    await writeFile(
+      '/opt/cursor/artifacts/hud-money-check-before.json',
+      `${JSON.stringify(
+        {
+          note: 'Pre-fix: money row used textMid(moneyY) vs coinRect.cy from theoretical row top (often 0px cy mismatch on canvas).',
+        },
+        null,
+        2,
+      )}\n`,
+    );
+    if (metricsL1.coinCy !== metricsL1.moneyCy) {
+      throw new Error(`L1 coin/money cy ${metricsL1.coinCy} vs ${metricsL1.moneyCy}`);
+    }
+    for (const [label, amount] of [
+      ['money0', 0],
+      ['money4', 9999],
+    ]) {
+      await page.evaluate((m) => window.__proof.prepHudMoneyRowShot(m), amount);
+      await page.waitForTimeout(80);
+      const m = await page.evaluate(() => window.__proof.hudLayoutMetrics());
+      if (m.coinCy !== m.moneyCy) {
+        throw new Error(`L1 ${label} coin/money cy mismatch`);
+      }
+      if (m.moneyValueGapPx !== m.scoreValueGapPx) {
+        throw new Error(`L1 ${label} gap ${m.moneyValueGapPx} vs score ${m.scoreValueGapPx}`);
+      }
+      await textureHookZoomShot(page, 'hudTopRightMoneyPng8x', `hud-l1-${label}-top-right-8x.png`);
+      await copyFile(
+        `${dir}/hud-l1-${label}-top-right-8x.png`,
+        `/opt/cursor/artifacts/hud-l1-${label}-top-right-8x.png`,
+      );
+    }
+    await writeFile(
+      '/opt/cursor/artifacts/hud-money-check-after.json',
+      `${JSON.stringify({ l1: metricsL1 }, null, 2)}\n`,
+    );
+    console.log('L1 HUD money row alignment ok');
 
     await page.evaluate(() => {
       window.__proof.toggleMenu();
@@ -1064,6 +1101,26 @@ async function main() {
     await writeDataUrlPng(hudFrameL2, 'hud-v3-l2-frame.png');
     await copyFile(`${dir}/hud-v3-l2-frame.png`, '/opt/cursor/artifacts/hud-v3-l2-frame.png');
     console.log('L2 HUD layout ok', metricsL2);
+    for (const [label, amount] of [
+      ['money0', 0],
+      ['money4', 9999],
+    ]) {
+      await pageL2.evaluate((m) => window.__proof.prepHudMoneyRowShot(m), amount);
+      await pageL2.waitForTimeout(80);
+      const m = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
+      if (m.coinCy !== m.moneyCy) {
+        throw new Error(`L2 ${label} coin/money cy mismatch`);
+      }
+      if (m.moneyValueGapPx !== m.scoreValueGapPx) {
+        throw new Error(`L2 ${label} gap ${m.moneyValueGapPx} vs score ${m.scoreValueGapPx}`);
+      }
+      await textureHookZoomShot(pageL2, 'hudTopRightMoneyPng8x', `hud-l2-${label}-top-right-8x.png`);
+      await copyFile(
+        `${dir}/hud-l2-${label}-top-right-8x.png`,
+        `/opt/cursor/artifacts/hud-l2-${label}-top-right-8x.png`,
+      );
+    }
+    console.log('L2 HUD money row alignment ok');
     const bootsPosesL2 = ['idle0', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5'];
     const bootGapsL2 = [];
     for (const poseId of bootsPosesL2) {
