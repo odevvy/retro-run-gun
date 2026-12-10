@@ -88,7 +88,7 @@ export function layoutMoneyHudRight(
   const digitsX = coinX + MONEY_COIN_SIZE + gap;
   const amountText = addGameText(scene, digitsX, rowTop, text, color);
   const rowCy = rowTop + SILKSCREEN_SIZE / 2;
-  const coinTop = rowTop + (SILKSCREEN_SIZE - MONEY_COIN_SIZE) / 2;
+  const coinTop = rowTop + 1;
   drawCoinIcon(coinGfx, coinX, coinTop);
   const coin = coinRectAt(coinX, coinTop, rowCy);
   if (outCoin) {
@@ -113,7 +113,7 @@ export function layoutMoneyRowRight(
   const node = addGameText(scene, coinX + MONEY_COIN_SIZE + gap, rowTop, text, color);
   labels.add(node);
   const rowCy = rowTop + SILKSCREEN_SIZE / 2;
-  const coinTop = rowTop + (SILKSCREEN_SIZE - MONEY_COIN_SIZE) / 2;
+  const coinTop = rowTop + 1;
   drawCoinIcon(coinGfx, coinX, coinTop);
   return coinRectAt(coinX, coinTop, rowCy);
 }

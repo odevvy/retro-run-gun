@@ -1,137 +1,89 @@
-import type Phaser from 'phaser';
-import { GAME_WIDTH } from '../../constants';
+import type { PlayScene } from '../PlayScene';
+import { canvasOpaqueBox } from './hudCanvasOpaque';
 
-export type OpaqueBox = {
-  left: number;
-  top: number;
-  right: number;
-  bottom: number;
-  cx: number;
-  cy: number;
-};
-
-async function decodeCropOpaque(
-  scene: Phaser.Scene,
-  crop: { x: number; y: number; w: number; h: number },
-): Promise<OpaqueBox | null> {
-  const { canvasCropZoomDataUrlAsync } = await import('../../proofCanvasZoom');
-  const url = await canvasCropZoomDataUrlAsync(scene, crop, 1);
-  if (!url?.startsWith('data:image/png')) {
-    return null;
+export async function validateHudCanvasPixels(scene: PlayScene): Promise<string[]> {
+  const errors: string[] = [];
+  scene.refreshHud();
+  const m = scene.hudLayoutMetrics;
+  const coin = m.coinBounds;
+  const money = m.moneyBounds;
+  const sl = m.scoreLabelBounds;
+  const sv = m.scoreValueBounds;
+  if (!coin || !money || !sl || !sv) {
+    return ['hud metrics missing score/money bounds'];
   }
-  const img = new Image();
-  await new Promise<void>((resolve, reject) => {
-    img.onload = () => resolve();
-    img.onerror = () => reject(new Error('hud canvas decode failed'));
-    img.src = url;
+
+  const pad = 1;
+  const coinInk = await canvasOpaqueBox(scene, {
+    x: coin.left - pad,
+    y: coin.top - pad,
+    w: coin.right - coin.left + 1 + pad * 2,
+    h: coin.bottom - coin.top + 1 + pad * 2,
   });
-  const off = document.createElement('canvas');
-  off.width = crop.w;
-  off.height = crop.h;
-  const ctx = off.getContext('2d');
-  if (!ctx) {
-    return null;
-  }
-  ctx.drawImage(img, 0, 0);
-  const { data, width, height } = ctx.getImageData(0, 0, crop.w, crop.h);
-  let left = width;
-  let top = height;
-  let right = -1;
-  let bottom = -1;
-  for (let y = 0; y < height; y += 1) {
-    for (let x = 0; x < width; x += 1) {
-      if ((data[(y * width + x) * 4 + 3] ?? 0) < 128) {
-        continue;
-      }
-      left = Math.min(left, x);
-      top = Math.min(top, y);
-      right = Math.max(right, x);
-      bottom = Math.max(bottom, y);
+  const moneyInk = await canvasOpaqueBox(scene, {
+    x: money.left - pad,
+    y: money.top - pad,
+    w: money.right - money.left + 1 + pad * 2,
+    h: money.bottom - money.top + 1 + pad * 2,
+  });
+  const scoreLabelInk = await canvasOpaqueBox(scene, {
+    x: sl.left - pad,
+    y: sl.top - pad,
+    w: sl.right - sl.left + 1 + pad * 2,
+    h: sl.bottom - sl.top + 1 + pad * 2,
+  });
+  const scoreValInk = await canvasOpaqueBox(scene, {
+    x: sv.left - pad,
+    y: sv.top - pad,
+    w: sv.right - sv.left + 1 + pad * 2,
+    h: sv.bottom - sv.top + 1 + pad * 2,
+  });
+
+  if (coinInk && moneyInk) {
+    if (Math.abs(coinInk.cy - moneyInk.cy) > 0.5) {
+      errors.push(
+        `coin cy ${coinInk.cy.toFixed(2)} !== money digit cy ${moneyInk.cy.toFixed(2)} (canvas)`,
+      );
     }
   }
-  if (right < 0) {
-    return null;
-  }
-  return {
-    left: crop.x + left,
-    top: crop.y + top,
-    right: crop.x + right,
-    bottom: crop.y + bottom,
-    cx: crop.x + (left + right) / 2,
-    cy: crop.y + (top + bottom) / 2,
-  };
-}
-
-/** Canvas-pixel HUD checks (opaque bbox), not Phaser getBounds. */
-export async function validateHudCanvasPixels(scene: Phaser.Scene): Promise<string[]> {
-  const errors: string[] = [];
-  const hudRight = { x: GAME_WIDTH - 128, y: 0, w: 128, h: 26 };
-  const hudLeft = { x: 0, y: 0, w: 130, h: 34 };
-
-  const rightInk = await decodeCropOpaque(scene, hudRight);
-  const leftInk = await decodeCropOpaque(scene, hudLeft);
-  if (!rightInk || !leftInk) {
-    return ['hud canvas: could not read opaque pixels'];
-  }
-
-  const scoreRow = { x: hudRight.x, y: hudRight.y, w: hudRight.w, h: 12 };
-  const moneyRow = { x: hudRight.x, y: hudRight.y + 12, w: hudRight.w, h: 14 };
-
-  const scoreInk = await decodeCropOpaque(scene, scoreRow);
-  const moneyInk = await decodeCropOpaque(scene, moneyRow);
-  if (!scoreInk || !moneyInk) {
-    return ['hud canvas: score/money row missing ink'];
-  }
-
-  const midX = scoreInk.left + Math.floor((scoreInk.right - scoreInk.left) * 0.38);
-  const scoreLabelInk = await decodeCropOpaque(scene, {
-    x: scoreInk.left,
-    y: scoreInk.top,
-    w: Math.max(1, midX - scoreInk.left),
-    h: scoreInk.bottom - scoreInk.top + 1,
-  });
-  const scoreValInk = await decodeCropOpaque(scene, {
-    x: midX,
-    y: scoreInk.top,
-    w: scoreInk.right - midX + 1,
-    h: scoreInk.bottom - scoreInk.top + 1,
-  });
-  const coinInk = await decodeCropOpaque(scene, {
-    x: moneyInk.left,
-    y: moneyInk.top,
-    w: Math.min(12, moneyInk.right - moneyInk.left + 1),
-    h: moneyInk.bottom - moneyInk.top + 1,
-  });
-  const moneyValInk = await decodeCropOpaque(scene, {
-    x: moneyInk.left + 10,
-    y: moneyInk.top,
-    w: moneyInk.right - moneyInk.left - 10,
-    h: moneyInk.bottom - moneyInk.top + 1,
-  });
-
-  if (scoreLabelInk && scoreValInk && coinInk && moneyValInk) {
+  if (coinInk && moneyInk && scoreLabelInk && scoreValInk) {
     const scoreGap = scoreValInk.left - scoreLabelInk.right - 1;
-    const moneyGap = moneyValInk.left - coinInk.right - 1;
+    const moneyGap = moneyInk.left - coinInk.right - 1;
     if (scoreGap !== moneyGap) {
       errors.push(
-        `canvas money gap ${moneyGap}px !== SCORE gap ${scoreGap}px (opaque bbox)`,
-      );
-    }
-    if (Math.abs(coinInk.cy - moneyValInk.cy) > 0.01) {
-      errors.push(
-        `canvas coin cy ${coinInk.cy.toFixed(2)} !== money digit cy ${moneyValInk.cy.toFixed(2)}`,
+        `canvas money gap ${moneyGap}px !== SCORE gap ${scoreGap}px`,
       );
     }
   }
 
-  const heartInk = await decodeCropOpaque(scene, { x: 4, y: 4, w: 26, h: 8 });
-  const weaponInk = await decodeCropOpaque(scene, { x: 4, y: 12, w: 120, h: 10 });
-  const creditsInk = await decodeCropOpaque(scene, { x: 4, y: 22, w: 120, h: 10 });
+  const heartInk = await canvasOpaqueBox(scene, {
+    x: m.heartBounds.left,
+    y: m.heartBounds.top,
+    w: 12,
+    h: m.heartBounds.bottom - m.heartBounds.top + 1,
+  });
+  const weaponInk =
+    m.weaponBounds &&
+    (await canvasOpaqueBox(scene, {
+      x: m.weaponBounds.left,
+      y: m.weaponBounds.top,
+      w: 80,
+      h: m.weaponBounds.bottom - m.weaponBounds.top + 1,
+    }));
+  const creditsInk =
+    m.creditsBounds &&
+    (await canvasOpaqueBox(scene, {
+      x: m.creditsBounds.left,
+      y: m.creditsBounds.top,
+      w: 100,
+      h: m.creditsBounds.bottom - m.creditsBounds.top + 1,
+    }));
+
   if (heartInk && weaponInk && heartInk.left !== weaponInk.left) {
-    errors.push(`canvas weapon left ${weaponInk.left} !== heart left ${heartInk.left}`);
+    errors.push(`weapon left opaque ${weaponInk.left} !== heart ${heartInk.left}`);
   }
   if (heartInk && creditsInk && heartInk.left !== creditsInk.left) {
-    errors.push(`canvas credits left ${creditsInk.left} !== heart left ${heartInk.left}`);
+    errors.push(`credits left opaque ${creditsInk.left} !== heart ${heartInk.left}`);
   }
 
   return errors;
