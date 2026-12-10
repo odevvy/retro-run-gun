@@ -2,8 +2,9 @@
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../../constants';
 import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
+import { silkscreenTextInkBounds, silkscreenTextInkCenterY } from '../../gameTextInk';
 import { layoutMoneyRowRight } from '../../ui/moneyDisplay';
-import { drawMenuWeaponIcon } from '../../ui/menuWeaponIcon';
+import { drawMenuWeaponIcon, MENU_WEAPON_ICON_H } from '../../ui/menuWeaponIcon';
 import {
   UPGRADE_FOOTER_DESC_GAP,
   UPGRADE_FOOTER_PAD,
@@ -16,7 +17,6 @@ import {
   UPGRADE_ROW_H,
   UPGRADE_SECTION_GAP,
   UPGRADE_VIEW_TOP_OFFSET,
-  upgradeHeaderIconY,
   upgradeHeaderNameX,
   upgradeMoneyRowRightX,
   upgradePanelInnerBottom,
@@ -133,6 +133,12 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     Math.max(0, contentH - viewH),
   );
   const scroll = scene.menuScrollY;
+  const inkMetrics: NonNullable<PlayScene['lastUpgradeMenuInkMetrics']> = {
+    deagleIconCenterY: 0,
+    deagleNameInkCenterY: 0,
+    deagleIconDeltaY: 0,
+    selectedRow: null,
+  };
 
   for (const slot of placements) {
     const lineY = slot.y - scroll;
@@ -140,12 +146,19 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
       if (lineY + UPGRADE_HEADER_H < viewTop || lineY > viewBottom) {
         continue;
       }
-      const iconY = upgradeHeaderIconY(lineY);
       const nameY = upgradeRowTextY(lineY + Math.floor((UPGRADE_HEADER_H - UPGRADE_ROW_H) / 2));
+      const nameX = upgradeHeaderNameX();
+      const name = weaponName(slot.weaponId);
+      const nameInkCy = silkscreenTextInkCenterY(scene, name, nameX, nameY);
+      const iconY = Math.round(nameInkCy - MENU_WEAPON_ICON_H / 2);
       drawMenuWeaponIcon(g, slot.weaponId, panelX + UPGRADE_PANEL_PAD, iconY);
-      scene.menuLabels.add(
-        addGameText(scene, upgradeHeaderNameX(), nameY, weaponName(slot.weaponId), 0x7ee0f2),
-      );
+      scene.menuLabels.add(addGameText(scene, nameX, nameY, name, 0x7ee0f2));
+      if (slot.weaponId === 'deagle') {
+        const iconCy = iconY + MENU_WEAPON_ICON_H / 2;
+        inkMetrics.deagleIconCenterY = iconCy;
+        inkMetrics.deagleNameInkCenterY = nameInkCy;
+        inkMetrics.deagleIconDeltaY = iconCy - nameInkCy;
+      }
       continue;
     }
     if (lineY + UPGRADE_ROW_H < viewTop || lineY > viewBottom) {
@@ -164,7 +177,10 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     const pickedRow = slot.index === scene.menuCursor;
     const label = UPGRADE_LABEL[row.kind];
     const line = `${label} L${level}/${MAX_UPGRADE_LEVEL} ${maxed ? 'MAX' : cost}`;
+    const textX = panelX + UPGRADE_PANEL_PAD + 4;
     const textY = upgradeRowTextY(lineY);
+    const display = pickedRow ? `> ${line}` : `  ${line}`;
+    const ink = silkscreenTextInkBounds(scene, display, textX, textY);
     const color = maxed
       ? 0x5a5a5a
       : pickedRow
@@ -172,19 +188,22 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
         : afford
           ? 0xf4f4f4
           : 0x5a5a5a;
-    if (pickedRow) {
+    if (pickedRow && ink) {
+      const barTop = ink.top;
+      const barH = ink.bottom - ink.top + 1;
       g.fillStyle(0x2a3142, 1);
-      g.fillRect(panelX + UPGRADE_PANEL_PAD - 4, textY, panelW - UPGRADE_PANEL_PAD * 2 + 8, SILKSCREEN_SIZE);
+      g.fillRect(panelX + UPGRADE_PANEL_PAD - 4, barTop, panelW - UPGRADE_PANEL_PAD * 2 + 8, barH);
+      inkMetrics.selectedRow = {
+        label,
+        inkTop: ink.top,
+        inkBottom: ink.bottom,
+        highlightTop: barTop,
+        highlightBottom: barTop + barH - 1,
+        gapTop: ink.top - barTop,
+        gapBottom: barTop + barH - 1 - ink.bottom,
+      };
     }
-    scene.menuLabels.add(
-      addGameText(
-        scene,
-        panelX + UPGRADE_PANEL_PAD + 4,
-        textY,
-        pickedRow ? `> ${line}` : `  ${line}`,
-        color,
-      ),
-    );
+    scene.menuLabels.add(addGameText(scene, textX, textY, display, color));
   }
 
   const selected = rows[scene.menuCursor];
@@ -214,6 +233,7 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     innerBottom: upgradePanelInnerBottom(),
     minPad: UPGRADE_PANEL_PAD,
   };
+  scene.lastUpgradeMenuInkMetrics = inkMetrics;
 }
 
 export function togglePlayUpgradeMenu(scene: PlayScene): void {

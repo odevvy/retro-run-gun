@@ -16,6 +16,8 @@
     "capture-hud-v11-title": "node scripts/capture-hud-v11-title.mjs",
     "capture-hud-v12-idle": "node scripts/capture-hud-v12-idle.mjs",
     "capture-hud-v13-chest": "node scripts/capture-hud-v13-chest.mjs",
+    "capture-hud-v14": "node scripts/capture-hud-v14.mjs",
+    "validate-player-shirt-outside-torso": "node scripts/validate-player-shirt-outside-torso.mjs",
     "player-feel-video": "node scripts/player-feel-video.mjs",
     "enemy-feel-video": "node scripts/enemy-feel-video.mjs",
     "bench": "node scripts/bench-runtime.mjs"

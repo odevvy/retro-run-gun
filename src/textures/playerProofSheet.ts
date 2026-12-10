@@ -15,6 +15,7 @@ const LABELS: Record<string, string> = {
   jumpFall: 'J-DN',
   shoot: 'SHOT',
   aimUp: 'AIM',
+  idleBlink: 'BLNK',
 };
 
 /** All player frames in one row at 8× with tiny labels (proof only). */

@@ -108,3 +108,69 @@ export function gameTextXForOpaqueLeft(
 ): number {
   return opaqueLeft - silkscreenFirstOpaqueLeftInset(scene, text);
 }
+
+function glyphStep(scene: Phaser.Scene, code: number): number {
+  const glyph = scene.cache.bitmapFont.get(SILKSCREEN_FONT).data.chars[code] as
+    | BitmapGlyph
+    | undefined;
+  if (!glyph || glyph.height <= 0) {
+    return SILKSCREEN_SIZE;
+  }
+  const scale = SILKSCREEN_SIZE / glyph.height;
+  const advance = (glyph as BitmapGlyph & { xAdvance?: number }).xAdvance ?? glyph.width;
+  return Math.round(advance * scale);
+}
+
+/** Union of opaque ink for a Silkscreen string at BitmapText origin (game pixels). */
+export function silkscreenTextInkBounds(
+  scene: Phaser.Scene,
+  text: string,
+  originX: number,
+  originY: number,
+): GlyphInkBox | null {
+  if (!text) {
+    return null;
+  }
+  let left = Number.POSITIVE_INFINITY;
+  let top = Number.POSITIVE_INFINITY;
+  let right = Number.NEGATIVE_INFINITY;
+  let bottom = Number.NEGATIVE_INFINITY;
+  let x = originX;
+  for (const char of text) {
+    const code = char.codePointAt(0) ?? 0;
+    const box = silkscreenGlyphInkBox(scene, code);
+    const glyph = scene.cache.bitmapFont.get(SILKSCREEN_FONT).data.chars[code] as
+      | BitmapGlyph
+      | undefined;
+    if (box && glyph && glyph.height > 0) {
+      const scale = SILKSCREEN_SIZE / glyph.height;
+      left = Math.min(left, x + box.left * scale);
+      top = Math.min(top, originY + box.top * scale);
+      right = Math.max(right, x + box.right * scale);
+      bottom = Math.max(bottom, originY + box.bottom * scale);
+    }
+    x += glyphStep(scene, code);
+  }
+  if (!Number.isFinite(left)) {
+    return null;
+  }
+  return {
+    left: Math.round(left),
+    top: Math.round(top),
+    right: Math.round(right),
+    bottom: Math.round(bottom),
+  };
+}
+
+export function silkscreenTextInkCenterY(
+  scene: Phaser.Scene,
+  text: string,
+  originX: number,
+  originY: number,
+): number {
+  const box = silkscreenTextInkBounds(scene, text, originX, originY);
+  if (!box) {
+    return originY + SILKSCREEN_SIZE / 2;
+  }
+  return (box.top + box.bottom) / 2;
+}

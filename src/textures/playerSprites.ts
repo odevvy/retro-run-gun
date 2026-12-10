@@ -161,43 +161,201 @@ export function sampleThreeQuarterEyeHex(id: PlayerPoseId): string[] {
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
   const y = 8 + yOff;
   ctx.fillStyle = `#${SHIRT.toString(16)}`;
-  ctx.fillRect(2, y, 12, 8);
+  ctx.fillRect(3, y, 8, 8);
   ctx.fillStyle = `#${SHIRT_D.toString(16)}`;
-  ctx.fillRect(2, y + 6, 12, 2);
+  ctx.fillRect(3, y + 6, 8, 2);
   ctx.fillStyle = `#${COLLAR.toString(16)}`;
   ctx.fillRect(4, y + 1, 4, 2);
   ctx.fillRect(8, y + 2, 3, 1);
   ctx.fillStyle = `#${BELT.toString(16)}`;
-  ctx.fillRect(3, y + 7, 10, 1);
+  ctx.fillRect(3, y + 7, 8, 1);
+}
+
+function paintSleeve(ctx: CanvasRenderingContext2D, x: number, y: number, w: number, h: number): void {
+  const rows = Math.min(2, h);
+  ctx.fillStyle = `#${SHIRT.toString(16)}`;
+  ctx.fillRect(x, y, w, rows);
+}
+
+function paintHand2(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+): void {
+  ctx.fillStyle = `#${SKIN.toString(16)}`;
+  ctx.fillRect(x, y, 2, 2);
+}
+
+/** 2px arm column with shoulder sleeve, skin, underside shading, and 2×2 hand at the far end. */
+function drawArmColumnDown(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  yTop: number,
+  yBottom: number,
+  handAt: 'bottom' | 'top',
+): void {
+  const w = 2;
+  const handY = handAt === 'bottom' ? yBottom - 1 : yTop;
+  const limbTop = handAt === 'bottom' ? yTop : yTop + 2;
+  const limbBottom = handAt === 'bottom' ? yBottom - 2 : yBottom;
+  if (limbBottom >= limbTop) {
+    paintSleeve(ctx, x, limbTop, w, limbBottom - limbTop + 1);
+    const skinY = limbTop + Math.min(2, limbBottom - limbTop + 1);
+    if (skinY <= limbBottom) {
+      ctx.fillStyle = `#${SKIN.toString(16)}`;
+      ctx.fillRect(x, skinY, w, Math.max(1, limbBottom - skinY));
+      ctx.fillStyle = `#${SKIN_D.toString(16)}`;
+      ctx.fillRect(x, limbBottom, w, 1);
+    }
+  }
+  paintHand2(ctx, x, handY);
 }
 
 function drawArm(
   ctx: CanvasRenderingContext2D,
   mode: LegPose['arm'],
 ): void {
-  ctx.fillStyle = `#${SKIN.toString(16)}`;
-  if (mode === 'aimUp') {
-    ctx.fillRect(1, 11, 2, 4);
-    ctx.fillRect(10, 3, 4, 7);
-    return;
+  switch (mode) {
+    case 'aimUp':
+      drawArmColumnDown(ctx, 1, 11, 14, 'bottom');
+      drawArmColumnDown(ctx, 11, 3, 9, 'top');
+      break;
+    case 'shoot':
+      drawArmColumnDown(ctx, 1, 11, 14, 'bottom');
+      paintSleeve(ctx, 10, 10, 2, 2);
+      ctx.fillStyle = `#${SKIN.toString(16)}`;
+      ctx.fillRect(10, 12, 2, 2);
+      ctx.fillStyle = `#${SKIN_D.toString(16)}`;
+      ctx.fillRect(10, 13, 2, 1);
+      paintHand2(ctx, 12, 10);
+      break;
+    case 'swingFwd':
+      drawArmColumnDown(ctx, 1, 12, 16, 'bottom');
+      drawArmColumnDown(ctx, 12, 11, 14, 'bottom');
+      break;
+    case 'swingBack':
+      drawArmColumnDown(ctx, 1, 11, 14, 'bottom');
+      drawArmColumnDown(ctx, 12, 12, 16, 'bottom');
+      break;
+    default:
+      drawArmColumnDown(ctx, 1, 11, 14, 'bottom');
+      drawArmColumnDown(ctx, 12, 11, 14, 'bottom');
+      break;
   }
-  if (mode === 'shoot') {
-    ctx.fillRect(10, 10, 4, 3);
-    ctx.fillRect(1, 11, 2, 4);
-    return;
+}
+
+const SHIRT_RGB = (SHIRT >> 16) & 0xff;
+const SHIRT_G = (SHIRT >> 8) & 0xff;
+const SHIRT_RGB_B = SHIRT & 0xff;
+const SHIRT_D_RGB = (SHIRT_D >> 16) & 0xff;
+const SHIRT_D_G = (SHIRT_D >> 8) & 0xff;
+const SHIRT_D_RGB_B = SHIRT_D & 0xff;
+const COLLAR_RGB = (COLLAR >> 16) & 0xff;
+const COLLAR_G = (COLLAR >> 8) & 0xff;
+const COLLAR_RGB_B = COLLAR & 0xff;
+function pixelIsShirtInk(
+  data: Uint8ClampedArray,
+  x: number,
+  y: number,
+): boolean {
+  const i = (y * PLAYER_W + x) * 4;
+  if ((data[i + 3] ?? 0) < 128) {
+    return false;
   }
-  if (mode === 'swingFwd') {
-    ctx.fillRect(1, 12, 2, 5);
-    ctx.fillRect(12, 11, 2, 4);
-    return;
+  const r = data[i] ?? 0;
+  const g = data[i + 1] ?? 0;
+  const b = data[i + 2] ?? 0;
+  const shirt = r === SHIRT_RGB && g === SHIRT_G && b === SHIRT_RGB_B;
+  const shirtD = r === SHIRT_D_RGB && g === SHIRT_D_G && b === SHIRT_D_RGB_B;
+  const collar = r === COLLAR_RGB && g === COLLAR_G && b === COLLAR_RGB_B;
+  return shirt || shirtD || collar;
+}
+
+function shirtAllowedMask(id: PlayerPoseId): boolean[] {
+  const mask = new Array(PLAYER_W * PLAYER_H).fill(false);
+  const upperBob = id.startsWith('run')
+    ? runBodyBob(id)
+    : id === 'idle1'
+      ? 1
+      : 0;
+  const y0 = 8 + upperBob;
+  for (let y = y0; y < y0 + 8; y += 1) {
+    for (let x = 3; x <= 10; x += 1) {
+      mask[y * PLAYER_W + x] = true;
+    }
   }
-  if (mode === 'swingBack') {
-    ctx.fillRect(1, 11, 2, 4);
-    ctx.fillRect(12, 12, 2, 5);
-    return;
+  const mark = (x: number, y: number): void => {
+    if (x >= 0 && x < PLAYER_W && y >= 0 && y < PLAYER_H) {
+      mask[y * PLAYER_W + x] = true;
+    }
+  };
+  const markSleeveCap = (x: number, y: number): void => {
+    for (let dy = 0; dy < 2; dy += 1) {
+      for (let dx = 0; dx < 2; dx += 1) {
+        mark(x + dx, y + upperBob + dy);
+      }
+    }
+  };
+  const legs = poseLegs(id);
+  const arm = id === 'idle0' || id === 'idle1' || id === 'idleBlink' ? 'down' : legs.arm;
+  switch (arm) {
+    case 'aimUp':
+      markSleeveCap(1, 11);
+      markSleeveCap(11, 5);
+      break;
+    case 'shoot':
+      markSleeveCap(1, 11);
+      markSleeveCap(10, 10);
+      break;
+    case 'swingFwd':
+      markSleeveCap(1, 12);
+      markSleeveCap(12, 11);
+      break;
+    case 'swingBack':
+      markSleeveCap(1, 11);
+      markSleeveCap(12, 12);
+      break;
+    default:
+      markSleeveCap(1, 11);
+      markSleeveCap(12, 11);
+      break;
   }
-  ctx.fillRect(1, 11, 1, 5);
-  ctx.fillRect(14, 11, 1, 4);
+  for (let y = y0 + 7; y < y0 + 8; y += 1) {
+    for (let x = 3; x <= 10; x += 1) {
+      mark(x, y);
+    }
+  }
+  return mask;
+}
+
+/** Proof: shirt/collar pixels must sit on torso or shoulder sleeves only. */
+export function validatePlayerShirtOutsideTorsoMask(): { id: string; count: number; leaks: string[] }[] {
+  const out: { id: string; count: number; leaks: string[] }[] = [];
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return [{ id: 'canvas', count: 1, leaks: ['canvas failed'] }];
+  }
+  for (const spec of PLAYER_FRAMES) {
+    drawPlayerFrame(ctx, spec.id);
+    const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+    const allowed = shirtAllowedMask(spec.id);
+    const leaks: string[] = [];
+    for (let y = 0; y < PLAYER_H; y += 1) {
+      for (let x = 0; x < PLAYER_W; x += 1) {
+        if (!pixelIsShirtInk(data, x, y)) {
+          continue;
+        }
+        if (!allowed[y * PLAYER_W + x]) {
+          leaks.push(`(${x},${y})`);
+        }
+      }
+    }
+    out.push({ id: spec.id, count: leaks.length, leaks: leaks.slice(0, 8) });
+  }
+  return out;
 }
 
 function drawLeg(ctx: CanvasRenderingContext2D, x: number, topY: number, footY: number): void {
@@ -463,9 +621,6 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
   return errors;
 }
 
-const SHIRT_RGB = (SHIRT >> 16) & 0xff;
-const SHIRT_G = (SHIRT >> 8) & 0xff;
-const SHIRT_RGB_B = SHIRT & 0xff;
 const HAIR_RGB = (HAIR >> 16) & 0xff;
 const HAIR_G = (HAIR >> 8) & 0xff;
 const HAIR_RGB_B = HAIR & 0xff;

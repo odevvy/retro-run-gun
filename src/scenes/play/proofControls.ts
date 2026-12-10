@@ -37,6 +37,7 @@ import {
   validatePlayerHairFringe,
   validateStandShootHeadStable,
   standShootProofPng8x,
+  validatePlayerShirtOutsideTorsoMask,
   type PlayerPoseId,
 } from '../../textures/playerSprites';
 import { buildIdleFramesStrip8x } from '../../textures/idlePlayerProof';
@@ -74,8 +75,12 @@ import {
 } from '../../boss/bossIntroProof';
 import {
   grantAk47ForMenuProof,
+  measureUpgradeMenuInk,
+  measureUpgradeMenuRowHighlightGaps,
+  validateUpgradeMenuDeagleIconInk,
   validateUpgradeMenuLayout,
   validateUpgradeMenuOwnedWeapons,
+  validateUpgradeMenuRowHighlightInk,
 } from './upgradeMenuProof';
 import { drawPlayUpgradeMenu, upgradeMenuRows } from './upgradeMenu';
 
@@ -435,6 +440,21 @@ teleportTo: (x) => {
       silkscreenInset: (text: string) => silkscreenFirstOpaqueLeftInset(scene, text),
       validateUpgradeMenuLayout: () => validateUpgradeMenuLayout(scene),
       validateUpgradeMenuOwnedWeapons: () => validateUpgradeMenuOwnedWeapons(scene),
+      validatePlayerShirtOutsideTorsoMask: () => {
+        const report = validatePlayerShirtOutsideTorsoMask();
+        const errors: string[] = [];
+        for (const row of report) {
+          if (row.count > 0) {
+            errors.push(`${row.id}: ${row.count} shirt pixels outside torso (${row.leaks.slice(0, 8).join(', ')})`);
+          }
+        }
+        return errors;
+      },
+      playerShirtOutsideTorsoReport: () => validatePlayerShirtOutsideTorsoMask(),
+      measureUpgradeMenuInk: () => measureUpgradeMenuInk(scene),
+      measureUpgradeMenuRowHighlightGaps: () => measureUpgradeMenuRowHighlightGaps(scene),
+      validateUpgradeMenuDeagleIconInk: () => validateUpgradeMenuDeagleIconInk(scene),
+      validateUpgradeMenuRowHighlightInk: () => validateUpgradeMenuRowHighlightInk(scene),
       prepUpgradeMenuOwnedAk47: () => {
         grantAk47ForMenuProof(scene);
         scene.money = 24;
