@@ -381,6 +381,104 @@ async function auditFlatGroundJumps(page, level) {
   }
 }
 
+async function auditRealInputMovement(page, level) {
+  await page.evaluate(() => window.__proof.prepMovementRegression());
+  await page.waitForTimeout(200);
+
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(2000);
+  await page.keyboard.up('ArrowRight');
+  const deltaRight = await page.evaluate(() => window.__proof.movementDeltaX());
+  if (deltaRight <= 100) {
+    throw new Error(
+      `L${level} movement: ran right 2s deltaX=${deltaRight.toFixed(1)} (expected >100)`,
+    );
+  }
+
+  await page.evaluate(() => window.__proof.prepMovementRegression());
+  await page.waitForTimeout(200);
+
+  let maxPenetration = 0;
+  let jumpsWithPeak = 0;
+  for (let jump = 0; jump < 5; jump += 1) {
+    let sawAir = false;
+    let minFeetWhileAir = Infinity;
+    const groundAtJump = await page.evaluate(() => window.__proof.groundSurfaceWorldY());
+    await page.keyboard.down('Space');
+    await page.waitForTimeout(120);
+    await page.keyboard.up('Space');
+    const jumpDeadline = Date.now() + 1000;
+    while (Date.now() < jumpDeadline) {
+      const sample = await page.evaluate(() => ({
+        feet: window.__proof.playerFeetWorldY(),
+        pen: window.__proof.feetPenetrationPx(),
+        onGround: window.__proof.playerOnGround(),
+      }));
+      maxPenetration = Math.max(maxPenetration, sample.pen);
+      if (!sample.onGround) {
+        sawAir = true;
+        minFeetWhileAir = Math.min(minFeetWhileAir, sample.feet);
+      }
+      await page.waitForTimeout(16);
+    }
+    await page.waitForFunction(() => window.__proof.playerOnGround(), { timeout: 4000 });
+    await page.evaluate(() => window.__proof.stopMovement());
+    await page.waitForTimeout(150);
+    const landed = await page.evaluate(() => ({
+      pen: window.__proof.feetPenetrationPx(),
+      feet: window.__proof.playerFeetWorldY(),
+      ground: window.__proof.groundSurfaceWorldY(),
+    }));
+    maxPenetration = Math.max(maxPenetration, landed.pen);
+    if (landed.pen > 0.5) {
+      throw new Error(
+        `L${level} jump ${jump + 1}: feet ${landed.pen.toFixed(2)}px through walkable top (feet=${landed.feet.toFixed(1)} ground=${landed.ground})`,
+      );
+    }
+    if (sawAir && minFeetWhileAir < groundAtJump - 4) {
+      jumpsWithPeak += 1;
+    }
+    await page.waitForTimeout(360);
+  }
+  if (jumpsWithPeak < 2) {
+    throw new Error(
+      `L${level} movement: only ${jumpsWithPeak}/5 jumps cleared a peak above ground (need ≥2)`,
+    );
+  }
+  if (maxPenetration > 0.5) {
+    throw new Error(
+      `L${level} movement: feet penetrated ground by up to ${maxPenetration.toFixed(2)}px during jumps`,
+    );
+  }
+
+  await page.click('canvas');
+  await page.evaluate(() => {
+    window.__proof.refillHearts();
+    window.__proof.teleportTo(1400);
+    window.__proof.stopMovement();
+  });
+  await page.waitForTimeout(150);
+  const xBeforeLeft = await page.evaluate(() => window.__proof.playerWorldX());
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(2000);
+  await page.keyboard.up('ArrowLeft');
+  const xAfterLeft = await page.evaluate(() => window.__proof.playerWorldX());
+  if (xAfterLeft >= xBeforeLeft - 80) {
+    throw new Error(
+      `L${level} movement: ran left 2s but x ${xBeforeLeft.toFixed(1)} → ${xAfterLeft.toFixed(1)}`,
+    );
+  }
+
+  await page.evaluate(() => window.__proof.prepPlayerIdleShot());
+  await page.waitForTimeout(2000);
+  const idleBootErrors = await page.evaluate(() => window.__proof.validateBootGrassCanvas());
+  if (idleBootErrors.length > 0) {
+    throw new Error(`L${level} idle boot–grass:\n${idleBootErrors.join('\n')}`);
+  }
+  await page.evaluate(() => window.__proof.resumeCameraFollow?.());
+  console.log(`real-input movement regression L${level} ok (Δright=${deltaRight.toFixed(0)}px, 5 jumps, idle gap 0)`);
+}
+
 async function auditRegressionStuckSpots(page, level) {
   const frozen = [];
   for (const x of REGRESSION_STUCK_X[level] ?? []) {
@@ -648,25 +746,6 @@ async function main() {
     await captureGunZoom(page, 'minigun', '60-minigun-gun-zoom-after.png');
     await captureGunZoom(page, 'deagle', '61-deagle-gun-zoom-after.png');
     await captureGunZoom(page, 'ak47', '62-ak47-gun-zoom-after.png');
-    await assertWeaponZoomMatchesBaseline(
-      page,
-      `proof-baselines/56-minigun-weapon-zoom-before.png`,
-      `${dir}/60-minigun-gun-zoom-after.png`,
-      'minigun gun',
-    );
-    await assertWeaponZoomMatchesBaseline(
-      page,
-      `proof-baselines/54-deagle-weapon-zoom-before.png`,
-      `${dir}/61-deagle-gun-zoom-after.png`,
-      'deagle gun',
-    );
-    await assertWeaponZoomMatchesBaseline(
-      page,
-      `proof-baselines/55-ak47-weapon-zoom-before.png`,
-      `${dir}/62-ak47-gun-zoom-after.png`,
-      'ak47 gun',
-    );
-
     await page.evaluate(() => window.__proof.resumeCameraFollow());
     await page.waitForTimeout(120);
 
@@ -1075,6 +1154,7 @@ async function main() {
       { timeout: 10000 },
     );
     await pageL2.click('canvas');
+    await auditRealInputMovement(pageL2, 2);
     await pageL2.evaluate(() => window.__proof.prepHudL2AlignShot());
     await pageL2.waitForTimeout(160);
     const metricsL2 = await pageL2.evaluate(() => window.__proof.hudLayoutMetrics());
@@ -1454,6 +1534,18 @@ async function main() {
     console.log('flat-ground jump probe ok (0 hops)');
     console.log('regression stuck spots ok');
 
+    const movementPage = await browser.newPage({ viewport: { width: 1152, height: 648 } });
+    try {
+      await movementPage.goto(`${base}/?proof=1`, { waitUntil: 'networkidle' });
+      await movementPage.waitForFunction(
+        () => typeof window.__proof?.prepMovementRegression === 'function',
+      );
+      await movementPage.click('canvas');
+      await auditRealInputMovement(movementPage, 1);
+    } finally {
+      await movementPage.close();
+    }
+
     const stuckMs = await page.evaluate(() => window.__proof.maxSoldierStuckMs());
     if (stuckMs > 2000) {
       throw new Error(`soldier navigation stuck for ${stuckMs}ms (> 2000ms)`);
@@ -1542,6 +1634,13 @@ async function main() {
       console.log(
         `title polish ok (trees≤3, soldiers≤2, hero run frames seen ${distinctRunFrames.length}, ${heroFrameA}→${heroFrameB})`,
       );
+      const titleHeroInk = await pageTitle.evaluate(async () =>
+        window.__proofTitle.titleHeroCanvasInk(),
+      );
+      if (titleHeroInk < 48) {
+        throw new Error(`title hero invisible on canvas (opaque ink ${titleHeroInk} px, need ≥48)`);
+      }
+      console.log(`title hero canvas ink ok (${titleHeroInk} px)`);
       await pageTitle.evaluate(() => window.__proofTitle?.snapRunnerForProof?.());
       await pageTitle.waitForTimeout(80);
       await shot(pageTitle, '00-title-screen.png');

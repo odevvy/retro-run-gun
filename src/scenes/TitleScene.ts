@@ -16,7 +16,6 @@ import {
   playerGunAnchor,
 } from '../textures/playerSprites';
 import { buildTitleHeroRunCycleStrip8x } from '../textures/titleHeroProof';
-import { measureBootGrassCanvasGap } from './play/playerGroundCanvas';
 import {
   TITLE_HERO_RUN_FPS,
   TITLE_RUNNER_PARADE_PX_S,
@@ -63,6 +62,7 @@ type TitleProofApi = {
     soldierPxS: number;
   };
   titleHeroRunCycleStrip8x(): string | null;
+  titleHeroCanvasInk(): Promise<number>;
 };
 
 export class TitleScene extends Phaser.Scene {
@@ -175,8 +175,54 @@ export class TitleScene extends Phaser.Scene {
           soldierPxS: TITLE_RUNNER_PARADE_PX_S,
         }),
         titleHeroRunCycleStrip8x: () => buildTitleHeroRunCycleStrip8x(this),
+        titleHeroCanvasInk: () => this.titleHeroCanvasInk(),
       };
     }
+  }
+
+  private async titleHeroCanvasInk(): Promise<number> {
+    const { canvasCropZoomDataUrlAsync } = await import('../proofCanvasZoom');
+    const crop = {
+      x: Math.floor(GAME_WIDTH / 2) - 28,
+      y: GROUND_Y - 52,
+      w: 56,
+      h: 56,
+    };
+    const url = await canvasCropZoomDataUrlAsync(this, crop, 1);
+    if (!url?.startsWith('data:image/png')) {
+      return 0;
+    }
+    const img = new Image();
+    await new Promise<void>((resolve, reject) => {
+      img.onload = () => resolve();
+      img.onerror = () => reject(new Error('title hero ink decode failed'));
+      img.src = url;
+    });
+    const off = document.createElement('canvas');
+    off.width = crop.w;
+    off.height = crop.h;
+    const ctx = off.getContext('2d');
+    if (!ctx) {
+      return 0;
+    }
+    ctx.drawImage(img, 0, 0);
+    const { data } = ctx.getImageData(0, 0, crop.w, crop.h);
+    const bg = { r: 111, g: 147, b: 164 };
+    let ink = 0;
+    for (let i = 0; i < data.length; i += 4) {
+      const a = data[i + 3] ?? 0;
+      if (a < 32) {
+        continue;
+      }
+      const r = data[i] ?? 0;
+      const g = data[i + 1] ?? 0;
+      const b = data[i + 2] ?? 0;
+      if (Math.abs(r - bg.r) + Math.abs(g - bg.g) + Math.abs(b - bg.b) < 24) {
+        continue;
+      }
+      ink += 1;
+    }
+    return ink;
   }
 
   update(_time: number, delta: number): void {
@@ -295,16 +341,6 @@ export class TitleScene extends Phaser.Scene {
     this.heroGun = this.add.image(0, 0, 'gun').setScale(s).setOrigin(0.5, 0.5);
     this.hero.add([this.heroBody, this.heroGun]);
     this.placeHeroGun();
-    this.alignTitleHeroFeetToGrass();
-  }
-
-  /** Correct roundPixels 1px float between scaled hero boots and grass top. */
-  private alignTitleHeroFeetToGrass(): void {
-    const gap = measureBootGrassCanvasGap(this, this.heroBody, GROUND_Y).gapPx;
-    if (gap !== 0) {
-      this.heroBody.y += gap;
-      this.placeHeroGun();
-    }
   }
 
   private drawStartPrompt(visible: boolean): void {

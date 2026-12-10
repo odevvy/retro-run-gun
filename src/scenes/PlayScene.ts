@@ -86,7 +86,7 @@ import {
   playerSpriteBottomPaddingPx,
 } from '../textures/playerSprites';
 import { measureBootGrassCanvasGap } from './play/playerGroundCanvas';
-import { snapPlayerFeetToWalkableTop, walkableTopAt } from './play/snapPlayerFeet';
+import { configurePlayerPhysicsBody } from './play/playerPhysicsBody';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
@@ -596,7 +596,6 @@ export class PlayScene extends Phaser.Scene {
     }
 
     this.updatePlayerAnim(body);
-    this.snapPlayerFeetToGround(body);
     this.placeGun();
     this.rememberFooting(body);
     if (this.player.y > this.level.height) {
@@ -639,17 +638,126 @@ export class PlayScene extends Phaser.Scene {
     return this.player.y + PLAYER_H / 2;
   }
 
-  private snapPlayerFeetToGround(body: Phaser.Physics.Arcade.Body): void {
-    if (!(body.blocked.down || body.touching.down)) {
-      return;
+  private movementProofStartX = 0;
+  private movementProofGroundY = 0;
+  private proofMovementSandbox = false;
+
+  private clearLivingEnemiesForProof(): void {
+    this.soldierNavMetrics = resetSoldierNavMetrics();
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite) {
+        child.disableBody(true, true);
+        resetSoldierNavState(child);
+      }
     }
-    const plank = this.standingOnOneWay();
+    for (const flyer of this.flyers) {
+      flyer.sprite.disableBody(true, true);
+    }
+    this.flyers = [];
+    this.pending = [];
+    this.pendingFlyers = [];
+  }
+
+  private prepMovementProofCommon(worldX: number): void {
+    this.proofMovementSandbox = true;
+    this.dismissEndPanel();
+    this.gameOver = false;
+    this.levelClear = false;
+    this.endCard = 'none';
+    this.health = MAX_HEALTH;
+    this.invulnLeft = 0;
+    this.knockbackLeft = 0;
+    this.blinkAcc = 0;
+    this.player.setAlpha(1);
+    this.gun.setAlpha(1);
+    this.physics.resume();
+    this.time.timeScale = 1;
+    this.clearLivingEnemiesForProof();
+    this.refreshHud();
+    this.proofTeleport(worldX, null);
+    this.movementProofStartX = this.player.x;
+    this.movementProofGroundY = this.walkableTopUnderFeet();
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
+    }
+  }
+
+  /** Playwright: fixed camera at spawn column. */
+  proofPrepMovementRegression(): void {
+    this.prepMovementProofCommon(720);
+    const cam = this.cameras.main;
+    cam.setZoom(1);
+    cam.setScroll(
+      Phaser.Math.Clamp(this.player.x - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+      0,
+    );
+    cam.stopFollow();
+  }
+
+  /** Webm demo: follow camera, no enemies, no damage. */
+  proofPrepMovementVideo(atX = 720): void {
+    this.prepMovementProofCommon(atX);
+    const cam = this.cameras.main;
+    cam.setZoom(1);
+    cam.startFollow(this.player, true, 1, 0);
+    cam.setScroll(
+      Phaser.Math.Clamp(this.player.x - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+      0,
+    );
+  }
+
+  proofStopMovement(): void {
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
+    }
+  }
+
+  proofMovementDeltaX(): number {
+    return this.player.x - this.movementProofStartX;
+  }
+
+  proofMovementGroundY(): number {
+    return this.movementProofGroundY;
+  }
+
+  private walkableTopUnderFeet(): number {
+    const feet = this.playerFeetY();
     const col = Math.floor(this.player.x / 16);
-    const top = walkableTopAt(this.level, col, this.playerFeetY(), plank);
-    if (top === null) {
-      return;
+    const candidates: number[] = [];
+    const surface = this.level.surfaceY[col];
+    if (typeof surface === 'number') {
+      candidates.push(surface);
     }
-    snapPlayerFeetToWalkableTop(this.player, body, top);
+    for (const rect of this.level.oneWays) {
+      if (this.player.x < rect.x - 2 || this.player.x > rect.x + rect.w + 2) {
+        continue;
+      }
+      candidates.push(rect.y);
+    }
+    if (candidates.length === 0) {
+      return this.proofGroundSurfaceY();
+    }
+    let best = candidates[0];
+    let bestDist = Math.abs(feet - best);
+    for (let i = 1; i < candidates.length; i += 1) {
+      const y = candidates[i];
+      const dist = Math.abs(feet - y);
+      if (dist < bestDist) {
+        bestDist = dist;
+        best = y;
+      }
+    }
+    return best;
+  }
+
+  proofWalkableSurfaceY(): number {
+    return this.walkableTopUnderFeet();
+  }
+
+  proofFeetPenetrationPx(): number {
+    return this.playerFeetY() - this.walkableTopUnderFeet();
   }
 
   /** Proof: stand on the upper of two stacked one-way planks in level 2. */
@@ -960,7 +1068,7 @@ export class PlayScene extends Phaser.Scene {
     if (!(body instanceof Phaser.Physics.Arcade.Body)) {
       throw new Error('Player is missing an arcade body');
     }
-    body.setSize(12, 24);
+    configurePlayerPhysicsBody(body);
 
     this.physics.add.collider(this.player, solids);
     this.playerOneWayCollider = this.physics.add.collider(this.player, oneWays);
@@ -1003,6 +1111,7 @@ export class PlayScene extends Phaser.Scene {
     if (body instanceof Phaser.Physics.Arcade.Body) {
       body.reset(clamped, y);
     }
+    this.placeGun();
     this.safeX = clamped;
     this.safeY = y;
     const maxScroll = Math.max(0, this.level.width - GAME_WIDTH);
@@ -1775,6 +1884,9 @@ export class PlayScene extends Phaser.Scene {
 
   /** Places each soldier once the player has walked close to that marker. */
   private updateSpawns(): void {
+    if (this.proofMovementSandbox) {
+      return;
+    }
     for (let i = this.pending.length - 1; i >= 0; i -= 1) {
       const spawn = this.pending[i];
       if (!spawn || this.player.x < spawn.x - SPAWN_LEAD) {
@@ -1955,7 +2067,13 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private onEnemyTouch(playerObj: OverlapTarget, enemyObj: OverlapTarget): void {
-    if (playerObj !== this.player || this.gameOver || this.levelClear || this.invulnLeft > 0) {
+    if (
+      playerObj !== this.player ||
+      this.proofMovementSandbox ||
+      this.gameOver ||
+      this.levelClear ||
+      this.invulnLeft > 0
+    ) {
       return;
     }
     const enemy = asSprite(enemyObj);
@@ -1968,7 +2086,7 @@ export class PlayScene extends Phaser.Scene {
 
   /** One heart, a shove away from `sourceX`, then a blink. Enemy shots use this too. */
   private hurtPlayer(sourceX: number): void {
-    if (this.gameOver || this.levelClear || this.invulnLeft > 0) {
+    if (this.proofMovementSandbox || this.gameOver || this.levelClear || this.invulnLeft > 0) {
       return;
     }
 
@@ -2172,6 +2290,11 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private updateInvuln(delta: number): void {
+    if (this.proofMovementSandbox) {
+      this.player.setAlpha(1);
+      this.gun.setAlpha(1);
+      return;
+    }
     if (this.invulnLeft <= 0) {
       return;
     }

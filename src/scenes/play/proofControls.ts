@@ -393,6 +393,21 @@ teleportTo: (x) => {
       proofBootGrassCanvasGap: () => scene.proofBootGrassCanvasGap(),
       proofProbeSubpixelFootFloat: () => scene.proofProbeSubpixelFootFloat(),
       proofSnapPlayerFeetForCanvas: () => scene.proofSnapPlayerFeetForCanvas(),
+      prepMovementRegression: () => scene.proofPrepMovementRegression(),
+      prepMovementVideo: (atX?: number) => scene.proofPrepMovementVideo(atX),
+      stopMovement: () => scene.proofStopMovement(),
+      movementDeltaX: () => scene.proofMovementDeltaX(),
+      feetPenetrationPx: () => scene.proofFeetPenetrationPx(),
+      playerFeetWorldY: () => scene.proofPlayerFeetY(),
+      groundSurfaceWorldY: () => scene.proofWalkableSurfaceY(),
+      playerOnGround: () => {
+        const body = scene.player.body;
+        return (
+          body instanceof Phaser.Physics.Arcade.Body &&
+          (body.blocked.down || body.touching.down)
+        );
+      },
+      playerWorldX: () => scene.player.x,
       bootGrassCanvasGroundedPoses: () => [...GROUNDED_BOOT_POSES],
       bootGrassCanvasAirbornePoses: () => [...AIRBORNE_PLAYER_POSES],
       validateIdleFrameArt: () => validateIdleFrameArt(),
