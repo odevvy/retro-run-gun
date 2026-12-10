@@ -238,7 +238,7 @@ export class PlayScene extends Phaser.Scene {
   private heartsFlashLeft = 0;
   private creditsFlashLeft = 0;
   private credits = 0;
-  private creditBannerLeft = 0;
+  private creditBannerTimer: Phaser.Time.TimerEvent | null = null;
   private endPanelGfx: Phaser.GameObjects.Graphics | null = null;
   private endPanelTexts: Phaser.GameObjects.BitmapText[] = [];
   /** Proof-only: spawnBullet treats W/Up as held without keyboard. */
@@ -557,13 +557,6 @@ export class PlayScene extends Phaser.Scene {
       this.creditsFlashLeft = Math.max(0, this.creditsFlashLeft - delta);
       this.refreshHud();
     }
-    if (this.creditBannerLeft > 0) {
-      this.creditBannerLeft = Math.max(0, this.creditBannerLeft - delta);
-      if (this.creditBannerLeft <= 0) {
-        this.dismissEndPanel();
-      }
-    }
-
     if (this.gameOver || this.levelClear) {
       this.pollRestart();
       return;
@@ -1935,13 +1928,13 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private spendCreditAndRespawn(deathX: number, deathY: number): void {
+    this.dismissEndPanel();
     this.credits -= 1;
     this.creditsFlashLeft = 1400;
     this.health = MAX_HEALTH;
     this.sfx.play('playerHurt');
     this.juice.addShake(JUICE.shakeHurt * 0.9, 160);
     this.juice.flashWhite(140);
-    this.showCreditContinueBanner();
 
     let x = deathX;
     let y = deathY;
@@ -1978,6 +1971,13 @@ export class PlayScene extends Phaser.Scene {
     const maxScroll = Math.max(0, this.level.width - GAME_WIDTH);
     this.cameras.main.scrollX = Phaser.Math.Clamp(x - GAME_WIDTH / 2, 0, maxScroll);
     this.refreshHud();
+    this.showCreditContinueBanner();
+    this.hideContinuePanelOnRespawn();
+  }
+
+  /** Continue banner is end-panel state only; cleared on the next frame when play resumes. */
+  private hideContinuePanelOnRespawn(): void {
+    this.time.delayedCall(0, () => this.dismissEndPanel());
   }
 
   private showCreditContinueBanner(): void {
@@ -1992,11 +1992,23 @@ export class PlayScene extends Phaser.Scene {
   }
 
   proofEndPanelLines(): string[] {
-    return this.endPanelTexts.map((label) => label.text);
+    return this.endPanelTexts
+      .filter((label) => label.active)
+      .map((label) => label.text);
+  }
+
+  proofEndPanelVisible(): boolean {
+    if (this.endPanelGfx?.active) {
+      return true;
+    }
+    return this.endPanelTexts.some((label) => label.active);
   }
 
   private dismissEndPanel(): void {
-    this.creditBannerLeft = 0;
+    if (this.creditBannerTimer) {
+      this.creditBannerTimer.remove(false);
+      this.creditBannerTimer = null;
+    }
     this.endPanelGfx?.destroy();
     this.endPanelGfx = null;
     for (const label of this.endPanelTexts) {
@@ -2021,7 +2033,11 @@ export class PlayScene extends Phaser.Scene {
       { darkTranslucent: opts.darkTranslucent === true },
     );
     if (opts.autoHideMs !== undefined) {
-      this.creditBannerLeft = opts.autoHideMs;
+      this.creditBannerTimer?.remove(false);
+      this.creditBannerTimer = this.time.delayedCall(opts.autoHideMs, () => {
+        this.creditBannerTimer = null;
+        this.dismissEndPanel();
+      });
     }
   }
 
