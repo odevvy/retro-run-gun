@@ -1064,14 +1064,51 @@ async function main() {
       window.__proof.teleportTo(900);
       window.__proof.setCredits(3);
       window.__proof.setHealth(1);
-      window.__proof.forceLethalDamage();
     });
-    await pageCredits.waitForTimeout(220);
-    await shot(pageCredits, '36-credit-respawn.png');
-    const continueLines = await pageCredits.evaluate(() => window.__proof.endPanelLines());
-    if (continueLines.length !== 2 || !continueLines.some((t) => t.includes('CONTINUE'))) {
-      throw new Error(`Continue panel lines: ${continueLines.join(' | ')}`);
+    const continueOnDeath = await pageCredits.evaluate(() => {
+      window.__proof.forceLethalDamage();
+      return window.__proof.endPanelLines();
+    });
+    if (
+      continueOnDeath.length !== 2 ||
+      !continueOnDeath.some((t) => t.includes('CONTINUE'))
+    ) {
+      throw new Error(`Continue panel on death: ${continueOnDeath.join(' | ')}`);
     }
+    await pageCredits.waitForTimeout(80);
+    await textureHookZoomShot(pageCredits, 'bannerZoomPng4x', '96-continue-hide-with-panel-4x.png');
+    await copyFile(
+      `${dir}/96-continue-hide-with-panel-4x.png`,
+      '/opt/cursor/artifacts/continue-hide-with-panel-4x.png',
+    );
+    await pageCredits.waitForTimeout(2100);
+    const visibleAfterRespawn = await pageCredits.evaluate(() => window.__proof.endPanelVisible());
+    if (visibleAfterRespawn) {
+      throw new Error('Continue panel still visible ~2s after credit respawn');
+    }
+    await textureHookZoomShot(pageCredits, 'bannerZoomPng4x', '97-continue-hide-after-respawn-4x.png');
+    await copyFile(
+      `${dir}/97-continue-hide-after-respawn-4x.png`,
+      '/opt/cursor/artifacts/continue-hide-after-respawn-4x.png',
+    );
+    const continueSecondDeath = await pageCredits.evaluate(() => {
+      window.__proof.setHealth(1);
+      window.__proof.forceLethalDamage();
+      return window.__proof.endPanelLines();
+    });
+    if (
+      continueSecondDeath.length !== 2 ||
+      !continueSecondDeath.some((t) => t.includes('CONTINUE'))
+    ) {
+      throw new Error(`Continue panel on second death: ${continueSecondDeath.join(' | ')}`);
+    }
+    await pageCredits.waitForTimeout(80);
+    await textureHookZoomShot(pageCredits, 'bannerZoomPng4x', '98-continue-hide-second-death-4x.png');
+    await copyFile(
+      `${dir}/98-continue-hide-second-death-4x.png`,
+      '/opt/cursor/artifacts/continue-hide-second-death-4x.png',
+    );
+    await shot(pageCredits, '36-credit-respawn.png');
     await textureHookZoomShot(pageCredits, 'bannerZoomPng4x', '92-panel-continue-4x.png');
     await copyFile(
       `${dir}/92-panel-continue-4x.png`,
