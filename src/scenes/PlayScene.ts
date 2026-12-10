@@ -700,7 +700,7 @@ export class PlayScene extends Phaser.Scene {
     this.prepMovementProofCommon(720);
     const cam = this.cameras.main;
     cam.setZoom(1);
-    cam.startFollow(this.player, true, CAMERA_LERP_X, 0);
+    cam.startFollow(this.player, true, 1, 0);
     cam.setScroll(
       Phaser.Math.Clamp(this.player.x - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
       0,

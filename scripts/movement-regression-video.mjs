@@ -74,6 +74,7 @@ async function recordLevel(level, fileBase) {
     await page.waitForFunction(() => typeof window.__proof?.prepMovementVideo === 'function');
     await page.click('canvas');
     await page.evaluate(() => window.__proof.prepMovementVideo());
+    await page.waitForTimeout(400);
 
     await page.keyboard.down('ArrowRight');
     await page.waitForTimeout(2000);
