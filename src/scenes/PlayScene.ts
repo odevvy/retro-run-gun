@@ -222,6 +222,7 @@ export class PlayScene extends Phaser.Scene {
   private menuOpen = false;
   private menuGfx!: Phaser.GameObjects.Graphics;
   private menuCursor = 0;
+  menuScrollY = 0;
   private enemies!: Phaser.Physics.Arcade.Group;
   private health = MAX_HEALTH;
   private score = 0;
