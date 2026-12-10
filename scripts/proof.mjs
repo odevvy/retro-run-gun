@@ -880,12 +880,17 @@ async function main() {
     await page.keyboard.up('KeyL');
 
     await page.evaluate(() => {
+      window.__proof.refillHearts();
       window.__proof.teleportTo(3112);
     });
     await page.waitForFunction(
       () => window.__proof.bossIntroSnapshot().introActive,
       { timeout: 5000 },
     );
+    const panelBeforeBoss = await page.evaluate(() => window.__proof.endPanelLines());
+    if (panelBeforeBoss.length > 0) {
+      throw new Error(`boss intro L1: end panel visible before capture: ${panelBeforeBoss.join(' | ')}`);
+    }
     const introStartL1 = await page.evaluate(() => window.__proof.bossIntroSnapshot());
     const introStartErrL1 = await page.evaluate(
       (snap) => window.__proof.validateBossIntroStart(snap),
@@ -1036,11 +1041,18 @@ async function main() {
     }
     console.log(`L2 yard flyer cap ok (peak ${maxFlyersYard})`);
 
-    await pageL2.evaluate(() => window.__proof.teleportTo(3112));
+    await pageL2.evaluate(() => {
+      window.__proof.refillHearts();
+      window.__proof.teleportTo(3112);
+    });
     await pageL2.waitForFunction(
       () => window.__proof.bossIntroSnapshot().introActive,
       { timeout: 8000 },
     );
+    const panelBeforeBossL2 = await pageL2.evaluate(() => window.__proof.endPanelLines());
+    if (panelBeforeBossL2.length > 0) {
+      throw new Error(`boss intro L2: end panel visible: ${panelBeforeBossL2.join(' | ')}`);
+    }
     const introStartL2 = await pageL2.evaluate(() => window.__proof.bossIntroSnapshot());
     const introStartErrL2 = await pageL2.evaluate(
       (snap) => window.__proof.validateBossIntroStart(snap),

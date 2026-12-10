@@ -2041,7 +2041,8 @@ export class PlayScene extends Phaser.Scene {
     return this.endPanelTexts.some((label) => label.active);
   }
 
-  private dismissEndPanel(): void {
+  /** Clears continue / game-over banner graphics (also used when resuming play). */
+  dismissEndPanel(): void {
     if (this.creditBannerTimer) {
       this.creditBannerTimer.remove(false);
       this.creditBannerTimer = null;
