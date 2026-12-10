@@ -200,6 +200,67 @@ export async function measureTitleLoopPacing(
   };
 }
 
+export type TitleTreeStabilityReport = {
+  frames: number;
+  minFullyVisible: number;
+  maxFullyVisible: number;
+  treePopFrames: number;
+};
+
+type TitleTreeSample = {
+  fullyVisibleCount: number;
+  trunkFullyVisible: boolean[];
+  trunkCenterX: number[];
+  scrollStepPx: number;
+};
+
+/** Live title: fully-visible tree count each frame; flag in-view x jumps > one scroll step. */
+export async function measureTitleTreeStability(
+  sampleFn: () => TitleTreeSample,
+  durationMs: number,
+): Promise<TitleTreeStabilityReport> {
+  let minFullyVisible = Number.POSITIVE_INFINITY;
+  let maxFullyVisible = 0;
+  let treePopFrames = 0;
+  let frames = 0;
+  let prev: TitleTreeSample | null = null;
+  const start = performance.now();
+  while (performance.now() - start < durationMs) {
+    await new Promise<void>((r) => requestAnimationFrame(() => r()));
+    const sample = sampleFn();
+    frames += 1;
+    minFullyVisible = Math.min(minFullyVisible, sample.fullyVisibleCount);
+    maxFullyVisible = Math.max(maxFullyVisible, sample.fullyVisibleCount);
+    if (prev) {
+      const step = Math.max(Math.abs(sample.scrollStepPx), 0.5);
+      let framePop = false;
+      for (let i = 0; i < sample.trunkCenterX.length; i += 1) {
+        if (!prev.trunkFullyVisible[i] || !sample.trunkFullyVisible[i]) {
+          continue;
+        }
+        const delta = sample.trunkCenterX[i]! - prev.trunkCenterX[i]!;
+        const expected = -sample.scrollStepPx;
+        if (Math.abs(delta - expected) > step + 0.75) {
+          framePop = true;
+        }
+      }
+      if (framePop) {
+        treePopFrames += 1;
+      }
+    }
+    prev = sample;
+  }
+  if (!Number.isFinite(minFullyVisible)) {
+    minFullyVisible = 0;
+  }
+  return {
+    frames,
+    minFullyVisible,
+    maxFullyVisible,
+    treePopFrames,
+  };
+}
+
 export function assertTitleLoopPacingOk(report: TitleLoopPacingReport): string[] {
   const errors: string[] = [];
   if (report.backwardScrollSteps > 0) {
