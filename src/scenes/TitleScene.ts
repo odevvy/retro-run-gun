@@ -9,10 +9,11 @@ import {
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
 import { PLAYER_SHEET_KEY } from '../textures/playerSprites';
 
-const TITLE_LINE_1 = 'BOBAAS BOB SE';
-const TITLE_LINE_2 = 'SKIET SKOUSPEL';
+const TITLE_LINE_1 = 'RETRO';
+const TITLE_LINE_2 = 'GUN';
 const PROMPT_LABEL = 'DRUK ENTER';
-const TITLE_FONT_SIZE = SILKSCREEN_SIZE * 2;
+const TITLE_FONT_SIZE = SILKSCREEN_SIZE * 3;
+const TITLE_LINE_GAP = 6;
 const HERO_SCALE = 2;
 const RUNNER_SCALE = 3;
 /** Grass top row in level 1 jungle screens. */
@@ -71,11 +72,12 @@ export class TitleScene extends Phaser.Scene {
       0xf4f4f4,
       TITLE_FONT_SIZE,
     ).setDepth(10);
+    const line2Y = 18 + TITLE_FONT_SIZE + TITLE_LINE_GAP;
     const line2W = gameTextWidth(this, TITLE_LINE_2, TITLE_FONT_SIZE);
     addGameTextShadow(
       this,
       Math.floor((GAME_WIDTH - line2W) / 2),
-      38,
+      line2Y,
       TITLE_LINE_2,
       0xf4f4f4,
       TITLE_FONT_SIZE,
