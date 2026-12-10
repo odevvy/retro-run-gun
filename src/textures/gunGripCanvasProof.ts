@@ -23,8 +23,8 @@ function playerTopLeft(scene: PlayScene): { x: number; y: number } {
   return { x: p.x - PLAYER_W / 2, y: p.y - PLAYER_H / 2 };
 }
 
-function headTopSpriteY(poseId: PlayerPoseId): number {
-  return poseId === 'idle1' ? 1 : 0;
+function headTopSpriteY(_poseId: PlayerPoseId): number {
+  return 1;
 }
 
 function handWorldRect(scene: PlayScene, frameIndex: number): Rect {

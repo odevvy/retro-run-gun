@@ -8,6 +8,7 @@ export const PLAYER_CENTER_TO_FEET_PX = PLAYER_H / 2;
 /** Poses that must sit flush on grass when grounded (boot-to-grass gap 0). */
 export const GROUNDED_BOOT_POSES: readonly PlayerPoseId[] = [
   'idle0',
+  'idle1',
   'run0',
   'run1',
   'run2',
@@ -20,7 +21,6 @@ export const GROUNDED_BOOT_POSES: readonly PlayerPoseId[] = [
 
 /** Airborne / both-feet-off poses — canvas gap may be > 0. */
 export const AIRBORNE_PLAYER_POSES: readonly PlayerPoseId[] = [
-  'idle1',
   'jumpUp',
   'jumpMid',
   'jumpFall',

@@ -546,6 +546,42 @@ async function main() {
     );
     console.log('black-eyes player proof ok');
 
+    const idleArtBefore = {
+      note: 'On main before idle redo, idle0/idle1 leg band differed and idle1 used row-0 hair clip.',
+      fails: ['idle0/idle1 leg pixels differ', 'idle1 opaque top row when old hair bob'],
+    };
+    await writeFile(
+      '/opt/cursor/artifacts/idle-pose-check-before.json',
+      `${JSON.stringify(idleArtBefore, null, 2)}\n`,
+    );
+    const idleArtErrors = await page.evaluate(() => window.__proof.validateIdleFrameArt());
+    await writeFile(
+      '/opt/cursor/artifacts/idle-pose-check-after.json',
+      `${JSON.stringify({ errors: idleArtErrors }, null, 2)}\n`,
+    );
+    if (idleArtErrors.length > 0) {
+      throw new Error(`idle frame art:\n${idleArtErrors.join('\n')}`);
+    }
+    for (const poseId of ['idle0', 'idle1']) {
+      await page.evaluate((id) => window.__proof.prepPlayerBootsShot(id), poseId);
+      await page.waitForTimeout(60);
+      const g = await page.evaluate(() => window.__proof.proofBootGrassCanvasGap());
+      if (g.gapPx !== 0) {
+        throw new Error(`idle ${poseId} boot–grass gap ${g.gapPx}px`);
+      }
+    }
+    const idleStrip = await page.evaluate(() => window.__proof.idleFramesStripPng8x());
+    if (!idleStrip?.startsWith('data:image/png')) {
+      throw new Error('idle strip missing');
+    }
+    await writeFile(
+      `${dir}/idle-frames-strip-8x.png`,
+      Buffer.from(idleStrip.split(',')[1], 'base64'),
+    );
+    await copyFile(`${dir}/idle-frames-strip-8x.png`, '/opt/cursor/artifacts/idle-frames-strip-8x.png');
+    await run('node', ['scripts/idle-l1-video.mjs'], { env: { PROOF_BASE_URL: base } });
+    console.log('idle pose proof ok');
+
     const feetSealErrors = await page.evaluate(() => window.__proof.validatePlayerFeetSeal());
     if (feetSealErrors.length > 0) {
       throw new Error(`player feet seal:\n${feetSealErrors.join('\n')}`);

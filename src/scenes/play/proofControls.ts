@@ -21,10 +21,12 @@ import {
 import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
 import {
   PLAYER_FRAMES,
+  validateIdleFrameArt,
   validatePlayerFeetSealOnAllFrames,
   validateTwoEyesOnAllPlayerFrames,
   type PlayerPoseId,
 } from '../../textures/playerSprites';
+import { buildIdleFramesStrip8x } from '../../textures/idlePlayerProof';
 import {
   AIRBORNE_PLAYER_POSES,
   GROUNDED_BOOT_POSES,
@@ -376,6 +378,19 @@ teleportTo: (x) => {
       proofSnapPlayerFeetForCanvas: () => scene.proofSnapPlayerFeetForCanvas(),
       bootGrassCanvasGroundedPoses: () => [...GROUNDED_BOOT_POSES],
       bootGrassCanvasAirbornePoses: () => [...AIRBORNE_PLAYER_POSES],
+      validateIdleFrameArt: () => validateIdleFrameArt(),
+      idleFramesStripPng8x: (): string | null => buildIdleFramesStrip8x(scene),
+      prepPlayerIdleShot: () => {
+        scene.proofTeleport(400, null);
+        scene.player.setVelocity(0, 0);
+        scene.player.anims.play('player-idle', true);
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(scene.player.x - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
       validateBootGrassCanvas: () => {
         const errors = [];
         for (const poseId of GROUNDED_BOOT_POSES) {
