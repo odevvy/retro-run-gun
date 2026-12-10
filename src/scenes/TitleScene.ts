@@ -7,6 +7,7 @@ import {
   SILKSCREEN_SIZE,
 } from '../gameText';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
+import { SOLDIER_SHEET_KEY } from '../textures/enemySprites';
 import { PLAYER_SHEET_KEY } from '../textures/playerSprites';
 
 const TITLE_LINE_1 = 'RETRO';
@@ -15,7 +16,6 @@ const PROMPT_LABEL = 'DRUK ENTER';
 const TITLE_FONT_SIZE = SILKSCREEN_SIZE * 3;
 const TITLE_LINE_GAP = 6;
 const HERO_SCALE = 2;
-const RUNNER_SCALE = 3;
 /** Grass top row in level 1 jungle screens. */
 const GROUND_Y = 184;
 const PARALLAX_LOOP_W = 512;
@@ -53,10 +53,12 @@ export class TitleScene extends Phaser.Scene {
       const runner = this.add.sprite(
         GAME_WIDTH + 60 + i * 110,
         GROUND_Y,
-        'enemy',
+        SOLDIER_SHEET_KEY,
+        0,
       ) as RunnerSprite;
       runner.setOrigin(0.5, 1);
-      runner.setScale(RUNNER_SCALE);
+      runner.setScale(HERO_SCALE);
+      runner.play('soldier-run');
       runner.setFlipX(true);
       runner.setDepth(4);
       runner.laneOffset = i * 110;
@@ -106,9 +108,17 @@ export class TitleScene extends Phaser.Scene {
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('proofTitle') === '1') {
-      (window as Window & { __proofTitle?: { active(): boolean } }).__proofTitle = {
-        active: () => this.scene.isActive('title'),
-      };
+      (window as Window & { __proofTitle?: { active(): boolean; snapRunnerForProof(): void } }).__proofTitle =
+        {
+          active: () => this.scene.isActive('title'),
+          snapRunnerForProof: () => {
+            const runner = this.runners[0];
+            if (runner) {
+              runner.x = Math.floor(GAME_WIDTH / 2) + 40;
+              runner.setFlipX(true);
+            }
+          },
+        };
     }
   }
 
