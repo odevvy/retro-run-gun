@@ -955,7 +955,10 @@ async function main() {
         () => window.__proofTitle && window.__proofTitle.active() === true,
         { timeout: 8000 },
       );
+      await pageTitle.evaluate(() => window.__proofTitle?.snapRunnerForProof?.());
+      await pageTitle.waitForTimeout(80);
       await shot(pageTitle, '00-title-screen.png');
+      await shot(pageTitle, '78-title-runner-scale.png');
       await pageTitle.keyboard.press('Enter');
       await pageTitle.waitForFunction(
         () =>
