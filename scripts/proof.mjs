@@ -833,6 +833,10 @@ async function main() {
     const padAdvance = await page.evaluate(() => window.__proof.bannerPaddingMetrics());
     assertBannerPad(padAdvance, 'level advance');
     await textureHookZoomShot(page, 'bannerZoomPng4x', '84-level-clear-panel-4x.png');
+    await copyFile(
+      `${dir}/84-level-clear-panel-4x.png`,
+      '/opt/cursor/artifacts/pr-h-panel-level-clear-4x.png',
+    );
     console.log('level-clear panel padding ok', padAdvance);
 
     const pageL2 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
@@ -919,7 +923,10 @@ async function main() {
       throw new Error(`Boss arena flyers peaked at ${maxFlyersBoss} (max 2)`);
     }
     console.log(`Boss flyer cap ok (peak ${maxFlyersBoss})`);
-    await pageL2.evaluate(() => window.__proof.alignUnderBoss());
+    await pageL2.evaluate(() => {
+      window.__proof.refillHearts();
+      window.__proof.alignUnderBoss();
+    });
     await pageL2.waitForTimeout(200);
     await pageL2.keyboard.down('KeyW');
     await pageL2.keyboard.down('KeyL');
@@ -967,6 +974,15 @@ async function main() {
     });
     await pageCredits.waitForTimeout(220);
     await shot(pageCredits, '36-credit-respawn.png');
+    const continueLines = await pageCredits.evaluate(() => window.__proof.endPanelLines());
+    if (continueLines.length !== 2 || !continueLines.some((t) => t.includes('CONTINUE'))) {
+      throw new Error(`Continue panel lines: ${continueLines.join(' | ')}`);
+    }
+    await textureHookZoomShot(pageCredits, 'bannerZoomPng4x', '92-panel-continue-4x.png');
+    await copyFile(
+      `${dir}/92-panel-continue-4x.png`,
+      '/opt/cursor/artifacts/pr-h-panel-continue-4x.png',
+    );
 
     await pageCredits.evaluate(() => {
       window.__proof.grantWeapon('minigun');
@@ -1009,7 +1025,15 @@ async function main() {
     await shot(pageGameOver, '37-credits-gameover.png');
     const padGameOver = await pageGameOver.evaluate(() => window.__proof.bannerPaddingMetrics());
     assertBannerPad(padGameOver, 'game over');
+  const goLines = await pageGameOver.evaluate(() => window.__proof.endPanelLines());
+  if (goLines.some((t) => t.includes('CONTINUE')) || goLines.length !== 3) {
+    throw new Error(`Game over panel lines: ${goLines.join(' | ')}`);
+  }
     await textureHookZoomShot(pageGameOver, 'bannerZoomPng4x', '85-game-over-panel-4x.png');
+    await copyFile(
+      `${dir}/85-game-over-panel-4x.png`,
+      '/opt/cursor/artifacts/pr-h-panel-gameover-0-4x.png',
+    );
     console.log('game-over panel padding ok', padGameOver);
     await pageCredits.close();
     await pageGameOver.close();

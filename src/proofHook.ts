@@ -107,6 +107,7 @@ export type ProofControls = {
   /** Player feet y in world space (sprite center + 12). */
   playerFeetY(): number;
   bannerPaddingMetrics(): { padTop: number; padBottom: number } | null;
+  endPanelLines(): readonly string[];
   bannerZoomPng4x(): Promise<string | null>;
   prepUpgradeMenuShot(mode: 'deagle_only' | 'all_weapons' | 'all_lower'): void;
   upgradeMenuZoomPng4x(): Promise<string | null>;

@@ -223,7 +223,8 @@ export class PlayScene extends Phaser.Scene {
   private creditsFlashLeft = 0;
   private credits = 0;
   private creditBannerLeft = 0;
-  private creditBannerGfx: Phaser.GameObjects.Graphics | null = null;
+  private endPanelGfx: Phaser.GameObjects.Graphics | null = null;
+  private endPanelTexts: Phaser.GameObjects.BitmapText[] = [];
   /** Proof-only: spawnBullet treats W/Up as held without keyboard. */
   private proofAimUp = false;
   private money = 0;
@@ -538,8 +539,7 @@ export class PlayScene extends Phaser.Scene {
     if (this.creditBannerLeft > 0) {
       this.creditBannerLeft = Math.max(0, this.creditBannerLeft - delta);
       if (this.creditBannerLeft <= 0) {
-        this.creditBannerGfx?.destroy();
-        this.creditBannerGfx = null;
+        this.dismissEndPanel();
       }
     }
 
@@ -1926,15 +1926,48 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private showCreditContinueBanner(): void {
-    this.creditBannerGfx?.destroy();
-    this.creditBannerLeft = CREDIT_CONTINUE_BANNER_MS;
-    const lines = [
-      { text: 'CONTINUE', color: 0x8fce62 },
-      { text: `CREDITS ${this.credits}`, color: 0x7ee0f2 },
-    ];
-    this.creditBannerGfx = this.drawCenteredBorderPanel(lines, 88, 38, 39, {
-      darkTranslucent: true,
-    });
+    this.presentEndPanel(
+      [
+        { text: 'CONTINUE', color: 0x8fce62 },
+        { text: `CREDITS ${this.credits}`, color: 0x7ee0f2 },
+      ],
+      88,
+      { darkTranslucent: true, autoHideMs: CREDIT_CONTINUE_BANNER_MS },
+    );
+  }
+
+  proofEndPanelLines(): string[] {
+    return this.endPanelTexts.map((label) => label.text);
+  }
+
+  private dismissEndPanel(): void {
+    this.creditBannerLeft = 0;
+    this.endPanelGfx?.destroy();
+    this.endPanelGfx = null;
+    for (const label of this.endPanelTexts) {
+      label.destroy();
+    }
+    this.endPanelTexts = [];
+  }
+
+  private presentEndPanel(
+    lines: readonly { text: string; color: number }[],
+    centerY: number,
+    opts: { darkTranslucent?: boolean; autoHideMs?: number } = {},
+  ): void {
+    this.dismissEndPanel();
+    const gfxDepth = opts.darkTranslucent ? 38 : 30;
+    const textDepth = opts.darkTranslucent ? 39 : 31;
+    this.endPanelGfx = this.paintCenteredBorderPanel(
+      lines,
+      centerY,
+      gfxDepth,
+      textDepth,
+      { darkTranslucent: opts.darkTranslucent === true },
+    );
+    if (opts.autoHideMs !== undefined) {
+      this.creditBannerLeft = opts.autoHideMs;
+    }
   }
 
   private deathSpotUnsafe(x: number, y: number): boolean {
@@ -2027,11 +2060,14 @@ export class PlayScene extends Phaser.Scene {
     this.physics.pause();
     this.sfx.play('gameOver');
     this.refreshHud();
-    this.drawBanner([
-      { text: 'GAME OVER', color: 0xe23d3d },
-      { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
-      { text: 'PRESS R TO RESTART', color: 0xf0c14a },
-    ]);
+    this.presentEndPanel(
+      [
+        { text: 'GAME OVER', color: 0xe23d3d },
+        { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
+        { text: 'PRESS R TO RESTART', color: 0xf0c14a },
+      ],
+      100,
+    );
   }
 
   private finishLevel(): void {
@@ -2068,11 +2104,14 @@ export class PlayScene extends Phaser.Scene {
     this.pauseForCard();
     this.endCard = 'advance';
     this.sfx.play('levelClear');
-    this.drawBanner([
-      { text: 'LEVEL 2', color: 0x7ee0f2 },
-      { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
-      { text: 'PRESS R/ENTER', color: 0xf0c14a },
-    ]);
+    this.presentEndPanel(
+      [
+        { text: 'LEVEL 2', color: 0x7ee0f2 },
+        { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
+        { text: 'PRESS R/ENTER', color: 0xf0c14a },
+      ],
+      100,
+    );
   }
 
   private enterYouWin(): void {
@@ -2082,18 +2121,17 @@ export class PlayScene extends Phaser.Scene {
     this.pauseForCard();
     this.endCard = 'win';
     this.sfx.play('levelClear');
-    this.drawBanner([
-      { text: 'YOU WIN', color: 0x8fce62 },
-      { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
-      { text: 'PRESS R/ENTER FOR LEVEL 1', color: 0xf0c14a },
-    ]);
+    this.presentEndPanel(
+      [
+        { text: 'YOU WIN', color: 0x8fce62 },
+        { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
+        { text: 'PRESS R/ENTER FOR LEVEL 1', color: 0xf0c14a },
+      ],
+      100,
+    );
   }
 
-  private drawBanner(lines: readonly { text: string; color: number }[]): void {
-    this.drawCenteredBorderPanel(lines, 100, 30, 31);
-  }
-
-  private drawCenteredBorderPanel(
+  private paintCenteredBorderPanel(
     lines: readonly { text: string; color: number }[],
     centerY: number,
     gfxDepth: number,
@@ -2128,15 +2166,15 @@ export class PlayScene extends Phaser.Scene {
       if (!line) {
         continue;
       }
-      addGameText(
+      const label = addGameText(
         this,
         Math.round((GAME_WIDTH - gameTextWidth(this, line.text)) / 2),
         firstY + i * lineStep,
         line.text,
         line.color,
-      )
-        .setScrollFactor(0)
-        .setDepth(textDepth);
+      );
+      label.setScrollFactor(0).setDepth(textDepth);
+      this.endPanelTexts.push(label);
     }
     const lastBottom = firstY + (lines.length - 1) * lineStep + SILKSCREEN_SIZE;
     this.lastBannerPadding = measureBannerPadding(panelY, panelH, firstY, lastBottom);
