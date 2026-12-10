@@ -214,9 +214,22 @@ function sealFeetToCanvasBottom(ctx: CanvasRenderingContext2D): void {
   ctx.putImageData(img, 0, 0);
 }
 
+function runBodyBob(id: PlayerPoseId): number {
+  switch (id) {
+    case 'run1':
+    case 'run4':
+      return -1;
+    case 'run2':
+    case 'run5':
+      return 1;
+    default:
+      return 0;
+  }
+}
+
 function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void {
   ctx.clearRect(0, 0, PLAYER_W, PLAYER_H);
-  const bob = id === 'idle1' ? 1 : 0;
+  const bob = id === 'idle1' ? 1 : id.startsWith('run') ? runBodyBob(id) : 0;
   const legs = poseLegs(id);
   drawHead(ctx, bob);
   drawTorso(ctx, bob);
@@ -449,6 +462,7 @@ export function registerPlayerSprites(scene: Phaser.Scene): void {
       frames: scene.anims.generateFrameNumbers(PLAYER_SHEET_KEY, { start: 2, end: 7 }),
       frameRate: 10,
       repeat: -1,
+      skipMissedFrames: false,
     });
     scene.anims.create({
       key: 'player-jump-up',

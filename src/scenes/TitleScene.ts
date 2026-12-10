@@ -1,5 +1,6 @@
 import Phaser from 'phaser';
 import { ENEMY_SPEED, GAME_HEIGHT, GAME_WIDTH } from '../constants';
+import { weaponById } from '../weapons';
 import {
   addGameText,
   addGameTextShadow,
@@ -8,7 +9,21 @@ import {
 } from '../gameText';
 import { registerPlaceholderTextures } from '../textures/placeholderTextures';
 import { SOLDIER_SHEET_KEY } from '../textures/enemySprites';
-import { PLAYER_SHEET_KEY } from '../textures/playerSprites';
+import {
+  GUN_ANCHOR_BASE,
+  PLAYER_H,
+  PLAYER_SHEET_KEY,
+  playerGunAnchor,
+} from '../textures/playerSprites';
+import { buildTitleHeroRunCycleStrip8x } from '../textures/titleHeroProof';
+import {
+  TITLE_HERO_RUN_ANIM_KEY,
+  TITLE_HERO_RUN_FPS,
+  TITLE_RUN_FRAME_COUNT,
+  TITLE_RUN_SHEET_START,
+  TITLE_RUN_STRIDE_PX,
+  TITLE_SCROLL_PX_S,
+} from './titleHeroRun';
 
 const TITLE_LINE_1 = 'RETRO';
 const TITLE_LINE_2 = 'GUN';
@@ -21,7 +36,7 @@ const GROUND_Y = 184;
 const PARALLAX_LOOP_W = 512;
 /** One repeating period plus a full viewport so the ground never runs out while scrolling. */
 const PARALLAX_STRIP_W = PARALLAX_LOOP_W + GAME_WIDTH;
-const SCROLL_SPEED = 28;
+const SCROLL_SPEED = TITLE_SCROLL_PX_S;
 const TILE = 16;
 /** Jungle prop spacing along the title parallax strip (~2–3 trees in view). */
 const TREE_SPACING = 144;
@@ -40,16 +55,18 @@ type TitleProofApi = {
   treesOnScreen(): number;
   soldiersOnScreen(): number;
   heroRunFrame(): number;
+  heroRunMetrics(): { scrollPxS: number; stridePx: number; fps: number };
+  titleHeroRunCycleStrip8x(): string | null;
 };
 
 export class TitleScene extends Phaser.Scene {
   private parallax!: Phaser.GameObjects.Container;
   private hero!: Phaser.GameObjects.Container;
   private heroBody!: Phaser.GameObjects.Sprite;
+  private heroGun!: Phaser.GameObjects.Image;
   private runners: RunnerSprite[] = [];
   private promptLayer!: Phaser.GameObjects.Container;
   private scroll = 0;
-  private heroBobPhase = 0;
   private promptY = 0;
   private blinkOn = true;
   private blinkMs = 0;
@@ -65,8 +82,7 @@ export class TitleScene extends Phaser.Scene {
     this.parallax = this.add.container(0, 0).setDepth(0);
     this.buildParallaxStrip();
 
-    const heroCenterY = GROUND_Y - 12 * HERO_SCALE;
-    this.hero = this.add.container(Math.floor(GAME_WIDTH / 2), heroCenterY).setDepth(5);
+    this.hero = this.add.container(Math.floor(GAME_WIDTH / 2), GROUND_Y).setDepth(5);
     this.buildHero();
 
     for (let i = 0; i < RUNNER_COUNT; i += 1) {
@@ -145,6 +161,12 @@ export class TitleScene extends Phaser.Scene {
         treesOnScreen: () => this.treesOnScreen(),
         soldiersOnScreen: () => this.soldiersOnScreen(),
         heroRunFrame: () => this.heroRunFrame(),
+        heroRunMetrics: () => ({
+          scrollPxS: TITLE_SCROLL_PX_S,
+          stridePx: TITLE_RUN_STRIDE_PX,
+          fps: TITLE_HERO_RUN_FPS,
+        }),
+        titleHeroRunCycleStrip8x: () => buildTitleHeroRunCycleStrip8x(this),
       };
     }
   }
@@ -154,9 +176,7 @@ export class TitleScene extends Phaser.Scene {
     this.scroll = (this.scroll + SCROLL_SPEED * dt) % PARALLAX_LOOP_W;
     this.parallax.x = -Math.floor(this.scroll);
 
-    this.heroBobPhase += delta;
-    const heroCenterY = GROUND_Y - 12 * HERO_SCALE;
-    this.hero.y = heroCenterY + Math.sin(this.heroBobPhase / 420) * 2;
+    this.placeHeroGun();
 
     for (const runner of this.runners) {
       runner.x -= RUNNER_PARADE_SPEED * dt;
@@ -215,7 +235,20 @@ export class TitleScene extends Phaser.Scene {
   private heroRunFrame(): number {
     const frame = this.heroBody.anims.currentFrame?.frame ?? this.heroBody.frame;
     const n = Number(frame.name);
-    return Number.isFinite(n) ? n : 0;
+    return Number.isFinite(n) ? n : TITLE_RUN_SHEET_START;
+  }
+
+  private placeHeroGun(): void {
+    const frameIndex = this.heroRunFrame();
+    const anchor = playerGunAnchor(frameIndex);
+    const poseDx = anchor.gunX - GUN_ANCHOR_BASE.gunX;
+    const poseDy = anchor.gunY - GUN_ANCHOR_BASE.gunY;
+    const def = weaponById('deagle');
+    const centerY = -PLAYER_H / 2;
+    this.heroGun.setPosition(
+      Math.round(def.offsetX + poseDx),
+      Math.round(centerY + def.offsetY + poseDy),
+    );
   }
 
   /** True when grass+dirt tiles underlap every viewport column at the ground rows. */
@@ -246,14 +279,26 @@ export class TitleScene extends Phaser.Scene {
 
   private buildHero(): void {
     const s = HERO_SCALE;
-    this.heroBody = this.add.sprite(0, 0, PLAYER_SHEET_KEY, 0).setScale(s);
-    this.heroBody.play('player-run', true);
-    this.heroBody.anims.timeScale = SCROLL_SPEED / RUNNER_PARADE_SPEED;
-    const gun = this.add
-      .image(s * 9, s * 2, 'gun')
+    if (!this.anims.exists(TITLE_HERO_RUN_ANIM_KEY)) {
+      this.anims.create({
+        key: TITLE_HERO_RUN_ANIM_KEY,
+        frames: this.anims.generateFrameNumbers(PLAYER_SHEET_KEY, {
+          start: TITLE_RUN_SHEET_START,
+          end: TITLE_RUN_SHEET_START + TITLE_RUN_FRAME_COUNT - 1,
+        }),
+        frameRate: TITLE_HERO_RUN_FPS,
+        repeat: -1,
+        skipMissedFrames: false,
+      });
+    }
+    this.heroBody = this.add
+      .sprite(0, 0, PLAYER_SHEET_KEY, TITLE_RUN_SHEET_START)
       .setScale(s)
-      .setOrigin(0.5, 0.5);
-    this.hero.add([this.heroBody, gun]);
+      .setOrigin(0.5, 1);
+    this.heroBody.play(TITLE_HERO_RUN_ANIM_KEY, true);
+    this.heroGun = this.add.image(0, 0, 'gun').setScale(s).setOrigin(0.5, 0.5);
+    this.hero.add([this.heroBody, this.heroGun]);
+    this.placeHeroGun();
   }
 
   private drawStartPrompt(visible: boolean): void {

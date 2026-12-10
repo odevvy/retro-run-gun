@@ -1341,7 +1341,31 @@ async function main() {
         await shot(pageTitle, `79-title-ground-${seconds}s.png`);
       }
       await pageTitle.evaluate(() => window.__proofTitle.advanceScroll(0));
-      await pageTitle.waitForTimeout(2800);
+      const heroMetrics = await pageTitle.evaluate(() => window.__proofTitle.heroRunMetrics());
+      console.log('title hero run sync', heroMetrics);
+      const heroFramesSeen = new Set();
+      for (let i = 0; i < 36; i += 1) {
+        await pageTitle.waitForTimeout(150);
+        heroFramesSeen.add(await pageTitle.evaluate(() => window.__proofTitle.heroRunFrame()));
+      }
+      const distinctRunFrames = [...heroFramesSeen].filter((f) => f >= 2 && f <= 7);
+      if (distinctRunFrames.length < 5) {
+        throw new Error(
+          `title hero showed only ${distinctRunFrames.length} run frames in 5.4s: ${distinctRunFrames.join(',')}`,
+        );
+      }
+      const stripDataUrl = await pageTitle.evaluate(() =>
+        window.__proofTitle.titleHeroRunCycleStrip8x(),
+      );
+      if (!stripDataUrl || !stripDataUrl.startsWith('data:image/png')) {
+        throw new Error('title hero run cycle strip missing');
+      }
+      const stripBuf = Buffer.from(stripDataUrl.split(',')[1], 'base64');
+      await writeFile(`${dir}/title-hero-run-cycle-8x.png`, stripBuf);
+      await copyFile(
+        `${dir}/title-hero-run-cycle-8x.png`,
+        '/opt/cursor/artifacts/title-hero-run-cycle-8x.png',
+      );
       const treesA = await pageTitle.evaluate(() => window.__proofTitle.treesOnScreen());
       const soldiersA = await pageTitle.evaluate(() => window.__proofTitle.soldiersOnScreen());
       const heroFrameA = await pageTitle.evaluate(() => window.__proofTitle.heroRunFrame());
@@ -1367,7 +1391,7 @@ async function main() {
       await shot(pageTitle, '99-title-polish-b.png');
       await copyFile(`${dir}/99-title-polish-b.png`, '/opt/cursor/artifacts/title-polish-b.png');
       console.log(
-        `title polish ok (trees≤3, soldiers≤2, hero frames ${heroFrameA}→${heroFrameB})`,
+        `title polish ok (trees≤3, soldiers≤2, hero run frames seen ${distinctRunFrames.length}, ${heroFrameA}→${heroFrameB})`,
       );
       await pageTitle.evaluate(() => window.__proofTitle?.snapRunnerForProof?.());
       await pageTitle.waitForTimeout(80);
