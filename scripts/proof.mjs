@@ -1402,6 +1402,14 @@ async function main() {
           `title hero showed only ${distinctRunFrames.length} run frames in 5.4s: ${distinctRunFrames.join(',')}`,
         );
       }
+      if (heroMetrics.scrollPxS < 190 || heroMetrics.heroFps < 9) {
+        throw new Error(
+          `title hero metrics unexpected: scroll=${heroMetrics.scrollPxS} heroFps=${heroMetrics.heroFps}`,
+        );
+      }
+      console.log(
+        `title hero pace ok scroll=${heroMetrics.scrollPxS}px/s heroFps=${heroMetrics.heroFps} soldier=${heroMetrics.soldierPxS}px/s`,
+      );
       const stripDataUrl = await pageTitle.evaluate(() =>
         window.__proofTitle.titleHeroRunCycleStrip8x(),
       );
