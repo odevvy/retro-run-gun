@@ -83,9 +83,9 @@ async function main() {
       const raw = await video.path();
       const dest = join(outDir, 'title-polish-anim.webm');
       await rename(raw, dest);
-      const artifactPath = join(artifacts, 'title-polish-anim.webm');
+      const artifactPath = join(artifacts, 'title-hero-run.webm');
       await copyFile(dest, artifactPath);
-      const legacyPath = join(artifacts, 'title-rich-anim.webm');
+      const legacyPath = join(artifacts, 'title-polish-anim.webm');
       await copyFile(dest, legacyPath);
       console.log(dest);
       console.log(artifactPath);
