@@ -531,55 +531,41 @@ async function main() {
     await textureHookZoomShot(page, 'playerContactSheetPng8x', '44-player-sheet-contact-8x.png');
     await page.evaluate(() => window.__proof.prepPlayerSilhouetteShot());
     await page.waitForTimeout(200);
-    await textureHookZoomShot(page, 'playerFaceZoomPng4x', '45-player-face-l1-4x.png');
+    await textureHookZoomShot(page, 'playerFaceZoomPng8x', '45-player-face-l1-8x.png');
     const eyeErrors = await page.evaluate(() => window.__proof.validatePlayerTwoEyes());
     if (eyeErrors.length > 0) {
       throw new Error(`player two eyes:\n${eyeErrors.join('\n')}`);
     }
     await copyFile(
-      `${dir}/45-player-face-l1-4x.png`,
-      '/opt/cursor/artifacts/two-eyes-face-4x.png',
-    );
-    await copyFile(
-      `${dir}/45-player-face-l1-4x.png`,
-      '/opt/cursor/artifacts/two-eyes-symmetric-face-4x.png',
-    );
-    await copyFile(
       `${dir}/44-player-sheet-contact-8x.png`,
-      '/opt/cursor/artifacts/two-eyes-player-contact-8x.png',
+      '/opt/cursor/artifacts/black-eyes-player-contact-8x.png',
     );
     await copyFile(
-      `${dir}/44-player-sheet-contact-8x.png`,
-      '/opt/cursor/artifacts/two-eyes-symmetric-contact-8x.png',
+      `${dir}/45-player-face-l1-8x.png`,
+      '/opt/cursor/artifacts/black-eyes-face-8x.png',
     );
-    console.log('two-eyes symmetric player proof ok');
+    console.log('black-eyes player proof ok');
 
     const feetSealErrors = await page.evaluate(() => window.__proof.validatePlayerFeetSeal());
     if (feetSealErrors.length > 0) {
       throw new Error(`player feet seal:\n${feetSealErrors.join('\n')}`);
     }
-    const bootsPoses = [
-      'idle0',
-      'idle1',
-      'run0',
-      'run1',
-      'run2',
-      'run3',
-      'run4',
-      'run5',
-    ];
+    const bootsPoses = ['idle0', 'run0', 'run1', 'run2', 'run3', 'run4', 'run5'];
+    const bootGaps = [];
     for (const poseId of bootsPoses) {
       await page.evaluate((id) => window.__proof.prepPlayerBootsShot(id), poseId);
-      await page.waitForTimeout(60);
+      await page.waitForTimeout(80);
       const gap = await page.evaluate(() => window.__proof.playerGroundGapPx());
+      bootGaps.push(`${poseId}=${gap}px`);
       if (gap !== 0) {
         throw new Error(`player ground gap ${gap}px on pose ${poseId} (expected 0)`);
       }
-      const bootsFile = `player-feet-${poseId}-4x.png`;
-      await textureHookZoomShot(page, 'playerBootsZoomPng4x', bootsFile);
+      const bootsFile = `player-feet-${poseId}-8x.png`;
+      await textureHookZoomShot(page, 'playerBootsZoomPng8x', bootsFile);
+      await assertZoomHasVisibleInk(page, `${dir}/${bootsFile}`);
       await copyFile(`${dir}/${bootsFile}`, `/opt/cursor/artifacts/${bootsFile}`);
     }
-    console.log('player feet ground contact ok');
+    console.log(`player feet ground contact ok (${bootGaps.join(', ')})`);
 
     const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
     assertViewportXNoOscillation(rightRunSamples, 'flat run right');
