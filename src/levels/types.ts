@@ -52,6 +52,8 @@ export type BuiltLevel = {
   player: { x: number; y: number };
   /** Top of the solid ground in each column, or null where the column is a pit. */
   surfaceY: readonly (number | null)[];
+  /** Top of walkable `#` or `=` in each column; null over open pits. */
+  deckY: readonly (number | null)[];
 };
 
 /**

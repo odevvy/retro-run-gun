@@ -42,6 +42,7 @@ import {
 } from '../enemies/soldierNav';
 import { buildLevel } from '../levels/buildLevel';
 import { levelDef, type LevelTheme } from '../levels/catalog';
+import { placeLevelTrees, type PlacedTree } from '../levels/placeTrees';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
 import { addGameText, gameTextWidth } from '../gameText';
 import { refreshPlayHud } from './play/hud';
@@ -218,6 +219,7 @@ export class PlayScene extends Phaser.Scene {
   private knockbackLeft = 0;
   private blinkAcc = 0;
   private level!: BuiltLevel;
+  placedTrees: PlacedTree[] = [];
   private pending: SpawnPoint[] = [];
   private safeX = 0;
   private safeY = 0;
@@ -638,31 +640,14 @@ export class PlayScene extends Phaser.Scene {
 
 
   private createBackdrop(): void {
+    const treeScroll = 0.3;
     if (this.theme === 'jungle') {
-      const treeScroll = 0.3;
-      const trunkH = 48;
-      const surfaces = this.level.surfaceY;
-      for (let col = 2; col < surfaces.length; col += 9) {
-        const ground = surfaces[col];
-        if (ground === null || ground === undefined) {
-          continue;
-        }
-        const x = col * 16 + 8;
-        const trunkTop = ground - trunkH;
-        this.add
-          .image(x, trunkTop, 'canopy')
-          .setOrigin(0.5, 1)
-          .setScrollFactor(treeScroll)
-          .setDepth(0);
-        this.add
-          .image(x, ground, 'trunk')
-          .setOrigin(0.5, 1)
-          .setScrollFactor(treeScroll)
-          .setDepth(1);
-        if (col % 18 === 2) {
-          this.add.image(x + 18, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
-        }
-      }
+      this.placedTrees = placeLevelTrees(this, this.level, {
+        scrollFactor: treeScroll,
+        startCol: 2,
+        stepCol: 9,
+        withCrates: true,
+      });
       return;
     }
 
@@ -674,14 +659,15 @@ export class PlayScene extends Phaser.Scene {
     for (let x = 24; x < this.level.width; x += 120) {
       this.add.image(x, 62, 'yard-silo').setScrollFactor(0.22).setDepth(0).setAlpha(0.85);
     }
-    const surfaces = this.level.surfaceY;
-    for (let col = 3; col < surfaces.length; col += 11) {
-      const ground = surfaces[col];
-      if (ground === null || ground === undefined) {
-        continue;
-      }
-      const x = col * 16 + 8;
-      this.add.image(x, ground, 'crate').setOrigin(0.5, 1).setDepth(1);
+    this.placedTrees = placeLevelTrees(this, this.level, {
+      scrollFactor: treeScroll,
+      startCol: 3,
+      stepCol: 11,
+      withCrates: false,
+    });
+    for (const tree of this.placedTrees) {
+      const x = tree.x;
+      this.add.image(x + 18, tree.trunkBaseY, 'crate').setOrigin(0.5, 1).setDepth(1);
     }
   }
 

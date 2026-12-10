@@ -54,15 +54,21 @@ export function buildLevel(rows: readonly string[]): BuiltLevel {
   }
 
   const surfaceY: (number | null)[] = [];
+  const deckY: (number | null)[] = [];
   for (let c = 0; c < widthTiles; c += 1) {
-    let top: number | null = null;
+    let solidTop: number | null = null;
+    let walkTop: number | null = null;
     for (let r = 0; r < heightTiles; r += 1) {
-      if (rows[r]?.[c] === '#') {
-        top = r * TILE;
-        break;
+      const ch = rows[r]?.[c];
+      if (walkTop === null && (ch === '#' || ch === '=')) {
+        walkTop = r * TILE;
+      }
+      if (solidTop === null && ch === '#') {
+        solidTop = r * TILE;
       }
     }
-    surfaceY.push(top);
+    surfaceY.push(solidTop);
+    deckY.push(walkTop);
   }
 
   const pits: Rect[] = [];
@@ -144,6 +150,7 @@ export function buildLevel(rows: readonly string[]): BuiltLevel {
     exit,
     player,
     surfaceY,
+    deckY,
   };
 }
 
