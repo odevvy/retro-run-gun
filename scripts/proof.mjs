@@ -517,18 +517,18 @@ async function main() {
       'player',
     );
     await textureHookZoomShot(page, 'playerContactSheetPng8x', '44-player-sheet-contact-8x.png');
-    await copyFile(
-      `${dir}/44-player-sheet-contact-8x.png`,
-      '/opt/cursor/artifacts/shades-v2-player-contact-8x.png',
-    );
     await page.evaluate(() => window.__proof.prepPlayerSilhouetteShot());
     await page.waitForTimeout(200);
     await textureHookZoomShot(page, 'playerFaceZoomPng4x', '45-player-face-l1-4x.png');
     await copyFile(
       `${dir}/45-player-face-l1-4x.png`,
-      '/opt/cursor/artifacts/shades-v2-face-l1-4x.png',
+      '/opt/cursor/artifacts/eyes-back-face-l1-4x.png',
     );
-    console.log('shades v2 proof artifacts ok');
+    await copyFile(
+      `${dir}/44-player-sheet-contact-8x.png`,
+      '/opt/cursor/artifacts/eyes-back-player-contact-8x.png',
+    );
+    console.log('eyes-back proof artifacts ok');
 
     const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
     assertViewportXNoOscillation(rightRunSamples, 'flat run right');
