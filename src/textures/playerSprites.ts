@@ -24,6 +24,7 @@ const SOLE = 0x0e0c14;
 export type PlayerPoseId =
   | 'idle0'
   | 'idle1'
+  | 'idleBlink'
   | 'run0'
   | 'run1'
   | 'run2'
@@ -59,7 +60,13 @@ export const PLAYER_FRAMES: PlayerFrameSpec[] = [
   { id: 'jumpFall', gunX: 11, gunY: 11 },
   { id: 'shoot', gunX: 11, gunY: 10 },
   { id: 'aimUp', gunX: 11, gunY: 5 },
+  { id: 'idleBlink', gunX: 11, gunY: 11 },
 ];
+
+const IDLE_STAND_LEFT: readonly [number, number, number] = [4, 16, 20];
+const IDLE_STAND_RIGHT: readonly [number, number, number] = [9, 16, 20];
+/** Rows at and below this Y must match across idle breath frames. */
+export const IDLE_LEG_ROW_START = 16;
 
 type LegPose = {
   left: readonly number[];
@@ -68,7 +75,7 @@ type LegPose = {
 };
 
 /** Row-0 headroom; hair crown starts at y=1 so breathing never clips the top. */
-function drawHead(ctx: CanvasRenderingContext2D, torsoBob = 0): void {
+function drawHead(ctx: CanvasRenderingContext2D, torsoBob = 0, eyesClosed = false): void {
   ctx.fillStyle = `#${HAIR.toString(16)}`;
   ctx.fillRect(5, 1, 6, 1);
   ctx.fillRect(4, 2, 8, 2);
@@ -82,9 +89,15 @@ function drawHead(ctx: CanvasRenderingContext2D, torsoBob = 0): void {
   ctx.fillRect(3, faceTop + 4, 2, 2);
   ctx.fillRect(10, faceTop + 3, 1, 2);
   const pupilY = faceTop + 1;
-  ctx.fillStyle = `#${EYE.toString(16)}`;
-  ctx.fillRect(5, pupilY, 1, 1);
-  ctx.fillRect(9, pupilY, 1, 1);
+  if (!eyesClosed) {
+    ctx.fillStyle = `#${EYE.toString(16)}`;
+    ctx.fillRect(5, pupilY, 1, 1);
+    ctx.fillRect(9, pupilY, 1, 1);
+  } else {
+    ctx.fillStyle = `#${SKIN_D.toString(16)}`;
+    ctx.fillRect(5, pupilY, 1, 1);
+    ctx.fillRect(9, pupilY, 1, 1);
+  }
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
@@ -148,8 +161,6 @@ function drawLegs(ctx: CanvasRenderingContext2D, left: readonly number[], right:
 
 function poseLegs(id: PlayerPoseId): LegPose {
   switch (id) {
-    case 'idle1':
-      return { left: [4, 16, 19], right: [9, 16, 19], arm: 'down' };
     case 'run0':
       return { left: [4, 17, 20], right: [9, 15, 18], arm: 'swingBack' };
     case 'run1':
@@ -233,8 +244,29 @@ function runBodyBob(id: PlayerPoseId): number {
   }
 }
 
+function drawIdleBreathUpper(
+  ctx: CanvasRenderingContext2D,
+  id: PlayerPoseId,
+): void {
+  const exhale = id === 'idle1';
+  const eyesClosed = id === 'idleBlink';
+  const bob = exhale ? 1 : 0;
+  ctx.save();
+  ctx.translate(0, bob);
+  drawHead(ctx, 0, eyesClosed);
+  drawTorso(ctx, 0);
+  drawArm(ctx, 'down');
+  ctx.restore();
+}
+
 function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void {
   ctx.clearRect(0, 0, PLAYER_W, PLAYER_H);
+  if (id === 'idle0' || id === 'idle1' || id === 'idleBlink') {
+    drawLegs(ctx, IDLE_STAND_LEFT, IDLE_STAND_RIGHT);
+    drawIdleBreathUpper(ctx, id);
+    sealFeetToCanvasBottom(ctx);
+    return;
+  }
   const headBob = headBobForPose(id);
   const legs = poseLegs(id);
   drawHead(ctx, headBob);
@@ -324,6 +356,9 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
     return ['player eye validate: canvas failed'];
   }
   for (const spec of PLAYER_FRAMES) {
+    if (spec.id === 'idleBlink') {
+      continue;
+    }
     drawPlayerFrame(ctx, spec.id);
     const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
     let eyes = 0;
@@ -362,8 +397,8 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
 }
 
 function headBobForPose(id: PlayerPoseId): number {
-  if (id === 'idle0' || id === 'idle1') {
-    return idleTorsoBob(id);
+  if (id === 'idle0' || id === 'idle1' || id === 'idleBlink') {
+    return 0;
   }
   if (id.startsWith('run')) {
     return runBodyBob(id);
@@ -371,9 +406,9 @@ function headBobForPose(id: PlayerPoseId): number {
   return 0;
 }
 
-function legBandFingerprint(data: Uint8ClampedArray): string {
+function legBandFingerprint(data: Uint8ClampedArray, fromRow = IDLE_LEG_ROW_START): string {
   const lines: string[] = [];
-  for (let y = 16; y < PLAYER_H; y += 1) {
+  for (let y = fromRow; y < PLAYER_H; y += 1) {
     let line = '';
     for (let x = 3; x <= 12; x += 1) {
       line += data[(y * PLAYER_W + x) * 4 + 3] >= 128 ? '1' : '0';
@@ -403,7 +438,8 @@ export function validateIdleFrameArt(): string[] {
     return ['idle validate: canvas failed'];
   }
   const legBands: string[] = [];
-  for (const id of ['idle0', 'idle1'] as const) {
+  const idleIds: PlayerPoseId[] = ['idle0', 'idle1', 'idleBlink'];
+  for (const id of idleIds) {
     drawPlayerFrame(ctx, id);
     const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
     if (topRowHasOpaque(data)) {
@@ -411,10 +447,86 @@ export function validateIdleFrameArt(): string[] {
     }
     legBands.push(legBandFingerprint(data));
   }
-  if (legBands[0] !== legBands[1]) {
-    errors.push('idle0/idle1 leg pixels differ (legs must be identical)');
+  const first = legBands[0];
+  for (let i = 1; i < legBands.length; i += 1) {
+    if (legBands[i] !== first) {
+      errors.push('idle frames: leg/waist pixels differ (must be identical)');
+      break;
+    }
   }
   return errors;
+}
+
+/** 8× strip + heat map where idle0 vs idle1 lower bodies differ (proof). */
+export function idleBreathProofPng8x(): string | null {
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return null;
+  }
+  drawPlayerFrame(ctx, 'idle0');
+  const a = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H).data;
+  drawPlayerFrame(ctx, 'idle1');
+  const b = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H).data;
+
+  const scale = 8;
+  const pad = 8;
+  const stripW = pad * 2 + PLAYER_W * scale * 2 + pad;
+  const stripH = pad * 2 + PLAYER_H * scale;
+  const diffH = PLAYER_H * scale;
+  const out = document.createElement('canvas');
+  out.width = stripW;
+  out.height = stripH + pad + diffH + pad;
+  const g = out.getContext('2d');
+  if (!g) {
+    return null;
+  }
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#6f93a4';
+  g.fillRect(0, 0, out.width, out.height);
+
+  const drawFrame = (data: Uint8ClampedArray, dx: number, label: string) => {
+    const cell = document.createElement('canvas');
+    cell.width = PLAYER_W;
+    cell.height = PLAYER_H;
+    const cctx = cell.getContext('2d');
+    if (!cctx) {
+      return;
+    }
+    cctx.putImageData(new ImageData(new Uint8ClampedArray(data), PLAYER_W, PLAYER_H), 0, 0);
+    g.drawImage(cell, dx, pad, PLAYER_W * scale, PLAYER_H * scale);
+    g.fillStyle = '#0e1016';
+    g.fillRect(dx, pad + PLAYER_H * scale, PLAYER_W * scale, 12);
+    g.fillStyle = '#f4f4f4';
+    g.font = '10px monospace';
+    g.fillText(label, dx + 4, pad + PLAYER_H * scale + 3);
+  };
+  drawFrame(a, pad, 'IDLE0');
+  drawFrame(b, pad + PLAYER_W * scale + pad, 'IDLE1');
+
+  const diffY = stripH + pad;
+  for (let y = 0; y < PLAYER_H; y += 1) {
+    for (let x = 0; x < PLAYER_W; x += 1) {
+      const i = (y * PLAYER_W + x) * 4;
+      const opaqueA = (a[i + 3] ?? 0) >= 128;
+      const opaqueB = (b[i + 3] ?? 0) >= 128;
+      const lower = y >= IDLE_LEG_ROW_START;
+      const differ = opaqueA !== opaqueB || (a[i] !== b[i]) || (a[i + 1] !== b[i + 1]) || (a[i + 2] !== b[i + 2]);
+      if (lower && differ) {
+        g.fillStyle = '#ff3d3d';
+        g.fillRect(pad + x * scale, diffY + y * scale, scale, scale);
+      } else if (lower) {
+        g.fillStyle = '#1a8a4a';
+        g.fillRect(pad + x * scale, diffY + y * scale, scale, scale);
+      }
+    }
+  }
+  g.fillStyle = '#f4f4f4';
+  g.font = '10px monospace';
+  g.fillText('DIFF y>=' + IDLE_LEG_ROW_START + ' (green=match red=diff)', pad, diffY - 2);
+  return out.toDataURL('image/png');
 }
 
 export function playerGunAnchor(frameIndex: number): { gunX: number; gunY: number } {
@@ -519,10 +631,19 @@ export function registerPlayerSprites(scene: Phaser.Scene): void {
   }
 
   if (!scene.anims.exists('player-idle')) {
+    const blinkFrame = PLAYER_FRAMES.findIndex((f) => f.id === 'idleBlink');
     scene.anims.create({
       key: 'player-idle',
-      frames: scene.anims.generateFrameNumbers(PLAYER_SHEET_KEY, { start: 0, end: 1 }),
-      frameRate: 3,
+      frames: [
+        { key: PLAYER_SHEET_KEY, frame: 0, duration: 500 },
+        { key: PLAYER_SHEET_KEY, frame: 1, duration: 500 },
+        { key: PLAYER_SHEET_KEY, frame: 0, duration: 500 },
+        { key: PLAYER_SHEET_KEY, frame: 0, duration: 500 },
+        { key: PLAYER_SHEET_KEY, frame: 0, duration: 500 },
+        ...(blinkFrame >= 0
+          ? [{ key: PLAYER_SHEET_KEY, frame: blinkFrame, duration: 500 } as Phaser.Types.Animations.AnimationFrame]
+          : []),
+      ],
       repeat: -1,
     });
     scene.anims.create({

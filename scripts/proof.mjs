@@ -677,6 +677,16 @@ async function main() {
       Buffer.from(idleStrip.split(',')[1], 'base64'),
     );
     await copyFile(`${dir}/idle-frames-strip-8x.png`, '/opt/cursor/artifacts/idle-frames-strip-8x.png');
+    const idleBreath = await page.evaluate(() => window.__proof.idleBreathProofPng8x());
+    if (!idleBreath?.startsWith('data:image/png')) {
+      throw new Error('idle breath proof missing');
+    }
+    await writeFile(`${dir}/idle-frames-8x.png`, Buffer.from(idleBreath.split(',')[1], 'base64'));
+    await copyFile(`${dir}/idle-frames-8x.png`, '/opt/cursor/artifacts/idle-frames-8x.png');
+    const heartMirrorErrors = await page.evaluate(() => window.__proof.validateHudHeartMirror());
+    if (heartMirrorErrors.length > 0) {
+      throw new Error(`HUD heart mirror:\n${heartMirrorErrors.join('\n')}`);
+    }
     await run('node', ['scripts/idle-l1-video.mjs'], { env: { PROOF_BASE_URL: base } });
     console.log('idle pose proof ok');
 

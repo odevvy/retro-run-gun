@@ -22,6 +22,7 @@ import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
 import {
   PLAYER_FRAMES,
   validateIdleFrameArt,
+  idleBreathProofPng8x,
   validatePlayerFeetSealOnAllFrames,
   validateTwoEyesOnAllPlayerFrames,
   type PlayerPoseId,
@@ -35,6 +36,11 @@ import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
 import { prepHudAk47ProofLoadout, HUD_LEFT_ROW_STEP } from './hud';
+import {
+  heartMaskMirrorOk,
+  heartMaskPng16xDataUrl,
+  hudHeartMaskRows,
+} from './hudHeart';
 import { playAmmoLabel } from './playWeaponStats';
 import { validateHudLayout } from './hudLayoutProof';
 import { measureHudCanvasAlignment, validateHudCanvasPixels } from './hudCanvasMetrics';
@@ -324,7 +330,9 @@ teleportTo: (x) => {
         drawPlayUpgradeMenu(scene);
       },
       hudTopZoomPng4x: (): Promise<string | null> => {
-        const crop = { x: 0, y: 0, w: GAME_WIDTH, h: 28 };
+        const rows = scene.levelIndex >= 2 ? 3 : 2;
+        const h = 4 + rows * HUD_LEFT_ROW_STEP + 4;
+        const crop = { x: 0, y: 0, w: GAME_WIDTH, h: Math.min(h, 40) };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
       hudLeftZoomPng4x: (): Promise<string | null> => {
@@ -417,6 +425,11 @@ teleportTo: (x) => {
       bootGrassCanvasAirbornePoses: () => [...AIRBORNE_PLAYER_POSES],
       validateIdleFrameArt: () => validateIdleFrameArt(),
       idleFramesStripPng8x: (): string | null => buildIdleFramesStrip8x(scene),
+      idleBreathProofPng8x: (): string | null => idleBreathProofPng8x(),
+      validateHudHeartMirror: () => {
+        return heartMaskMirrorOk(hudHeartMaskRows()) ? [] : ['HUD heart mask is not horizontally symmetric'];
+      },
+      hudHeartPng16x: (): string => heartMaskPng16xDataUrl(true),
       prepPlayerIdleShot: () => {
         scene.proofTeleport(400, null);
         scene.player.setVelocity(0, 0);

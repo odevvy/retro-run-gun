@@ -72,9 +72,13 @@ async function main() {
       const raw = await video.path();
       const dest = join(outDir, 'idle-l1-anim.webm');
       await rename(raw, dest);
-      await copyFile(dest, join(artifacts, 'idle-l1-anim.webm'));
+      const artifactName =
+        process.env.IDLE_CLIP_OUT && process.env.IDLE_CLIP_OUT.length > 0
+          ? process.env.IDLE_CLIP_OUT
+          : join(artifacts, 'idle-l1-anim.webm');
+      await copyFile(dest, artifactName);
       console.log(dest);
-      console.log(join(artifacts, 'idle-l1-anim.webm'));
+      console.log(artifactName);
     }
   }
 }
