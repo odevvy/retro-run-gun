@@ -780,6 +780,20 @@ async function main() {
     });
     await page.waitForTimeout(400);
     await shot(page, '04-level2-card.png');
+    const assertBannerPad = (metrics, label) => {
+      if (!metrics) {
+        throw new Error(`${label}: missing banner padding metrics`);
+      }
+      if (Math.abs(metrics.padTop - metrics.padBottom) > 1) {
+        throw new Error(
+          `${label}: uneven padding top=${metrics.padTop} bottom=${metrics.padBottom}`,
+        );
+      }
+    };
+    const padAdvance = await page.evaluate(() => window.__proof.bannerPaddingMetrics());
+    assertBannerPad(padAdvance, 'level advance');
+    await textureHookZoomShot(page, 'bannerZoomPng4x', '84-level-clear-panel-4x.png');
+    console.log('level-clear panel padding ok', padAdvance);
 
     const pageL2 = await browser.newPage({ viewport: { width: 1152, height: 648 } });
     pageL2.on('pageerror', (error) => {
@@ -926,6 +940,10 @@ async function main() {
     });
     await pageGameOver.waitForTimeout(500);
     await shot(pageGameOver, '37-credits-gameover.png');
+    const padGameOver = await pageGameOver.evaluate(() => window.__proof.bannerPaddingMetrics());
+    assertBannerPad(padGameOver, 'game over');
+    await textureHookZoomShot(pageGameOver, 'bannerZoomPng4x', '85-game-over-panel-4x.png');
+    console.log('game-over panel padding ok', padGameOver);
     await pageCredits.close();
     await pageGameOver.close();
 

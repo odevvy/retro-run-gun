@@ -44,7 +44,14 @@ import { buildLevel } from '../levels/buildLevel';
 import { levelDef, type LevelTheme } from '../levels/catalog';
 import { placeLevelTrees, type PlacedTree } from '../levels/placeTrees';
 import type { BossArena, BuiltLevel, FlyerTrigger, Rect, SpawnPoint, TileKind } from '../levels/types';
-import { addGameText, gameTextWidth } from '../gameText';
+import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../gameText';
+import {
+  bannerLineStep,
+  bannerPanelHeight,
+  BANNER_PAD_Y,
+  measureBannerPadding,
+  type BannerPaddingMetrics,
+} from '../ui/borderedPanel';
 import { refreshPlayHud } from './play/hud';
 import { attachPlayProofControls } from './play/proofControls';
 import { playWeaponStats } from './play/playWeaponStats';
@@ -183,6 +190,7 @@ export class PlayScene extends Phaser.Scene {
   private hud!: Phaser.GameObjects.Graphics;
   hudLabels!: Phaser.GameObjects.Container;
   hudLayoutMetrics!: import('./play/hud').HudLayoutMetrics;
+  lastBannerPadding: BannerPaddingMetrics | null = null;
   menuLabels!: Phaser.GameObjects.Container;
   private bossBarCaption!: Phaser.GameObjects.BitmapText;
   private hudState = '';
@@ -1896,37 +1904,9 @@ export class PlayScene extends Phaser.Scene {
       { text: 'CONTINUE', color: 0x8fce62 },
       { text: `CREDITS ${this.credits}`, color: 0x7ee0f2 },
     ];
-    const lineH = 12;
-    const top = 78;
-    let widest = 0;
-    for (const line of lines) {
-      widest = Math.max(widest, gameTextWidth(this, line.text));
-    }
-    const panelW = widest + 20;
-    const panelH = lines.length * lineH + 12;
-    const panelX = Math.round((GAME_WIDTH - panelW) / 2);
-    const panelY = top - 8;
-    const g = this.add.graphics().setScrollFactor(0).setDepth(38);
-    g.fillStyle(0x0e1016, 0.92);
-    g.fillRect(panelX, panelY, panelW, panelH);
-    g.lineStyle(1, 0xf4f4f4, 1);
-    g.strokeRect(panelX + 0.5, panelY + 0.5, panelW - 1, panelH - 1);
-    for (let i = 0; i < lines.length; i += 1) {
-      const line = lines[i];
-      if (!line) {
-        continue;
-      }
-      addGameText(
-        this,
-        Math.round((GAME_WIDTH - gameTextWidth(this, line.text)) / 2),
-        top + i * lineH,
-        line.text,
-        line.color,
-      )
-        .setScrollFactor(0)
-        .setDepth(39);
-    }
-    this.creditBannerGfx = g;
+    this.creditBannerGfx = this.drawCenteredBorderPanel(lines, 88, 38, 39, {
+      darkTranslucent: true,
+    });
   }
 
   private deathSpotUnsafe(x: number, y: number): boolean {
@@ -2082,22 +2062,39 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private drawBanner(lines: readonly { text: string; color: number }[]): void {
-    const lineH = 12;
-    const top = 86;
+    this.drawCenteredBorderPanel(lines, 100, 30, 31);
+  }
+
+  private drawCenteredBorderPanel(
+    lines: readonly { text: string; color: number }[],
+    centerY: number,
+    gfxDepth: number,
+    textDepth: number,
+    style: { darkTranslucent?: boolean } = {},
+  ): Phaser.GameObjects.Graphics {
+    const lineStep = bannerLineStep();
+    const panelH = bannerPanelHeight(lines.length);
     let widest = 0;
     for (const line of lines) {
       widest = Math.max(widest, gameTextWidth(this, line.text));
     }
     const panelW = widest + 16;
-    const panelH = lines.length * lineH + 10;
     const panelX = Math.round((GAME_WIDTH - panelW) / 2);
-    const panelY = top - 10;
+    const panelY = Math.round(centerY - panelH / 2);
+    const firstY = panelY + BANNER_PAD_Y;
 
-    const g = this.add.graphics().setScrollFactor(0).setDepth(30);
-    g.fillStyle(0xf4f4f4, 1);
-    g.fillRect(panelX, panelY, panelW, panelH);
-    g.fillStyle(0x0e1016, 1);
-    g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
+    const g = this.add.graphics().setScrollFactor(0).setDepth(gfxDepth);
+    if (style.darkTranslucent) {
+      g.fillStyle(0x0e1016, 0.92);
+      g.fillRect(panelX, panelY, panelW, panelH);
+      g.lineStyle(1, 0xf4f4f4, 1);
+      g.strokeRect(panelX + 0.5, panelY + 0.5, panelW - 1, panelH - 1);
+    } else {
+      g.fillStyle(0xf4f4f4, 1);
+      g.fillRect(panelX, panelY, panelW, panelH);
+      g.fillStyle(0x0e1016, 1);
+      g.fillRect(panelX + 1, panelY + 1, panelW - 2, panelH - 2);
+    }
     for (let i = 0; i < lines.length; i += 1) {
       const line = lines[i];
       if (!line) {
@@ -2106,13 +2103,16 @@ export class PlayScene extends Phaser.Scene {
       addGameText(
         this,
         Math.round((GAME_WIDTH - gameTextWidth(this, line.text)) / 2),
-        top + i * lineH,
+        firstY + i * lineStep,
         line.text,
         line.color,
       )
         .setScrollFactor(0)
-        .setDepth(31);
+        .setDepth(textDepth);
     }
+    const lastBottom = firstY + (lines.length - 1) * lineStep + SILKSCREEN_SIZE;
+    this.lastBannerPadding = measureBannerPadding(panelY, panelH, firstY, lastBottom);
+    return g;
   }
 
   private createPits(): void {
