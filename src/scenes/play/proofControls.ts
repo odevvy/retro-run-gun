@@ -98,7 +98,6 @@ teleportTo: (x) => {
       },
       proofBossIntroHoldBanner: (on: boolean) => scene.proofBossIntroHoldBanner(on),
       bossIntroCanvasPng1x: (): Promise<string | null> => {
-        scene.game.render();
         return canvasCropZoomDataUrlAsync(scene, bossIntroFullCrop(), 1);
       },
       bossIntroProofWaitMs: () => BOSS_INTRO_PROOF_WAIT_MS,
@@ -549,7 +548,6 @@ teleportTo: (x) => {
           w: base.w + pad * 2,
           h: base.h + pad * 2,
         };
-        scene.game.render();
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
       clearGunPoseLock: () => scene.proofClearGunPoseLock(),
