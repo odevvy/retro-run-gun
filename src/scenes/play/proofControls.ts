@@ -19,8 +19,12 @@ import {
   validateGunGripOnCanvas,
 } from '../../textures/gunPoseProofSheet';
 import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
-import { validateTwoEyesOnAllPlayerFrames } from '../../textures/playerSprites';
-import { PLAYER_FRAMES } from '../../textures/playerSprites';
+import {
+  PLAYER_FRAMES,
+  validatePlayerFeetSealOnAllFrames,
+  validateTwoEyesOnAllPlayerFrames,
+  type PlayerPoseId,
+} from '../../textures/playerSprites';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
@@ -344,6 +348,32 @@ teleportTo: (x) => {
       },
       playerContactSheetPng8x: (): string | null => buildPlayerContactSheet8x(scene),
       validatePlayerTwoEyes: () => validateTwoEyesOnAllPlayerFrames(),
+      validatePlayerFeetSeal: () => validatePlayerFeetSealOnAllFrames(),
+      playerGroundGapPx: () => scene.proofPlayerGroundGapPx(),
+      prepPlayerBootsShot: (poseId: PlayerPoseId) => {
+        const frameIndex = PLAYER_FRAMES.findIndex((f) => f.id === poseId);
+        if (frameIndex < 0) {
+          return;
+        }
+        scene.proofTeleport(400, null);
+        scene.proofPlayerPoseFrame(frameIndex);
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(scene.player.x - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      playerBootsZoomPng4x: (): Promise<string | null> => {
+        const surfaceY = scene.proofGroundSurfaceY();
+        const crop = {
+          x: Math.floor(scene.player.x - 22),
+          y: Math.floor(surfaceY - 10),
+          w: 44,
+          h: 18,
+        };
+        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
       playerFaceZoomPng4x: (): Promise<string | null> => {
         const crop = spriteGameCrop(scene, scene.player);
         const face = {

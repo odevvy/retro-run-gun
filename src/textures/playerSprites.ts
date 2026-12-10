@@ -180,6 +180,45 @@ function poseLegs(id: PlayerPoseId): LegPose {
   }
 }
 
+function lowestOpaqueRow(data: Uint8ClampedArray): number {
+  for (let y = PLAYER_H - 1; y >= 0; y -= 1) {
+    for (let x = 0; x < PLAYER_W; x += 1) {
+      if (data[(y * PLAYER_W + x) * 4 + 3] >= 128) {
+        return y;
+      }
+    }
+  }
+  return -1;
+}
+
+/** Extend shoe columns so the lowest opaque row is the bottom of the sheet (no air gap). */
+function sealFeetToCanvasBottom(ctx: CanvasRenderingContext2D): void {
+  const img = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+  const d = img.data;
+  const lowest = lowestOpaqueRow(d);
+  const target = PLAYER_H - 1;
+  if (lowest < 0 || lowest >= target) {
+    return;
+  }
+  const cols: number[] = [];
+  for (let x = 0; x < PLAYER_W; x += 1) {
+    if (d[(lowest * PLAYER_W + x) * 4 + 3] >= 128) {
+      cols.push(x);
+    }
+  }
+  for (let y = lowest + 1; y <= target; y += 1) {
+    for (const x of cols) {
+      const from = (lowest * PLAYER_W + x) * 4;
+      const to = (y * PLAYER_W + x) * 4;
+      d[to] = d[from];
+      d[to + 1] = d[from + 1];
+      d[to + 2] = d[from + 2];
+      d[to + 3] = 255;
+    }
+  }
+  ctx.putImageData(img, 0, 0);
+}
+
 function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void {
   ctx.clearRect(0, 0, PLAYER_W, PLAYER_H);
   const bob = id === 'idle1' ? 1 : 0;
@@ -188,6 +227,50 @@ function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void 
   drawTorso(ctx, bob);
   drawArm(ctx, legs.arm);
   drawLegs(ctx, legs.left, legs.right);
+  sealFeetToCanvasBottom(ctx);
+}
+
+/** Proof: feet pixels touch the bottom row of every frame (sprite bottom = ground line). */
+export function validatePlayerFeetSealOnAllFrames(): string[] {
+  const errors: string[] = [];
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return ['player feet validate: canvas failed'];
+  }
+  for (const spec of PLAYER_FRAMES) {
+    drawPlayerFrame(ctx, spec.id);
+    const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+    const low = lowestOpaqueRow(data);
+    if (low !== PLAYER_H - 1) {
+      errors.push(`${spec.id}: lowest opaque row ${low} (expected ${PLAYER_H - 1})`);
+    }
+  }
+  return errors;
+}
+
+/** Pixels between sprite texture bottom and lowest opaque row (causes sky gap if > 0). */
+export function playerSpriteBottomPaddingPx(frameIndex: number): number {
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return PLAYER_H;
+  }
+  const spec = PLAYER_FRAMES[frameIndex];
+  if (!spec) {
+    return PLAYER_H;
+  }
+  drawPlayerFrame(ctx, spec.id);
+  const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+  const low = lowestOpaqueRow(data);
+  if (low < 0) {
+    return PLAYER_H;
+  }
+  return PLAYER_H - 1 - low;
 }
 
 const EYE_RGB = (EYE >> 16) & 0xff;

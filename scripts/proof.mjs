@@ -554,6 +554,33 @@ async function main() {
     );
     console.log('two-eyes symmetric player proof ok');
 
+    const feetSealErrors = await page.evaluate(() => window.__proof.validatePlayerFeetSeal());
+    if (feetSealErrors.length > 0) {
+      throw new Error(`player feet seal:\n${feetSealErrors.join('\n')}`);
+    }
+    const bootsPoses = [
+      'idle0',
+      'idle1',
+      'run0',
+      'run1',
+      'run2',
+      'run3',
+      'run4',
+      'run5',
+    ];
+    for (const poseId of bootsPoses) {
+      await page.evaluate((id) => window.__proof.prepPlayerBootsShot(id), poseId);
+      await page.waitForTimeout(60);
+      const gap = await page.evaluate(() => window.__proof.playerGroundGapPx());
+      if (gap !== 0) {
+        throw new Error(`player ground gap ${gap}px on pose ${poseId} (expected 0)`);
+      }
+      const bootsFile = `player-feet-${poseId}-4x.png`;
+      await textureHookZoomShot(page, 'playerBootsZoomPng4x', bootsFile);
+      await copyFile(`${dir}/${bootsFile}`, `/opt/cursor/artifacts/${bootsFile}`);
+    }
+    console.log('player feet ground contact ok');
+
     const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
     assertViewportXNoOscillation(rightRunSamples, 'flat run right');
     const leftRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowLeft');
