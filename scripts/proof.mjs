@@ -106,6 +106,15 @@ async function writeDataUrlPng(dataUrl, name) {
   console.log(path);
 }
 
+async function bossIntroCanvasShot(page, name) {
+  const dataUrl = await page.evaluate(async () => window.__proof.bossIntroCanvasPng1x());
+  if (!dataUrl || !dataUrl.startsWith('data:image/png;base64,')) {
+    throw new Error('bossIntroCanvasPng1x missing PNG');
+  }
+  await writeDataUrlPng(dataUrl, name);
+  await assertZoomHasVisibleInk(page, `${dir}/${name}`);
+}
+
 async function textureHookZoomShot(page, hook, name) {
   const dataUrl = await page.evaluate(async (h) => {
     await new Promise((resolve) => {
@@ -859,12 +868,22 @@ async function main() {
     if (introStartErrL1.length > 0) {
       throw new Error(`L1 boss intro start:\n${introStartErrL1.join('\n')}`);
     }
-    await page.waitForTimeout(450);
-    await textureHookZoomShot(page, 'bossIntroHudZoomPng4x', '92-boss-intro-l1-mid-4x.png');
+    await page.waitForTimeout(500);
+    await page.evaluate(() => window.__proof.proofBossIntroHoldBanner(true));
+    await page.waitForTimeout(60);
+    const midSnapL1 = await page.evaluate(() => window.__proof.bossIntroSnapshot());
+    if (!midSnapL1.bannerVisible) {
+      throw new Error('L1 boss intro mid: banner not visible for capture');
+    }
+    if (midSnapL1.bossX <= midSnapL1.arenaRight - 24) {
+      throw new Error(`L1 boss intro mid: boss not entering (${midSnapL1.bossX})`);
+    }
+    await bossIntroCanvasShot(page, 'boss-intro-v2-l1-mid.png');
     await copyFile(
-      `${dir}/92-boss-intro-l1-mid-4x.png`,
-      '/opt/cursor/artifacts/boss-intro-l1-mid-4x.png',
+      `${dir}/boss-intro-v2-l1-mid.png`,
+      '/opt/cursor/artifacts/boss-intro-v2-l1-mid.png',
     );
+    await page.evaluate(() => window.__proof.proofBossIntroHoldBanner(false));
     await page.waitForFunction(
       () => !window.__proof.bossIntroSnapshot().introActive,
       { timeout: 8000 },
@@ -873,10 +892,10 @@ async function main() {
     if (introEndErrL1.length > 0) {
       throw new Error(`L1 boss intro end:\n${introEndErrL1.join('\n')}`);
     }
-    await textureHookZoomShot(page, 'bossIntroHudZoomPng4x', '93-boss-intro-l1-after-4x.png');
+    await bossIntroCanvasShot(page, 'boss-intro-v2-l1-after.png');
     await copyFile(
-      `${dir}/93-boss-intro-l1-after-4x.png`,
-      '/opt/cursor/artifacts/boss-intro-l1-after-4x.png',
+      `${dir}/boss-intro-v2-l1-after.png`,
+      '/opt/cursor/artifacts/boss-intro-v2-l1-after.png',
     );
     await page.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
     await shot(page, '14-boss-arena.png');
@@ -997,12 +1016,22 @@ async function main() {
     if (introStartErrL2.length > 0) {
       throw new Error(`L2 boss intro start:\n${introStartErrL2.join('\n')}`);
     }
-    await pageL2.waitForTimeout(450);
-    await textureHookZoomShot(pageL2, 'bossIntroHudZoomPng4x', '94-boss-intro-l2-mid-4x.png');
+    await pageL2.waitForTimeout(500);
+    await pageL2.evaluate(() => window.__proof.proofBossIntroHoldBanner(true));
+    await pageL2.waitForTimeout(60);
+    const midSnapL2 = await pageL2.evaluate(() => window.__proof.bossIntroSnapshot());
+    if (!midSnapL2.bannerVisible) {
+      throw new Error('L2 boss intro mid: banner not visible for capture');
+    }
+    if (midSnapL2.bossX <= midSnapL2.arenaRight - 24) {
+      throw new Error(`L2 boss intro mid: boss not entering (${midSnapL2.bossX})`);
+    }
+    await bossIntroCanvasShot(pageL2, 'boss-intro-v2-l2-mid.png');
     await copyFile(
-      `${dir}/94-boss-intro-l2-mid-4x.png`,
-      '/opt/cursor/artifacts/boss-intro-l2-mid-4x.png',
+      `${dir}/boss-intro-v2-l2-mid.png`,
+      '/opt/cursor/artifacts/boss-intro-v2-l2-mid.png',
     );
+    await pageL2.evaluate(() => window.__proof.proofBossIntroHoldBanner(false));
     await pageL2.waitForFunction(
       () => !window.__proof.bossIntroSnapshot().introActive,
       { timeout: 8000 },
@@ -1011,10 +1040,10 @@ async function main() {
     if (introEndErrL2.length > 0) {
       throw new Error(`L2 boss intro end:\n${introEndErrL2.join('\n')}`);
     }
-    await textureHookZoomShot(pageL2, 'bossIntroHudZoomPng4x', '95-boss-intro-l2-after-4x.png');
+    await bossIntroCanvasShot(pageL2, 'boss-intro-v2-l2-after.png');
     await copyFile(
-      `${dir}/95-boss-intro-l2-after-4x.png`,
-      '/opt/cursor/artifacts/boss-intro-l2-after-4x.png',
+      `${dir}/boss-intro-v2-l2-after.png`,
+      '/opt/cursor/artifacts/boss-intro-v2-l2-after.png',
     );
     await pageL2.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
     let maxFlyersBoss = 0;

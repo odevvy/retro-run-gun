@@ -48,6 +48,8 @@ export class BossArenaIntro {
   private spec: BossEntranceSpec | null = null;
 
   private _active = false;
+  /** Proof: keep banner text visible for full-frame captures. */
+  proofHoldBannerOn = false;
 
   get isActive(): boolean {
     return this._active;
@@ -71,6 +73,9 @@ export class BossArenaIntro {
     }
     if (this.elapsed >= BOSS_INTRO_BANNER_MS) {
       return false;
+    }
+    if (this.proofHoldBannerOn) {
+      return true;
     }
     return Math.floor(this.elapsed / BOSS_INTRO_FLICKER_MS) % 2 === 0;
   }

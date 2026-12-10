@@ -26,7 +26,7 @@ import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
 import { validateHudLayout } from './hudLayoutProof';
 import {
-  bossIntroHudCrop,
+  bossIntroFullCrop,
   bossIntroSnapshot,
   validateBossIntroEnd,
   validateBossIntroStart,
@@ -96,9 +96,10 @@ teleportTo: (x) => {
         const home = scene.proofBossHome();
         return validateBossIntroEnd(scene, scene.boss, home.x, home.y);
       },
-      bossIntroHudZoomPng4x: (): Promise<string | null> => {
-        const crop = bossIntroHudCrop();
-        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      proofBossIntroHoldBanner: (on: boolean) => scene.proofBossIntroHoldBanner(on),
+      bossIntroCanvasPng1x: (): Promise<string | null> => {
+        scene.game.render();
+        return canvasCropZoomDataUrlAsync(scene, bossIntroFullCrop(), 1);
       },
       bossIntroProofWaitMs: () => BOSS_INTRO_PROOF_WAIT_MS,
       alignUnderBoss: () => {
