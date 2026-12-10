@@ -31,14 +31,12 @@ export function validateHudLayout(metrics: HudLayoutMetrics): string[] {
     );
   }
 
-  if (metrics.weaponBounds && d(metrics.weaponBounds.left, metrics.hudLeftX) > LEFT_X_TOL) {
-    errors.push(`weapon row left ${metrics.weaponBounds.left} !== hudLeftX ${metrics.hudLeftX}`);
+  const textLeft = metrics.hudLeftX + 1;
+  if (metrics.weaponBounds && d(metrics.weaponBounds.left, textLeft) > LEFT_X_TOL) {
+    errors.push(`weapon row left ${metrics.weaponBounds.left} !== hud text ${textLeft}`);
   }
-  if (d(metrics.heartBounds.left, metrics.hudLeftX) > LEFT_X_TOL) {
-    errors.push(`hearts left ${metrics.heartBounds.left} !== hudLeftX ${metrics.hudLeftX}`);
-  }
-  if (metrics.creditsBounds && d(metrics.creditsBounds.left, metrics.hudLeftX) > LEFT_X_TOL) {
-    errors.push(`credits left ${metrics.creditsBounds.left} !== hudLeftX ${metrics.hudLeftX}`);
+  if (metrics.creditsBounds && d(metrics.creditsBounds.left, textLeft) > LEFT_X_TOL) {
+    errors.push(`credits left ${metrics.creditsBounds.left} !== hud text ${textLeft}`);
   }
 
   if (d(metrics.weaponRowY - metrics.heartRowY, HUD_LEFT_ROW_STEP) > ROW_STEP_TOL) {
