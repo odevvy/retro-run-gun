@@ -83,6 +83,7 @@ import {
   PLAYER_SHEET_KEY,
   PLAYER_W,
   playerGunAnchor,
+  playerSpriteBottomPaddingPx,
 } from '../textures/playerSprites';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
@@ -671,6 +672,26 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Proof: set weapon + animation frame and refresh gun placement. */
+  proofPlayerPoseFrame(frameIndex: number): void {
+    const clamped = Phaser.Math.Clamp(frameIndex, 0, PLAYER_FRAMES.length - 1);
+    this.player.setFrame(clamped);
+    this.player.anims.stop();
+    this.placeGun();
+  }
+
+  proofPlayerGroundGapPx(): number {
+    return playerSpriteBottomPaddingPx(this.playerFrameIndex());
+  }
+
+  proofGroundSurfaceY(): number {
+    const col = Phaser.Math.Clamp(
+      Math.floor(this.player.x / 16),
+      0,
+      this.level.surfaceY.length - 1,
+    );
+    return this.level.surfaceY[col] ?? this.player.y + 12;
+  }
+
   proofGunPoseFrame(weaponId: WeaponId, frameIndex: number): void {
     if (this.carry.has(weaponId)) {
       this.equip(weaponId);
