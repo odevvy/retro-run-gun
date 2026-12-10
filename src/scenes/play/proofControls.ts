@@ -37,7 +37,8 @@ import {
   validatePlayerHairFringe,
   validateStandShootHeadStable,
   standShootProofPng8x,
-  validatePlayerShirtOutsideTorsoMask,
+  playerV15ShirtScrubPixelDiff,
+  validateShirtScrubbedOutsideTorso,
   type PlayerPoseId,
 } from '../../textures/playerSprites';
 import { buildIdleFramesStrip8x } from '../../textures/idlePlayerProof';
@@ -75,13 +76,17 @@ import {
 } from '../../boss/bossIntroProof';
 import {
   grantAk47ForMenuProof,
-  measureUpgradeMenuInk,
-  measureUpgradeMenuRowHighlightGaps,
-  validateUpgradeMenuDeagleIconInk,
   validateUpgradeMenuLayout,
   validateUpgradeMenuOwnedWeapons,
-  validateUpgradeMenuRowHighlightInk,
 } from './upgradeMenuProof';
+import {
+  measureUpgradeHeaderCanvasRows,
+  measureUpgradeSelectedRowCanvasRows,
+  upgradeMenuHeaderCrop6x,
+  upgradeMenuSelectedRowCrop6x,
+  validateUpgradeHeaderCanvasMetrics,
+  validateUpgradeRowCanvasMetrics,
+} from './upgradeMenuV15CanvasProof';
 import { drawPlayUpgradeMenu, upgradeMenuRows } from './upgradeMenu';
 
 function snapshotViewport(scene: PlayScene): Promise<HTMLImageElement | null> {
@@ -440,21 +445,128 @@ teleportTo: (x) => {
       silkscreenInset: (text: string) => silkscreenFirstOpaqueLeftInset(scene, text),
       validateUpgradeMenuLayout: () => validateUpgradeMenuLayout(scene),
       validateUpgradeMenuOwnedWeapons: () => validateUpgradeMenuOwnedWeapons(scene),
-      validatePlayerShirtOutsideTorsoMask: () => {
-        const report = validatePlayerShirtOutsideTorsoMask();
-        const errors: string[] = [];
-        for (const row of report) {
-          if (row.count > 0) {
-            errors.push(`${row.id}: ${row.count} shirt pixels outside torso (${row.leaks.slice(0, 8).join(', ')})`);
-          }
+      validateShirtScrubbedOutsideTorso: () => validateShirtScrubbedOutsideTorso(),
+      playerV15ShirtScrubPixelDiff: () => playerV15ShirtScrubPixelDiff(),
+      prepHudV15HeroIdleShot: () => {
+        if (scene.menuOpen) {
+          scene.menuOpen = false;
+          scene.menuGfx.setVisible(false);
+          scene.menuLabels.setVisible(false);
+          scene.menuLabels.removeAll(true);
+          scene.menuGfx.clear();
         }
-        return errors;
+        scene.proofClearGunPoseLock();
+        scene.syncOwnedWeapons();
+        const deagle = scene.weaponStats('deagle');
+        scene.carry.set('deagle', ammoFromEffective(deagle.magSize, deagle.reserve));
+        scene.proofGunPoseFrame('deagle', 0);
+        scene.proofTeleport(400, null);
+        scene.player.setVelocity(0, 0);
+        scene.player.anims.stop();
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(scene.player.x - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
       },
-      playerShirtOutsideTorsoReport: () => validatePlayerShirtOutsideTorsoMask(),
-      measureUpgradeMenuInk: () => measureUpgradeMenuInk(scene),
-      measureUpgradeMenuRowHighlightGaps: () => measureUpgradeMenuRowHighlightGaps(scene),
-      validateUpgradeMenuDeagleIconInk: () => validateUpgradeMenuDeagleIconInk(scene),
-      validateUpgradeMenuRowHighlightInk: () => validateUpgradeMenuRowHighlightInk(scene),
+      prepHudV15HeroShootShot: () => {
+        if (scene.menuOpen) {
+          scene.menuOpen = false;
+          scene.menuGfx.setVisible(false);
+          scene.menuLabels.setVisible(false);
+          scene.menuLabels.removeAll(true);
+          scene.menuGfx.clear();
+        }
+        scene.proofClearGunPoseLock();
+        scene.syncOwnedWeapons();
+        const deagle = scene.weaponStats('deagle');
+        scene.carry.set('deagle', ammoFromEffective(deagle.magSize, deagle.reserve));
+        const shootFrame = PLAYER_FRAMES.findIndex((f) => f.id === 'shoot');
+        scene.proofGunPoseFrame('deagle', shootFrame >= 0 ? shootFrame : 0);
+        scene.proofTeleport(400, null);
+        scene.player.setVelocity(0, 0);
+        scene.player.anims.stop();
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(scene.player.x - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      hudV15FullCanvasPng1x: (): Promise<string | null> =>
+        canvasCropZoomDataUrlAsync(scene, { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT }, 1),
+      hudV15HeroIdleCrop6x: (): Promise<string | null> => {
+        const crop = unionGameCrop(scene, [scene.player, scene.gun]);
+        if (!crop) {
+          return Promise.resolve(null);
+        }
+        const pad = 6;
+        return canvasCropZoomDataUrlAsync(
+          scene,
+          {
+            x: Math.max(0, crop.x - pad),
+            y: Math.max(0, crop.y - pad),
+            w: crop.w + pad * 2,
+            h: crop.h + pad * 2,
+          },
+          6,
+        );
+      },
+      hudV15HeroShootCrop6x: (): Promise<string | null> => {
+        const crop = unionGameCrop(scene, [scene.player, scene.gun]);
+        if (!crop) {
+          return Promise.resolve(null);
+        }
+        const pad = 6;
+        return canvasCropZoomDataUrlAsync(
+          scene,
+          {
+            x: Math.max(0, crop.x - pad),
+            y: Math.max(0, crop.y - pad),
+            w: crop.w + pad * 2,
+            h: crop.h + pad * 2,
+          },
+          6,
+        );
+      },
+      measureUpgradeHeaderCanvasRows: () => {
+        const layout = scene.lastUpgradeMenuV15Layout;
+        const lineY = layout?.deagleHeaderLineY;
+        if (lineY == null) {
+          return Promise.resolve(null);
+        }
+        return measureUpgradeHeaderCanvasRows(scene, lineY);
+      },
+      measureUpgradeSelectedRowCanvasRows: () => {
+        const layout = scene.lastUpgradeMenuV15Layout;
+        const lineY = layout?.selectedRowLineY;
+        if (lineY == null) {
+          return Promise.resolve(null);
+        }
+        return measureUpgradeSelectedRowCanvasRows(scene, lineY);
+      },
+      validateUpgradeHeaderCanvasMetrics: (m) => validateUpgradeHeaderCanvasMetrics(m),
+      validateUpgradeRowCanvasMetrics: (m) => validateUpgradeRowCanvasMetrics(m),
+      upgradeMenuHeaderCrop6x: () => {
+        const lineY = scene.lastUpgradeMenuV15Layout?.deagleHeaderLineY;
+        if (lineY == null) {
+          return Promise.resolve(null);
+        }
+        return upgradeMenuHeaderCrop6x(scene, lineY);
+      },
+      upgradeMenuSelectedRowCrop6x: () => {
+        const lineY = scene.lastUpgradeMenuV15Layout?.selectedRowLineY;
+        if (lineY == null) {
+          return Promise.resolve(null);
+        }
+        return upgradeMenuSelectedRowCrop6x(scene, lineY);
+      },
+      upgradeMenuV15LayoutDebug: () => scene.lastUpgradeMenuV15Layout,
+      upgradeMenuV15HeaderMeasureDebug: () => {
+        const lineY = scene.lastUpgradeMenuV15Layout?.deagleHeaderLineY;
+        return { lineY };
+      },
       prepUpgradeMenuOwnedAk47: () => {
         grantAk47ForMenuProof(scene);
         scene.money = 24;
@@ -773,7 +885,28 @@ teleportTo: (x) => {
         const crop = { x: 64, y: 68, w: 256, h: 64 };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
+      prepUpgradeMenuHeaderProof: () => {
+        scene.proofClearGunPoseLock();
+        scene.menuProofHideSelection = true;
+        scene.carry.delete('ak47');
+        scene.carry.delete('minigun');
+        scene.syncOwnedWeapons();
+        scene.money = 9999;
+        scene.menuCursor = 0;
+        scene.menuScrollY = 0;
+        scene.physics.pause();
+        scene.time.timeScale = 0;
+        scene.menuOpen = true;
+        scene.menuGfx.setVisible(true);
+        scene.menuLabels.setVisible(true);
+        drawPlayUpgradeMenu(scene);
+        scene.menuProofHideSelection = false;
+        const cam = scene.cameras.main;
+        cam.setScroll(0, 0);
+        cam.stopFollow();
+      },
       prepUpgradeMenuShot: (mode) => {
+        scene.proofClearGunPoseLock();
         if (scene.menuOpen) {
           scene.toggleUpgradeMenu();
         }

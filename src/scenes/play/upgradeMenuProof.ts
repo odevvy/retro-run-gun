@@ -1,7 +1,7 @@
 // @ts-nocheck
 import { emptyUpgrades, weaponName } from '../../upgrades';
 import type { PlayScene } from '../PlayScene';
-import { drawPlayUpgradeMenu, upgradeMenuRows } from './upgradeMenu';
+import { upgradeMenuRows } from './upgradeMenu';
 
 const MIN_MENU_PAD = 4;
 
@@ -67,85 +67,6 @@ export function validateUpgradeMenuOwnedWeapons(scene: PlayScene): string[] {
     errors.push('AK47 in carry but no AK47 upgrade rows');
   }
   return errors;
-}
-
-export function measureUpgradeMenuInk(scene: PlayScene): NonNullable<PlayScene['lastUpgradeMenuInkMetrics']> {
-  return (
-    scene.lastUpgradeMenuInkMetrics ?? {
-      deagleIconCenterY: 0,
-      deagleNameInkCenterY: 0,
-      deagleIconDeltaY: 0,
-      selectedRow: null,
-    }
-  );
-}
-
-/** Every upgrade row: highlight bar must hug Silkscreen ink (±0px). */
-export function validateUpgradeMenuRowHighlightInk(scene: PlayScene): string[] {
-  if (!scene.menuOpen) {
-    return ['upgrade menu must be open'];
-  }
-  const rows = upgradeMenuRows(scene);
-  const savedCursor = scene.menuCursor;
-  const savedScroll = scene.menuScrollY;
-  const errors: string[] = [];
-  for (let i = 0; i < rows.length; i += 1) {
-    scene.menuCursor = i;
-    drawPlayUpgradeMenu(scene);
-    const sel = scene.lastUpgradeMenuInkMetrics?.selectedRow;
-    if (!sel) {
-      errors.push(`row ${i}: missing selected-row ink metrics`);
-      continue;
-    }
-    if (sel.gapTop !== 0 || sel.gapBottom !== 0) {
-      errors.push(
-        `${sel.label}: highlight gapTop=${sel.gapTop} gapBottom=${sel.gapBottom}`,
-      );
-    }
-  }
-  scene.menuCursor = savedCursor;
-  scene.menuScrollY = savedScroll;
-  drawPlayUpgradeMenu(scene);
-  return errors;
-}
-
-export function measureUpgradeMenuRowHighlightGaps(
-  scene: PlayScene,
-): { label: string; gapTop: number; gapBottom: number }[] {
-  if (!scene.menuOpen) {
-    return [];
-  }
-  const rows = upgradeMenuRows(scene);
-  const savedCursor = scene.menuCursor;
-  const savedScroll = scene.menuScrollY;
-  const out: { label: string; gapTop: number; gapBottom: number }[] = [];
-  for (let i = 0; i < rows.length; i += 1) {
-    scene.menuCursor = i;
-    drawPlayUpgradeMenu(scene);
-    const sel = scene.lastUpgradeMenuInkMetrics?.selectedRow;
-    out.push({
-      label: sel?.label ?? `row${i}`,
-      gapTop: sel?.gapTop ?? -1,
-      gapBottom: sel?.gapBottom ?? -1,
-    });
-  }
-  scene.menuCursor = savedCursor;
-  scene.menuScrollY = savedScroll;
-  drawPlayUpgradeMenu(scene);
-  return out;
-}
-
-export function validateUpgradeMenuDeagleIconInk(scene: PlayScene): string[] {
-  const m = scene.lastUpgradeMenuInkMetrics;
-  if (!m) {
-    return ['upgrade menu ink metrics missing'];
-  }
-  if (Math.abs(m.deagleIconDeltaY) > 0.01) {
-    return [
-      `DEAGLE icon centerY ${m.deagleIconCenterY} vs name ink centerY ${m.deagleNameInkCenterY} (delta ${m.deagleIconDeltaY})`,
-    ];
-  }
-  return [];
 }
 
 export function grantAk47ForMenuProof(scene: PlayScene): void {
