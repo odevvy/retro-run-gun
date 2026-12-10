@@ -19,6 +19,7 @@ import {
   validateGunGripOnCanvas,
 } from '../../textures/gunPoseProofSheet';
 import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
+import { validateTwoEyesOnAllPlayerFrames } from '../../textures/playerSprites';
 import { PLAYER_FRAMES } from '../../textures/playerSprites';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
@@ -342,6 +343,7 @@ teleportTo: (x) => {
         return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
       playerContactSheetPng8x: (): string | null => buildPlayerContactSheet8x(scene),
+      validatePlayerTwoEyes: () => validateTwoEyesOnAllPlayerFrames(),
       playerFaceZoomPng4x: (): Promise<string | null> => {
         const crop = spriteGameCrop(scene, scene.player);
         const face = {

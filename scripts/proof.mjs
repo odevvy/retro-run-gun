@@ -523,15 +523,19 @@ async function main() {
     await page.evaluate(() => window.__proof.prepPlayerSilhouetteShot());
     await page.waitForTimeout(200);
     await textureHookZoomShot(page, 'playerFaceZoomPng4x', '45-player-face-l1-4x.png');
+    const eyeErrors = await page.evaluate(() => window.__proof.validatePlayerTwoEyes());
+    if (eyeErrors.length > 0) {
+      throw new Error(`player two eyes:\n${eyeErrors.join('\n')}`);
+    }
     await copyFile(
       `${dir}/45-player-face-l1-4x.png`,
-      '/opt/cursor/artifacts/eyes-back-face-l1-4x.png',
+      '/opt/cursor/artifacts/two-eyes-face-4x.png',
     );
     await copyFile(
       `${dir}/44-player-sheet-contact-8x.png`,
-      '/opt/cursor/artifacts/eyes-back-player-contact-8x.png',
+      '/opt/cursor/artifacts/two-eyes-player-contact-8x.png',
     );
-    console.log('eyes-back proof artifacts ok');
+    console.log('two-eyes player proof ok');
 
     const rightRunSamples = await samplePlayerViewportXWhileRunning(page, 'ArrowRight');
     assertViewportXNoOscillation(rightRunSamples, 'flat run right');
