@@ -26,6 +26,7 @@ import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
 import {
   PLAYER_FRAMES,
   validateIdleFrameArt,
+  validateIdleBlinkEyeArt,
   idleBreathProofPng8x,
   validatePlayerFeetSealOnAllFrames,
   validateTwoEyesOnAllPlayerFrames,
@@ -39,6 +40,12 @@ import {
   type PlayerPoseId,
 } from '../../textures/playerSprites';
 import { buildIdleFramesStrip8x } from '../../textures/idlePlayerProof';
+import {
+  assertIdleBlinkEyeColors,
+  idleBlinkCompareStripLive8x,
+  idleBlinkCycleLive8x,
+  idleBlinkEyeColorsLive,
+} from '../../textures/idleBlinkLiveProof';
 import {
   AIRBORNE_PLAYER_POSES,
   GROUNDED_BOOT_POSES,
@@ -530,8 +537,14 @@ teleportTo: (x) => {
       bootGrassCanvasGroundedPoses: () => [...GROUNDED_BOOT_POSES],
       bootGrassCanvasAirbornePoses: () => [...AIRBORNE_PLAYER_POSES],
       validateIdleFrameArt: () => validateIdleFrameArt(),
+      validateIdleBlinkEyeArt: () => validateIdleBlinkEyeArt(),
       idleFramesStripPng8x: (): string | null => buildIdleFramesStrip8x(scene),
       idleBreathProofPng8x: (): string | null => idleBreathProofPng8x(),
+      idleBlinkV12CompareStripLive8x: () => idleBlinkCompareStripLive8x(scene),
+      idleBlinkV12CycleLive8x: (ms: number) => idleBlinkCycleLive8x(scene, ms),
+      idleBlinkV12EyeColorsLive: () => idleBlinkEyeColorsLive(scene),
+      assertIdleBlinkEyeColors: (report: Awaited<ReturnType<typeof idleBlinkEyeColorsLive>>) =>
+        assertIdleBlinkEyeColors(report),
       validateHudHeartMirror: () => {
         return heartMaskMirrorOk(hudHeartMaskRows()) ? [] : ['HUD heart mask is not horizontally symmetric'];
       },
