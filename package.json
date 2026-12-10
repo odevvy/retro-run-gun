@@ -15,6 +15,7 @@
     "capture-hud-v10-title": "node scripts/capture-hud-v10-title.mjs",
     "capture-hud-v11-title": "node scripts/capture-hud-v11-title.mjs",
     "capture-hud-v12-idle": "node scripts/capture-hud-v12-idle.mjs",
+    "capture-hud-v13-chest": "node scripts/capture-hud-v13-chest.mjs",
     "player-feel-video": "node scripts/player-feel-video.mjs",
     "enemy-feel-video": "node scripts/enemy-feel-video.mjs",
     "bench": "node scripts/bench-runtime.mjs"

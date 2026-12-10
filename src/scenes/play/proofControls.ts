@@ -40,6 +40,8 @@ import {
   type PlayerPoseId,
 } from '../../textures/playerSprites';
 import { buildIdleFramesStrip8x } from '../../textures/idlePlayerProof';
+import { chestBesideHeroLive8x, chestTextureInkSummary } from '../../textures/chestLiveProof';
+import { validateAllWeaponChestArt } from '../../textures/weaponChestTextures';
 import {
   assertIdleBlinkEyeColors,
   idleBlinkCompareStripLive8x,
@@ -330,6 +332,12 @@ teleportTo: (x) => {
       resumeCameraFollow: () => {
         scene.cameras.main.startFollow(scene.player, true, CAMERA_LERP_X, 0);
       },
+      validateWeaponChestSymmetry: () => validateAllWeaponChestArt(),
+      chestV13BesideHeroLive8x: () => chestBesideHeroLive8x(scene),
+      chestV13Ink: () => ({
+        ak: chestTextureInkSummary('pick-ak', scene),
+        mini: chestTextureInkSummary('pick-mini', scene),
+      }),
       chestZoomPng8x: (): string | null => {
         const pickup = scene.pickups.find(
           (p) => p.active && p.getData('kind') === 'ak47',
