@@ -15,7 +15,7 @@ import {
 import { textureZoomDataUrl } from '../../proofTextureZoom';
 import { buildEnemyContactSheets8x } from '../../textures/enemyProofSheet';
 import {
-  buildGunPoseContactSheet8x,
+  buildGunPoseContactSheet8xAsync,
   validateGunGripOnCanvas,
 } from '../../textures/gunPoseProofSheet';
 import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
@@ -509,7 +509,7 @@ teleportTo: (x) => {
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
       validateGunGripAnchors: () => validateGunGripOnCanvas(scene),
-      gunPoseContactSheetPng8x: () => {
+      gunPoseContactSheetPng8x: async () => {
         for (const id of ['ak47', 'minigun'] as const) {
           if (!scene.carry.has(id)) {
             const stats = scene.weaponStats(id);
@@ -517,7 +517,7 @@ teleportTo: (x) => {
           }
         }
         scene.syncOwnedWeapons();
-        return buildGunPoseContactSheet8x(scene);
+        return buildGunPoseContactSheet8xAsync(scene);
       },
       prepAimUpWeaponShot: (id) => {
         if (!scene.carry.has(id)) {
@@ -537,11 +537,20 @@ teleportTo: (x) => {
         cam.stopFollow();
       },
       aimUpWeaponZoomPng8x: (): Promise<string | null> => {
-        const crop = unionGameCrop(scene, [scene.player, scene.gun]);
-        if (!crop) {
+        const base = unionGameCrop(scene, [scene.player, scene.gun]);
+        if (!base) {
           return Promise.resolve(null);
         }
+        const pad = 4;
+        const crop = {
+          x: Math.max(0, base.x - pad),
+          y: Math.max(0, base.y - pad),
+          w: base.w + pad * 2,
+          h: base.h + pad * 2,
+        };
+        scene.game.render();
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
+      clearGunPoseLock: () => scene.proofClearGunPoseLock(),
   });
 }

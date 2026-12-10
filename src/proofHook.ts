@@ -138,9 +138,10 @@ export type ProofControls = {
   validateUpgradeMenuOwnedWeapons(): readonly string[];
   prepUpgradeMenuOwnedAk47(): void;
   validateGunGripAnchors(): readonly string[];
-  gunPoseContactSheetPng8x(): string | null;
+  gunPoseContactSheetPng8x(): Promise<string | null>;
   prepAimUpWeaponShot(id: 'deagle' | 'ak47' | 'minigun'): void;
   aimUpWeaponZoomPng8x(): Promise<string | null>;
+  clearGunPoseLock(): void;
   startBenchFrameSample(): void;
   stopBenchFrameSample(): {
     frames: number;

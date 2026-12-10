@@ -58,7 +58,7 @@ export const PLAYER_FRAMES: PlayerFrameSpec[] = [
   { id: 'jumpMid', gunX: 11, gunY: 11 },
   { id: 'jumpFall', gunX: 11, gunY: 11 },
   { id: 'shoot', gunX: 11, gunY: 10 },
-  { id: 'aimUp', gunX: 12, gunY: 7 },
+  { id: 'aimUp', gunX: 11, gunY: 5 },
 ];
 
 type LegPose = {
@@ -107,8 +107,8 @@ function drawArm(
 ): void {
   ctx.fillStyle = `#${SKIN.toString(16)}`;
   if (mode === 'aimUp') {
-    ctx.fillRect(2, 4, 3, 6);
-    ctx.fillRect(11, 2, 3, 8);
+    ctx.fillRect(1, 11, 2, 4);
+    ctx.fillRect(10, 3, 4, 7);
     return;
   }
   if (mode === 'shoot') {
@@ -252,7 +252,7 @@ function handGripRect(arm: LegPose['arm']): { x: number; y: number; w: number; h
     case 'shoot':
       return { x: 9, y: 9, w: 6, h: 5 };
     case 'aimUp':
-      return { x: 10, y: 3, w: 5, h: 7 };
+      return { x: 10, y: 3, w: 5, h: 8 };
     case 'swingFwd':
       return { x: 11, y: 10, w: 5, h: 5 };
     case 'swingBack':

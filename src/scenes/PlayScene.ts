@@ -243,6 +243,8 @@ export class PlayScene extends Phaser.Scene {
   private endPanelTexts: Phaser.GameObjects.BitmapText[] = [];
   /** Proof-only: spawnBullet treats W/Up as held without keyboard. */
   private proofAimUp = false;
+  /** Keeps aim-up gun pose during proof screenshots and contact sheets. */
+  private proofGunAimUpLocked = false;
   private money = 0;
   private upgrades = new Map<WeaponId, UpgradeLevels>();
   private menuOpen = false;
@@ -675,9 +677,18 @@ export class PlayScene extends Phaser.Scene {
     }
     const clamped = Phaser.Math.Clamp(frameIndex, 0, PLAYER_FRAMES.length - 1);
     this.player.setFrame(clamped);
-    this.proofAimUp = PLAYER_FRAMES[clamped]?.id === 'aimUp';
+    const aimUpPose = PLAYER_FRAMES[clamped]?.id === 'aimUp';
+    this.proofGunAimUpLocked = aimUpPose;
+    this.proofAimUp = aimUpPose;
     this.placeGun();
     this.proofAimUp = false;
+    if (!aimUpPose) {
+      this.proofGunAimUpLocked = false;
+    }
+  }
+
+  proofClearGunPoseLock(): void {
+    this.proofGunAimUpLocked = false;
   }
 
   private standingOnOneWay(): import('../levels/types').Rect | null {
@@ -1335,7 +1346,12 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private aimHeld(): boolean {
-    return this.proofAimUp || this.cursors.up.isDown || this.keyW.isDown;
+    return (
+      this.proofAimUp ||
+      this.proofGunAimUpLocked ||
+      this.cursors.up.isDown ||
+      this.keyW.isDown
+    );
   }
 
   private playPlayerAnim(key: string): void {
