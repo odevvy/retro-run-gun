@@ -42,12 +42,17 @@ async function main() {
   await mkdir(outDir, { recursive: true });
   await mkdir(artifacts, { recursive: true });
 
-  const preview = spawn(
-    'npm',
-    ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
-    { stdio: 'ignore', detached: true },
-  );
-  await waitForServer(preview);
+  const reuseBase = process.env.PROOF_BASE_URL;
+  let preview;
+  const pageBase = reuseBase && reuseBase.length > 0 ? reuseBase : base;
+  if (!reuseBase) {
+    preview = spawn(
+      'npm',
+      ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+      { stdio: 'ignore', detached: true },
+    );
+    await waitForServer(preview);
+  }
 
   const browser = await launchBrowser();
   const context = await browser.newContext({
@@ -57,7 +62,7 @@ async function main() {
   const page = await context.newPage();
 
   try {
-    await page.goto(`${base}/?proof=1&proofTitle=1`, { waitUntil: 'networkidle' });
+    await page.goto(`${pageBase}/?proof=1&proofTitle=1`, { waitUntil: 'networkidle' });
     await page.waitForFunction(
       () => window.__proofTitle && window.__proofTitle.active() === true,
       { timeout: 12000 },
@@ -67,17 +72,21 @@ async function main() {
     const video = page.video();
     await context.close();
     await browser.close();
-    try {
-      process.kill(-preview.pid, 'SIGTERM');
-    } catch {
-      preview.kill('SIGTERM');
+    if (preview) {
+      try {
+        process.kill(-preview.pid, 'SIGTERM');
+      } catch {
+        preview.kill('SIGTERM');
+      }
     }
     if (video) {
       const raw = await video.path();
-      const dest = join(outDir, 'title-rich-anim.webm');
+      const dest = join(outDir, 'title-polish-anim.webm');
       await rename(raw, dest);
-      const artifactPath = join(artifacts, 'title-rich-anim.webm');
+      const artifactPath = join(artifacts, 'title-polish-anim.webm');
       await copyFile(dest, artifactPath);
+      const legacyPath = join(artifacts, 'title-rich-anim.webm');
+      await copyFile(dest, legacyPath);
       console.log(dest);
       console.log(artifactPath);
     }

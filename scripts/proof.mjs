@@ -21,9 +21,12 @@ function logPipe(stream, prefix) {
   });
 }
 
-function run(command, args) {
+function run(command, args, opts = {}) {
   return new Promise((resolve, reject) => {
-    const child = spawn(command, args, { stdio: 'inherit' });
+    const child = spawn(command, args, {
+      stdio: 'inherit',
+      env: { ...process.env, ...opts.env },
+    });
     child.on('error', reject);
     child.on('exit', (code) => {
       if (code === 0) {
@@ -1239,6 +1242,7 @@ async function main() {
       throw new Error(pageErrors.join('\n'));
     }
 
+    await mkdir('/opt/cursor/artifacts', { recursive: true });
     const titleBrowser = await launchBrowser();
     try {
       const pageTitle = await titleBrowser.newPage({ viewport: { width: 1152, height: 648 } });
@@ -1256,6 +1260,34 @@ async function main() {
         await shot(pageTitle, `79-title-ground-${seconds}s.png`);
       }
       await pageTitle.evaluate(() => window.__proofTitle.advanceScroll(0));
+      await pageTitle.waitForTimeout(2800);
+      const treesA = await pageTitle.evaluate(() => window.__proofTitle.treesOnScreen());
+      const soldiersA = await pageTitle.evaluate(() => window.__proofTitle.soldiersOnScreen());
+      const heroFrameA = await pageTitle.evaluate(() => window.__proofTitle.heroRunFrame());
+      if (treesA > 3) {
+        throw new Error(`title tree density high: ${treesA} trunks on screen (max 3)`);
+      }
+      if (soldiersA > 2) {
+        throw new Error(`title soldier count ${soldiersA} (max 2)`);
+      }
+      await shot(pageTitle, '99-title-polish-a.png');
+      await copyFile(`${dir}/99-title-polish-a.png`, '/opt/cursor/artifacts/title-polish-a.png');
+      await pageTitle.waitForTimeout(3200);
+      const heroFrameB = await pageTitle.evaluate(() => window.__proofTitle.heroRunFrame());
+      if (heroFrameA === heroFrameB) {
+        throw new Error(
+          `title hero run frame unchanged (${heroFrameA}) after 3.2s — expected run anim`,
+        );
+      }
+      const soldiersB = await pageTitle.evaluate(() => window.__proofTitle.soldiersOnScreen());
+      if (soldiersB > 2) {
+        throw new Error(`title soldier count ${soldiersB} after wait (max 2)`);
+      }
+      await shot(pageTitle, '99-title-polish-b.png');
+      await copyFile(`${dir}/99-title-polish-b.png`, '/opt/cursor/artifacts/title-polish-b.png');
+      console.log(
+        `title polish ok (trees≤3, soldiers≤2, hero frames ${heroFrameA}→${heroFrameB})`,
+      );
       await pageTitle.evaluate(() => window.__proofTitle?.snapRunnerForProof?.());
       await pageTitle.waitForTimeout(80);
       await shot(pageTitle, '00-title-screen.png');
@@ -1271,6 +1303,8 @@ async function main() {
     } finally {
       await titleBrowser.close();
     }
+
+    await run('node', ['scripts/title-feel-video.mjs'], { env: { PROOF_BASE_URL: base } });
 
     const artifacts = '/opt/cursor/artifacts';
     await mkdir(artifacts, { recursive: true });
