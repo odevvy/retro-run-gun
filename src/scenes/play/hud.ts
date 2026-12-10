@@ -39,7 +39,8 @@ const HUD_ROW_STEP = SILKSCREEN_SIZE;
 const HUD_ROW_GAP = 2;
 /** Vertical distance between left HUD text rows (hearts / weapon / credits). */
 export const HUD_LEFT_ROW_STEP = HUD_ROW_STEP + HUD_ROW_GAP;
-export const HUD_LEFT_X = 5;
+/** Left edge for hearts + HUD text (Silkscreen “A” has no left bearing at x). */
+export const HUD_LEFT_X = 4;
 
 export type HudBounds = {
   left: number;
