@@ -108,6 +108,10 @@ export type ProofControls = {
   bannerZoomPng4x(): Promise<string | null>;
   prepUpgradeMenuShot(mode: 'deagle_only' | 'all_weapons' | 'all_lower'): void;
   upgradeMenuZoomPng4x(): Promise<string | null>;
+  validateGunGripAnchors(): readonly string[];
+  gunPoseContactSheetPng8x(): string | null;
+  prepAimUpWeaponShot(id: 'deagle' | 'ak47' | 'minigun'): void;
+  aimUpWeaponZoomPng8x(): Promise<string | null>;
   startBenchFrameSample(): void;
   stopBenchFrameSample(): {
     frames: number;

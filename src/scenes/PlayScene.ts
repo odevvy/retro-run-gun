@@ -70,7 +70,12 @@ import {
   updateGuardAnim,
   updateSoldierAnim,
 } from '../textures/enemySprites';
-import { PLAYER_SHEET_KEY, playerGunAnchor } from '../textures/playerSprites';
+import {
+  GUN_ANCHOR_BASE,
+  PLAYER_FRAMES,
+  PLAYER_SHEET_KEY,
+  playerGunAnchor,
+} from '../textures/playerSprites';
 import { HOMING_TEXTURE, type HomingLootKind } from '../pickups/homingLoot';
 import {
   ammoFromEffective,
@@ -632,6 +637,18 @@ export class PlayScene extends Phaser.Scene {
 
   proofPlayerFeetY(): number {
     return this.playerFeetY();
+  }
+
+  /** Proof: set weapon + animation frame and refresh gun placement. */
+  proofGunPoseFrame(weaponId: WeaponId, frameIndex: number): void {
+    if (this.carry.has(weaponId)) {
+      this.equip(weaponId);
+    }
+    const clamped = Phaser.Math.Clamp(frameIndex, 0, PLAYER_FRAMES.length - 1);
+    this.player.setFrame(clamped);
+    this.proofAimUp = PLAYER_FRAMES[clamped]?.id === 'aimUp';
+    this.placeGun();
+    this.proofAimUp = false;
   }
 
   private standingOnOneWay(): import('../levels/types').Rect | null {
@@ -1430,8 +1447,8 @@ export class PlayScene extends Phaser.Scene {
     }
     const frameIndex = this.player.anims.currentFrame?.index ?? 0;
     const anchor = playerGunAnchor(frameIndex);
-    const poseDx = anchor.gunX - 9;
-    const poseDy = anchor.gunY - 2;
+    const poseDx = anchor.gunX - GUN_ANCHOR_BASE.gunX;
+    const poseDy = anchor.gunY - GUN_ANCHOR_BASE.gunY;
     if (this.aimHeld()) {
       this.gun.setAngle(-90);
       this.gun.setFlipX(false);
