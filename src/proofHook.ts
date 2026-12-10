@@ -106,6 +106,8 @@ export type ProofControls = {
   playerFeetY(): number;
   bannerPaddingMetrics(): { padTop: number; padBottom: number } | null;
   bannerZoomPng4x(): Promise<string | null>;
+  prepUpgradeMenuShot(mode: 'deagle_only' | 'all_weapons' | 'all_lower'): void;
+  upgradeMenuZoomPng4x(): Promise<string | null>;
   startBenchFrameSample(): void;
   stopBenchFrameSample(): {
     frames: number;

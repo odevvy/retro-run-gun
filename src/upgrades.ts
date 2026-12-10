@@ -17,6 +17,13 @@ export const UPGRADE_LABEL: Record<UpgradeKind, string> = {
   reload: 'RELOAD',
 };
 
+export const UPGRADE_DESC: Record<UpgradeKind, string> = {
+  damage: 'More damage per bullet',
+  fireRate: 'Shoots faster',
+  mag: 'Bigger magazine',
+  reload: 'Reloads faster',
+};
+
 /** Levels bought per gun. All start at 0. */
 export type UpgradeLevels = Record<UpgradeKind, number>;
 

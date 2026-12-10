@@ -745,6 +745,18 @@ async function main() {
     });
     await page.waitForTimeout(80);
 
+    await page.evaluate(() => window.__proof.prepUpgradeMenuShot('deagle_only'));
+    await page.waitForTimeout(120);
+    await textureHookZoomShot(page, 'upgradeMenuZoomPng4x', '86-upgrade-menu-deagle-4x.png');
+    await page.evaluate(() => window.__proof.prepUpgradeMenuShot('all_weapons'));
+    await page.waitForTimeout(120);
+    await textureHookZoomShot(page, 'upgradeMenuZoomPng4x', '87-upgrade-menu-all-4x.png');
+    await page.evaluate(() => window.__proof.prepUpgradeMenuShot('all_lower'));
+    await page.waitForTimeout(120);
+    await textureHookZoomShot(page, 'upgradeMenuZoomPng4x', '88-upgrade-menu-lower-4x.png');
+    await page.evaluate(() => window.__proof.toggleMenu());
+    await page.waitForTimeout(80);
+
     // AK47 sits on the ground past the first pit. Walk into it, then hold fire.
     await page.evaluate(() => {
       window.__proof.teleportTo(1024);

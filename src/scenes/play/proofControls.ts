@@ -18,6 +18,7 @@ import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
+import { drawPlayUpgradeMenu } from './upgradeMenu';
 
 export type PlayProofCallbacks = {
   prepEnemyMarkerFromProof: (markerX: number) => void;
@@ -412,6 +413,36 @@ teleportTo: (x) => {
       bannerPaddingMetrics: () => scene.lastBannerPadding,
       bannerZoomPng4x: (): Promise<string | null> => {
         const crop = { x: 64, y: 68, w: 256, h: 64 };
+        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
+      prepUpgradeMenuShot: (mode) => {
+        if (scene.menuOpen) {
+          scene.toggleUpgradeMenu();
+        }
+        scene.carry.delete('ak47');
+        scene.carry.delete('minigun');
+        if (mode !== 'deagle_only') {
+          const ak = scene.weaponStats('ak47');
+          scene.carry.set('ak47', ammoFromEffective(ak.magSize, ak.reserve));
+          const mg = scene.weaponStats('minigun');
+          scene.carry.set('minigun', ammoFromEffective(mg.magSize, mg.reserve));
+        }
+        scene.syncOwnedWeapons();
+        scene.money = 9999;
+        scene.menuCursor = mode === 'all_lower' ? 9 : 0;
+        scene.menuScrollY = 0;
+        scene.physics.pause();
+        scene.time.timeScale = 0;
+        scene.menuOpen = true;
+        scene.menuGfx.setVisible(true);
+        scene.menuLabels.setVisible(true);
+        drawPlayUpgradeMenu(scene);
+        const cam = scene.cameras.main;
+        cam.setScroll(0, 0);
+        cam.stopFollow();
+      },
+      upgradeMenuZoomPng4x: (): Promise<string | null> => {
+        const crop = { x: 8, y: 22, w: 368, h: 182 };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
       },
   });
