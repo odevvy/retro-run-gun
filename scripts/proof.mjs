@@ -757,6 +757,22 @@ async function main() {
     await page.evaluate(() => window.__proof.toggleMenu());
     await page.waitForTimeout(80);
 
+    const gripErrors = await page.evaluate(() => window.__proof.validateGunGripAnchors());
+    if (gripErrors.length > 0) {
+      throw new Error(`Gun grip anchors:\n${gripErrors.join('\n')}`);
+    }
+    const gunPoseSheet = await page.evaluate(() => window.__proof.gunPoseContactSheetPng8x());
+    if (!gunPoseSheet) {
+      throw new Error('gun pose contact sheet missing');
+    }
+    await writeDataUrlPng(gunPoseSheet, '89-gun-poses-contact-8x.png');
+    for (const id of ['deagle', 'ak47', 'minigun']) {
+      await page.evaluate((weaponId) => window.__proof.prepAimUpWeaponShot(weaponId), id);
+      await page.waitForTimeout(120);
+      await textureHookZoomShot(page, 'aimUpWeaponZoomPng8x', `90-aim-up-${id}-8x.png`);
+    }
+    console.log('gun grip anchors ok');
+
     // AK47 sits on the ground past the first pit. Walk into it, then hold fire.
     await page.evaluate(() => {
       window.__proof.teleportTo(1024);

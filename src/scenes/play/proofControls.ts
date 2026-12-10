@@ -14,7 +14,9 @@ import {
 } from '../../proofCanvasZoom';
 import { textureZoomDataUrl } from '../../proofTextureZoom';
 import { buildEnemyContactSheets8x } from '../../textures/enemyProofSheet';
+import { buildGunPoseContactSheet8x, validatePlayerGunAnchors } from '../../textures/gunPoseProofSheet';
 import { buildPlayerContactSheet8x } from '../../textures/playerProofSheet';
+import { PLAYER_FRAMES } from '../../textures/playerSprites';
 import { attachProofHook } from '../../proofHook';
 import { INVULN_MS } from '../../constants';
 import type { PlayScene } from '../PlayScene';
@@ -444,6 +446,41 @@ teleportTo: (x) => {
       upgradeMenuZoomPng4x: (): Promise<string | null> => {
         const crop = { x: 8, y: 22, w: 368, h: 182 };
         return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
+      validateGunGripAnchors: () => validatePlayerGunAnchors(),
+      gunPoseContactSheetPng8x: () => {
+        for (const id of ['ak47', 'minigun'] as const) {
+          if (!scene.carry.has(id)) {
+            const stats = scene.weaponStats(id);
+            scene.carry.set(id, ammoFromEffective(stats.magSize, stats.reserve));
+          }
+        }
+        scene.syncOwnedWeapons();
+        return buildGunPoseContactSheet8x(scene);
+      },
+      prepAimUpWeaponShot: (id) => {
+        if (!scene.carry.has(id)) {
+          const stats = scene.weaponStats(id);
+          scene.carry.set(id, ammoFromEffective(stats.magSize, stats.reserve));
+          scene.syncOwnedWeapons();
+        }
+        scene.equip(id);
+        const aimFrame = PLAYER_FRAMES.findIndex((f) => f.id === 'aimUp');
+        scene.proofGunPoseFrame(id, aimFrame);
+        scene.proofTeleport(640, null);
+        const cam = scene.cameras.main;
+        cam.setScroll(
+          Phaser.Math.Clamp(640 - GAME_WIDTH / 2, 0, Math.max(0, scene.level.width - GAME_WIDTH)),
+          0,
+        );
+        cam.stopFollow();
+      },
+      aimUpWeaponZoomPng8x: (): Promise<string | null> => {
+        const crop = unionGameCrop(scene, [scene.player, scene.gun]);
+        if (!crop) {
+          return Promise.resolve(null);
+        }
+        return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
   });
 }

@@ -45,20 +45,22 @@ export type PlayerFrameSpec = {
   gunY: number;
 };
 
+export const GUN_ANCHOR_BASE = { gunX: 11, gunY: 11 };
+
 export const PLAYER_FRAMES: PlayerFrameSpec[] = [
-  { id: 'idle0', gunX: 9, gunY: 2 },
-  { id: 'idle1', gunX: 9, gunY: 2 },
-  { id: 'run0', gunX: 9, gunY: 2 },
-  { id: 'run1', gunX: 8, gunY: 2 },
-  { id: 'run2', gunX: 9, gunY: 1 },
-  { id: 'run3', gunX: 8, gunY: 2 },
-  { id: 'run4', gunX: 9, gunY: 2 },
-  { id: 'run5', gunX: 8, gunY: 1 },
-  { id: 'jumpUp', gunX: 8, gunY: 0 },
-  { id: 'jumpMid', gunX: 8, gunY: 1 },
-  { id: 'jumpFall', gunX: 9, gunY: 2 },
-  { id: 'shoot', gunX: 10, gunY: 1 },
-  { id: 'aimUp', gunX: 3, gunY: -10 },
+  { id: 'idle0', gunX: 11, gunY: 11 },
+  { id: 'idle1', gunX: 11, gunY: 11 },
+  { id: 'run0', gunX: 11, gunY: 11 },
+  { id: 'run1', gunX: 12, gunY: 11 },
+  { id: 'run2', gunX: 12, gunY: 10 },
+  { id: 'run3', gunX: 11, gunY: 11 },
+  { id: 'run4', gunX: 12, gunY: 11 },
+  { id: 'run5', gunX: 12, gunY: 10 },
+  { id: 'jumpUp', gunX: 12, gunY: 10 },
+  { id: 'jumpMid', gunX: 11, gunY: 11 },
+  { id: 'jumpFall', gunX: 11, gunY: 11 },
+  { id: 'shoot', gunX: 11, gunY: 10 },
+  { id: 'aimUp', gunX: 12, gunY: 5 },
 ];
 
 type LegPose = {
@@ -197,9 +199,49 @@ function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void 
 export function playerGunAnchor(frameIndex: number): { gunX: number; gunY: number } {
   const spec = PLAYER_FRAMES[frameIndex];
   if (!spec) {
-    return { gunX: 9, gunY: 2 };
+    return { ...GUN_ANCHOR_BASE };
   }
   return { gunX: spec.gunX, gunY: spec.gunY };
+}
+
+function handGripRect(arm: LegPose['arm']): { x: number; y: number; w: number; h: number } {
+  switch (arm) {
+    case 'shoot':
+      return { x: 9, y: 9, w: 6, h: 5 };
+    case 'aimUp':
+      return { x: 10, y: 3, w: 5, h: 7 };
+    case 'swingFwd':
+      return { x: 11, y: 10, w: 5, h: 5 };
+    case 'swingBack':
+      return { x: 11, y: 11, w: 4, h: 5 };
+    default:
+      return { x: 9, y: 10, w: 6, h: 5 };
+  }
+}
+
+/** Proof: each frame grip sits on the drawn hand region (facing right). */
+export function validatePlayerGunAnchors(): string[] {
+  const pad = 2;
+  const errors: string[] = [];
+  for (let i = 0; i < PLAYER_FRAMES.length; i += 1) {
+    const spec = PLAYER_FRAMES[i];
+    if (!spec) {
+      continue;
+    }
+    const grip = playerGunAnchor(i);
+    const hand = handGripRect(poseLegs(spec.id as PlayerPoseId).arm);
+    const ok =
+      grip.gunX >= hand.x - pad &&
+      grip.gunX <= hand.x + hand.w + pad &&
+      grip.gunY >= hand.y - pad &&
+      grip.gunY <= hand.y + hand.h + pad;
+    if (!ok) {
+      errors.push(
+        `${spec.id}: grip (${grip.gunX},${grip.gunY}) outside hand ${hand.x},${hand.y} ${hand.w}x${hand.h}`,
+      );
+    }
+  }
+  return errors;
 }
 
 let playerSpritesReady = false;
