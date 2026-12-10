@@ -47,7 +47,7 @@ export const GUN_ANCHOR_BASE = { gunX: 11, gunY: 11 };
 
 export const PLAYER_FRAMES: PlayerFrameSpec[] = [
   { id: 'idle0', gunX: 11, gunY: 11 },
-  { id: 'idle1', gunX: 11, gunY: 11 },
+  { id: 'idle1', gunX: 11, gunY: 12 },
   { id: 'run0', gunX: 11, gunY: 11 },
   { id: 'run1', gunX: 12, gunY: 11 },
   { id: 'run2', gunX: 12, gunY: 10 },
@@ -67,19 +67,21 @@ type LegPose = {
   arm: 'down' | 'swingFwd' | 'swingBack' | 'shoot' | 'aimUp';
 };
 
-function drawHead(ctx: CanvasRenderingContext2D, bob = 0): void {
-  const y = bob;
+/** Row-0 headroom; hair crown starts at y=1 so breathing never clips the top. */
+function drawHead(ctx: CanvasRenderingContext2D, torsoBob = 0): void {
   ctx.fillStyle = `#${HAIR.toString(16)}`;
-  ctx.fillRect(4, y, 8, 2);
-  ctx.fillRect(3, y + 1, 10, 1);
+  ctx.fillRect(5, 1, 6, 1);
+  ctx.fillRect(4, 2, 8, 2);
+  ctx.fillRect(3, 3, 10, 1);
   ctx.fillStyle = `#${HAIR_L.toString(16)}`;
-  ctx.fillRect(5, y, 2, 1);
+  ctx.fillRect(5, 2, 2, 1);
+  const faceTop = 4 + torsoBob;
   ctx.fillStyle = `#${SKIN.toString(16)}`;
-  ctx.fillRect(3, y + 2, 10, 6);
+  ctx.fillRect(3, faceTop, 10, 6);
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
-  ctx.fillRect(3, y + 6, 2, 2);
-  ctx.fillRect(10, y + 5, 1, 2);
-  const pupilY = y + 3;
+  ctx.fillRect(3, faceTop + 4, 2, 2);
+  ctx.fillRect(10, faceTop + 3, 1, 2);
+  const pupilY = faceTop + 1;
   ctx.fillStyle = `#${EYE.toString(16)}`;
   ctx.fillRect(5, pupilY, 1, 1);
   ctx.fillRect(9, pupilY, 1, 1);
@@ -214,6 +216,10 @@ function sealFeetToCanvasBottom(ctx: CanvasRenderingContext2D): void {
   ctx.putImageData(img, 0, 0);
 }
 
+export function idleTorsoBob(id: PlayerPoseId): number {
+  return id === 'idle1' ? 1 : 0;
+}
+
 function runBodyBob(id: PlayerPoseId): number {
   switch (id) {
     case 'run1':
@@ -229,11 +235,18 @@ function runBodyBob(id: PlayerPoseId): number {
 
 function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void {
   ctx.clearRect(0, 0, PLAYER_W, PLAYER_H);
-  const bob = id === 'idle1' ? 1 : id.startsWith('run') ? runBodyBob(id) : 0;
+  const headBob = headBobForPose(id);
   const legs = poseLegs(id);
-  drawHead(ctx, bob);
-  drawTorso(ctx, bob);
-  drawArm(ctx, legs.arm);
+  drawHead(ctx, headBob);
+  drawTorso(ctx, 0);
+  if (headBob > 0) {
+    ctx.save();
+    ctx.translate(0, headBob);
+    drawArm(ctx, legs.arm);
+    ctx.restore();
+  } else {
+    drawArm(ctx, legs.arm);
+  }
   drawLegs(ctx, legs.left, legs.right);
   sealFeetToCanvasBottom(ctx);
 }
@@ -330,8 +343,7 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
     if (eyes !== 2) {
       errors.push(`${spec.id}: expected exactly 2 eye pixels, saw ${eyes}`);
     }
-    const bob = spec.id === 'idle1' ? 1 : 0;
-    const pupilY = bob + 3;
+    const pupilY = 4 + headBobForPose(spec.id) + 1;
     if (!pixelAt(data, 5, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
       errors.push(`${spec.id}: missing left pupil at (5,${pupilY})`);
     }
@@ -345,6 +357,62 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
         }
       }
     }
+  }
+  return errors;
+}
+
+function headBobForPose(id: PlayerPoseId): number {
+  if (id === 'idle0' || id === 'idle1') {
+    return idleTorsoBob(id);
+  }
+  if (id.startsWith('run')) {
+    return runBodyBob(id);
+  }
+  return 0;
+}
+
+function legBandFingerprint(data: Uint8ClampedArray): string {
+  const lines: string[] = [];
+  for (let y = 16; y < PLAYER_H; y += 1) {
+    let line = '';
+    for (let x = 3; x <= 12; x += 1) {
+      line += data[(y * PLAYER_W + x) * 4 + 3] >= 128 ? '1' : '0';
+    }
+    lines.push(line);
+  }
+  return lines.join('|');
+}
+
+function topRowHasOpaque(data: Uint8ClampedArray): boolean {
+  for (let x = 0; x < PLAYER_W; x += 1) {
+    if (data[x * 4 + 3] >= 128) {
+      return true;
+    }
+  }
+  return false;
+}
+
+/** Idle frames: grounded legs, headroom row, 1px torso-only breath. */
+export function validateIdleFrameArt(): string[] {
+  const errors: string[] = [];
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return ['idle validate: canvas failed'];
+  }
+  const legBands: string[] = [];
+  for (const id of ['idle0', 'idle1'] as const) {
+    drawPlayerFrame(ctx, id);
+    const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+    if (topRowHasOpaque(data)) {
+      errors.push(`${id}: opaque pixel in top sprite row (headroom violated)`);
+    }
+    legBands.push(legBandFingerprint(data));
+  }
+  if (legBands[0] !== legBands[1]) {
+    errors.push('idle0/idle1 leg pixels differ (legs must be identical)');
   }
   return errors;
 }
