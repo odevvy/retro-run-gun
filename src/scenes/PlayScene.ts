@@ -640,21 +640,71 @@ export class PlayScene extends Phaser.Scene {
 
   private movementProofStartX = 0;
   private movementProofGroundY = 0;
+  private proofMovementSandbox = false;
 
-  proofPrepMovementRegression(): void {
-    this.proofTeleport(720, null);
+  private clearLivingEnemiesForProof(): void {
+    this.soldierNavMetrics = resetSoldierNavMetrics();
+    for (const child of this.enemies.getChildren()) {
+      if (child instanceof Phaser.Physics.Arcade.Sprite) {
+        child.disableBody(true, true);
+        resetSoldierNavState(child);
+      }
+    }
+    for (const flyer of this.flyers) {
+      flyer.sprite.disableBody(true, true);
+    }
+    this.flyers = [];
+    this.pending = [];
+    this.pendingFlyers = [];
+  }
+
+  private prepMovementProofCommon(worldX: number): void {
+    this.proofMovementSandbox = true;
+    this.dismissEndPanel();
+    this.gameOver = false;
+    this.levelClear = false;
+    this.endCard = 'none';
+    this.health = MAX_HEALTH;
+    this.invulnLeft = 0;
+    this.knockbackLeft = 0;
+    this.blinkAcc = 0;
+    this.player.setAlpha(1);
+    this.gun.setAlpha(1);
+    this.physics.resume();
+    this.time.timeScale = 1;
+    this.clearLivingEnemiesForProof();
+    this.refreshHud();
+    this.proofTeleport(worldX, null);
     this.movementProofStartX = this.player.x;
     this.movementProofGroundY = this.walkableTopUnderFeet();
+    const body = this.player.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.setVelocity(0, 0);
+    }
+  }
+
+  /** Playwright: fixed camera at spawn column. */
+  proofPrepMovementRegression(): void {
+    this.prepMovementProofCommon(720);
     const cam = this.cameras.main;
+    cam.setZoom(1);
     cam.setScroll(
       Phaser.Math.Clamp(this.player.x - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
       0,
     );
     cam.stopFollow();
-    const body = this.player.body;
-    if (body instanceof Phaser.Physics.Arcade.Body) {
-      body.setVelocity(0, 0);
-    }
+  }
+
+  /** Webm demo: follow camera, no enemies, no damage. */
+  proofPrepMovementVideo(): void {
+    this.prepMovementProofCommon(720);
+    const cam = this.cameras.main;
+    cam.setZoom(1);
+    cam.startFollow(this.player, true, CAMERA_LERP_X, 0);
+    cam.setScroll(
+      Phaser.Math.Clamp(this.player.x - GAME_WIDTH / 2, 0, Math.max(0, this.level.width - GAME_WIDTH)),
+      0,
+    );
   }
 
   proofStopMovement(): void {
@@ -1834,6 +1884,9 @@ export class PlayScene extends Phaser.Scene {
 
   /** Places each soldier once the player has walked close to that marker. */
   private updateSpawns(): void {
+    if (this.proofMovementSandbox) {
+      return;
+    }
     for (let i = this.pending.length - 1; i >= 0; i -= 1) {
       const spawn = this.pending[i];
       if (!spawn || this.player.x < spawn.x - SPAWN_LEAD) {
@@ -2014,7 +2067,13 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private onEnemyTouch(playerObj: OverlapTarget, enemyObj: OverlapTarget): void {
-    if (playerObj !== this.player || this.gameOver || this.levelClear || this.invulnLeft > 0) {
+    if (
+      playerObj !== this.player ||
+      this.proofMovementSandbox ||
+      this.gameOver ||
+      this.levelClear ||
+      this.invulnLeft > 0
+    ) {
       return;
     }
     const enemy = asSprite(enemyObj);
@@ -2027,7 +2086,7 @@ export class PlayScene extends Phaser.Scene {
 
   /** One heart, a shove away from `sourceX`, then a blink. Enemy shots use this too. */
   private hurtPlayer(sourceX: number): void {
-    if (this.gameOver || this.levelClear || this.invulnLeft > 0) {
+    if (this.proofMovementSandbox || this.gameOver || this.levelClear || this.invulnLeft > 0) {
       return;
     }
 
@@ -2231,6 +2290,11 @@ export class PlayScene extends Phaser.Scene {
   }
 
   private updateInvuln(delta: number): void {
+    if (this.proofMovementSandbox) {
+      this.player.setAlpha(1);
+      this.gun.setAlpha(1);
+      return;
+    }
     if (this.invulnLeft <= 0) {
       return;
     }

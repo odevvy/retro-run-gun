@@ -394,6 +394,7 @@ teleportTo: (x) => {
       proofProbeSubpixelFootFloat: () => scene.proofProbeSubpixelFootFloat(),
       proofSnapPlayerFeetForCanvas: () => scene.proofSnapPlayerFeetForCanvas(),
       prepMovementRegression: () => scene.proofPrepMovementRegression(),
+      prepMovementVideo: () => scene.proofPrepMovementVideo(),
       stopMovement: () => scene.proofStopMovement(),
       movementDeltaX: () => scene.proofMovementDeltaX(),
       feetPenetrationPx: () => scene.proofFeetPenetrationPx(),
