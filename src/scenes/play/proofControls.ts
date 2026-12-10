@@ -303,6 +303,16 @@ teleportTo: (x) => {
         return canvasCropZoomDataUrlAsync(scene, crop, 8);
       },
       playerContactSheetPng8x: (): string | null => buildPlayerContactSheet8x(scene),
+      playerFaceZoomPng4x: (): Promise<string | null> => {
+        const crop = spriteGameCrop(scene, scene.player);
+        const face = {
+          x: crop.x,
+          y: crop.y,
+          w: Math.min(crop.w, 16),
+          h: Math.min(10, crop.h),
+        };
+        return canvasCropZoomDataUrlAsync(scene, face, 4);
+      },
       enemyContactSheetsPng8x: () => buildEnemyContactSheets8x(scene),
       validateTreePlacement: () =>
         validatePlacedTrees(scene.level, scene.placedTrees),
