@@ -895,8 +895,30 @@ async function main() {
     await pageL2.waitForTimeout(280);
     await shot(pageL2, '18-level2-yard.png');
 
+    await pageL2.evaluate(() => window.__proof.teleportTo(560));
+    let maxFlyersYard = 0;
+    for (let i = 0; i < 20; i += 1) {
+      await pageL2.waitForTimeout(1000);
+      const n = await pageL2.evaluate(() => window.__proof.aliveFlyerCount());
+      maxFlyersYard = Math.max(maxFlyersYard, n);
+    }
+    if (maxFlyersYard > 3) {
+      throw new Error(`L2 yard flyers peaked at ${maxFlyersYard} (max 3)`);
+    }
+    console.log(`L2 yard flyer cap ok (peak ${maxFlyersYard})`);
+
     await pageL2.evaluate(() => window.__proof.teleportTo(3112));
     await pageL2.waitForFunction(() => window.__proof.bossReady(), { timeout: 8000 });
+    let maxFlyersBoss = 0;
+    for (let i = 0; i < 30; i += 1) {
+      await pageL2.waitForTimeout(1000);
+      const n = await pageL2.evaluate(() => window.__proof.aliveFlyerCount());
+      maxFlyersBoss = Math.max(maxFlyersBoss, n);
+    }
+    if (maxFlyersBoss > 2) {
+      throw new Error(`Boss arena flyers peaked at ${maxFlyersBoss} (max 2)`);
+    }
+    console.log(`Boss flyer cap ok (peak ${maxFlyersBoss})`);
     await pageL2.evaluate(() => window.__proof.alignUnderBoss());
     await pageL2.waitForTimeout(200);
     await pageL2.keyboard.down('KeyW');
@@ -914,6 +936,11 @@ async function main() {
     await pageL2.keyboard.up('KeyL');
     await pageL2.keyboard.up('KeyW');
     await shot(pageL2, '19-gunship-arena.png');
+    await shot(pageL2, '91-boss-fight-flyers.png');
+    await copyFile(
+      `${dir}/91-boss-fight-flyers.png`,
+      '/opt/cursor/artifacts/pr-g-boss-fight-flyers.png',
+    );
     await pageL2.waitForFunction(() => window.__proof.bossTelegraph(), { timeout: 8000 });
     await shot(pageL2, '20-gunship-telegraph.png');
 
