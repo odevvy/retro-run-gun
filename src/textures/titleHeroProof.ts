@@ -1,12 +1,6 @@
 import type Phaser from 'phaser';
-import {
-  PLAYER_FRAMES,
-  PLAYER_H,
-  PLAYER_SHEET_KEY,
-  PLAYER_W,
-  playerGunAnchor,
-  GUN_ANCHOR_BASE,
-} from './playerSprites';
+import { PLAYER_FRAMES, PLAYER_H, PLAYER_SHEET_KEY, PLAYER_W } from './playerSprites';
+import { gunCenterSpritePx } from './titleHeroGun';
 import { weaponById } from '../weapons';
 
 const HERO_SCALE = 2;
@@ -79,19 +73,11 @@ export function buildTitleHeroRunCycleStrip8x(scene: Phaser.Scene): string | nul
     );
 
     if (gunSrc) {
-      const anchor = playerGunAnchor(frameIndex);
-      const poseDx = anchor.gunX - GUN_ANCHOR_BASE.gunX;
-      const poseDy = anchor.gunY - GUN_ANCHOR_BASE.gunY;
+      const center = gunCenterSpritePx(frameIndex);
       const gunW = def.gunW * HERO_SCALE * ZOOM;
       const gunH = def.gunH * HERO_SCALE * ZOOM;
-      const centerX = spriteX + (PLAYER_W * HERO_SCALE * ZOOM) / 2;
-      const centerY = spriteTop + (PLAYER_H * HERO_SCALE * ZOOM) / 2;
-      const gx =
-        centerX +
-        (def.offsetX + poseDx) * HERO_SCALE * ZOOM -
-        gunW / 2;
-      const gy =
-        centerY + (def.offsetY + poseDy) * HERO_SCALE * ZOOM - gunH / 2;
+      const gx = spriteX + center.x * HERO_SCALE * ZOOM - gunW / 2;
+      const gy = spriteTop + center.y * HERO_SCALE * ZOOM - gunH / 2;
       ctx.drawImage(
         gunSrc,
         0,
