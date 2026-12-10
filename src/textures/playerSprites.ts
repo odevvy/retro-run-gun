@@ -10,8 +10,10 @@ const SKIN = 0xf0c9a0;
 const SKIN_D = 0xd4a880;
 const HAIR = 0x5c4030;
 const HAIR_L = 0x7a5538;
-const EYE = 0x1a1210;
-const VISOR = 0x7ee0f2;
+const SHADE_FRAME = 0x3a4a58;
+const SHADE_LENS = 0x243848;
+const SHADE_HI = 0x8ab0c8;
+const SHADE_BRIDGE = 0x4a5a68;
 const SHIRT = 0xe23d3d;
 const SHIRT_D = 0xc42828;
 const COLLAR = 0xf4f4f4;
@@ -76,10 +78,20 @@ function drawHead(ctx: CanvasRenderingContext2D, bob = 0): void {
   ctx.fillRect(3, y + 2, 10, 6);
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
   ctx.fillRect(3, y + 6, 2, 2);
-  ctx.fillStyle = `#${EYE.toString(16)}`;
-  ctx.fillRect(5, y + 4, 1, 1);
-  ctx.fillStyle = `#${VISOR.toString(16)}`;
-  ctx.fillRect(7, y + 4, 4, 2);
+  const sy = y + 4;
+  ctx.fillStyle = `#${SHADE_FRAME.toString(16)}`;
+  ctx.fillRect(4, sy - 1, 8, 1);
+  ctx.fillRect(4, sy + 2, 8, 1);
+  ctx.fillRect(4, sy, 1, 2);
+  ctx.fillRect(11, sy, 1, 2);
+  ctx.fillStyle = `#${SHADE_BRIDGE.toString(16)}`;
+  ctx.fillRect(7, sy, 2, 2);
+  ctx.fillStyle = `#${SHADE_LENS.toString(16)}`;
+  ctx.fillRect(5, sy, 2, 2);
+  ctx.fillRect(9, sy, 2, 2);
+  ctx.fillStyle = `#${SHADE_HI.toString(16)}`;
+  ctx.fillRect(5, sy, 1, 1);
+  ctx.fillRect(10, sy, 1, 1);
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
