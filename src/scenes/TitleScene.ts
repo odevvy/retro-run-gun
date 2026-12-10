@@ -19,9 +19,19 @@ const HERO_SCALE = 2;
 /** Grass top row in level 1 jungle screens. */
 const GROUND_Y = 184;
 const PARALLAX_LOOP_W = 512;
+/** One repeating period plus a full viewport so the ground never runs out while scrolling. */
+const PARALLAX_STRIP_W = PARALLAX_LOOP_W + GAME_WIDTH;
 const SCROLL_SPEED = 28;
+const TILE = 16;
 
 type RunnerSprite = Phaser.GameObjects.Sprite & { laneOffset: number };
+
+type TitleProofApi = {
+  active(): boolean;
+  snapRunnerForProof(): void;
+  advanceScroll(seconds: number): void;
+  groundCoversViewport(): boolean;
+};
 
 export class TitleScene extends Phaser.Scene {
   private parallax!: Phaser.GameObjects.Container;
@@ -108,17 +118,21 @@ export class TitleScene extends Phaser.Scene {
 
     const params = new URLSearchParams(window.location.search);
     if (params.get('proofTitle') === '1') {
-      (window as Window & { __proofTitle?: { active(): boolean; snapRunnerForProof(): void } }).__proofTitle =
-        {
-          active: () => this.scene.isActive('title'),
-          snapRunnerForProof: () => {
-            const runner = this.runners[0];
-            if (runner) {
-              runner.x = Math.floor(GAME_WIDTH / 2) + 40;
-              runner.setFlipX(true);
-            }
-          },
-        };
+      (window as Window & { __proofTitle?: TitleProofApi }).__proofTitle = {
+        active: () => this.scene.isActive('title'),
+        snapRunnerForProof: () => {
+          const runner = this.runners[0];
+          if (runner) {
+            runner.x = Math.floor(GAME_WIDTH / 2) + 40;
+            runner.setFlipX(true);
+          }
+        },
+        advanceScroll: (seconds: number) => {
+          this.scroll = (seconds * SCROLL_SPEED) % PARALLAX_LOOP_W;
+          this.parallax.x = -Math.floor(this.scroll);
+        },
+        groundCoversViewport: () => this.groundCoversViewport(),
+      };
     }
   }
 
@@ -148,23 +162,48 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private buildParallaxStrip(): void {
-    for (let x = 0; x < PARALLAX_LOOP_W; x += 16) {
+    for (let x = 0; x < PARALLAX_STRIP_W; x += TILE) {
       this.parallax.add(
-        this.add.image(x, GROUND_Y + 16, 'dirt').setOrigin(0, 0),
+        this.add.image(x, GROUND_Y + TILE, 'dirt').setOrigin(0, 0),
       );
       this.parallax.add(this.add.image(x, GROUND_Y, 'grass').setOrigin(0, 0));
     }
-    for (let col = 0; col < 8; col += 1) {
-      const x = col * 72 + 32;
+    for (let x = 32; x < PARALLAX_STRIP_W; x += 72) {
       const trunk = this.add.image(x, GROUND_Y, 'trunk').setOrigin(0.5, 1);
       const canopy = this.add.image(x, GROUND_Y - 48, 'canopy').setOrigin(0.5, 1);
       this.parallax.add([trunk, canopy]);
-      if (col % 2 === 0) {
+      if (Math.floor(x / 72) % 2 === 0) {
         this.parallax.add(
           this.add.image(x + 18, GROUND_Y, 'crate').setOrigin(0.5, 1),
         );
       }
     }
+  }
+
+  /** True when grass+dirt tiles underlap every viewport column at the ground rows. */
+  private groundCoversViewport(): boolean {
+    const viewLeft = -this.parallax.x;
+    const hasGrass = (worldX: number): boolean =>
+      this.parallax.list.some((child) => {
+        if (!(child instanceof Phaser.GameObjects.Image) || child.texture.key !== 'grass') {
+          return false;
+        }
+        return worldX >= child.x && worldX < child.x + TILE;
+      });
+    const hasDirt = (worldX: number): boolean =>
+      this.parallax.list.some((child) => {
+        if (!(child instanceof Phaser.GameObjects.Image) || child.texture.key !== 'dirt') {
+          return false;
+        }
+        return worldX >= child.x && worldX < child.x + TILE;
+      });
+    for (let px = 0; px < GAME_WIDTH; px += TILE) {
+      const worldX = viewLeft + px;
+      if (!hasGrass(worldX) || !hasDirt(worldX)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   private buildHero(): void {

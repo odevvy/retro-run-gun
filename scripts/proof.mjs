@@ -955,6 +955,15 @@ async function main() {
         () => window.__proofTitle && window.__proofTitle.active() === true,
         { timeout: 8000 },
       );
+      for (const seconds of [0, 15, 45, 90]) {
+        await pageTitle.evaluate((s) => window.__proofTitle.advanceScroll(s), seconds);
+        const groundOk = await pageTitle.evaluate(() => window.__proofTitle.groundCoversViewport());
+        if (!groundOk) {
+          throw new Error(`title ground gap at ${seconds}s scroll`);
+        }
+        await shot(pageTitle, `79-title-ground-${seconds}s.png`);
+      }
+      await pageTitle.evaluate(() => window.__proofTitle.advanceScroll(0));
       await pageTitle.evaluate(() => window.__proofTitle?.snapRunnerForProof?.());
       await pageTitle.waitForTimeout(80);
       await shot(pageTitle, '00-title-screen.png');
