@@ -58,7 +58,7 @@ export const PLAYER_FRAMES: PlayerFrameSpec[] = [
   { id: 'jumpUp', gunX: 12, gunY: 11 },
   { id: 'jumpMid', gunX: 11, gunY: 11 },
   { id: 'jumpFall', gunX: 11, gunY: 11 },
-  { id: 'shoot', gunX: 11, gunY: 10 },
+  { id: 'shoot', gunX: 11, gunY: 11 },
   { id: 'aimUp', gunX: 11, gunY: 5 },
   { id: 'idleBlink', gunX: 11, gunY: 11 },
 ];
@@ -287,11 +287,14 @@ function drawIdleBreathUpper(
   id: PlayerPoseId,
 ): void {
   const exhale = id === 'idle1';
-  const eyesClosed = id === 'idleBlink';
   const bob = exhale ? 1 : 0;
   ctx.save();
   ctx.translate(0, bob);
-  drawHeadFront(ctx, eyesClosed);
+  if (id === 'idleBlink') {
+    drawHeadFront(ctx, true);
+  } else {
+    drawHeadThreeQuarterRight(ctx);
+  }
   drawTorso(ctx, 0);
   drawArm(ctx, 'down');
   ctx.restore();
@@ -412,8 +415,7 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
     }
     drawPlayerFrame(ctx, spec.id);
     const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
-    const pupilY = 5;
-    if (usesProfileHead(spec.id)) {
+    if (usesProfileHead(spec.id) || spec.id === 'idle0' || spec.id === 'idle1') {
       const clusters = eyeClustersInBand(data, 3, 7);
       if (clusters.length !== 2) {
         errors.push(`${spec.id}: expected 2 eye clusters, saw ${clusters.length}`);
@@ -436,13 +438,6 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
       }
       if (eyes !== 2) {
         errors.push(`${spec.id}: expected exactly 2 eye pixels, saw ${eyes}`);
-      }
-      const row = spec.id === 'idle1' ? pupilY + 1 : pupilY;
-      if (!pixelAt(data, 5, row, EYE_RGB, EYE_G, EYE_RGB_B)) {
-        errors.push(`${spec.id}: missing left pupil at (5,${row})`);
-      }
-      if (!pixelAt(data, 9, row, EYE_RGB, EYE_G, EYE_RGB_B)) {
-        errors.push(`${spec.id}: missing right pupil at (9,${row})`);
       }
     }
     for (let y = 2; y <= 6; y += 1) {
@@ -729,6 +724,111 @@ export function validateRunHeadFacingAndTorso(): string[] {
     errors.push(`run head–torso gap varies: ${headTorsoGaps.join(', ')}`);
   }
   return errors;
+}
+
+function headSilhouetteFingerprint(data: Uint8ClampedArray): string {
+  const lines: string[] = [];
+  for (let y = 1; y <= HEAD_ROW_MAX; y += 1) {
+    let line = '';
+    for (let x = 0; x < PLAYER_W; x += 1) {
+      line += isHeadInk(data, x, y) ? '1' : '0';
+    }
+    lines.push(line);
+  }
+  return lines.join('|');
+}
+
+function measureHeadTorsoGap(data: Uint8ClampedArray): number | null {
+  const hairTop = firstOpaqueRowInBand(data, 0, 6, (i) => {
+    const d = data;
+    return d[i] === HAIR_RGB && d[i + 1] === HAIR_G && d[i + 2] === HAIR_RGB_B;
+  });
+  const shirtTop = firstOpaqueRowInBand(data, 6, 14, (i) => {
+    const d = data;
+    return d[i] === SHIRT_RGB && d[i + 1] === SHIRT_G && d[i + 2] === SHIRT_RGB_B;
+  });
+  if (hairTop === null || shirtTop === null) {
+    return null;
+  }
+  return shirtTop - hairTop;
+}
+
+/** Standing idle vs shoot: same 3/4 head ink and head–torso spacing. */
+export function validateStandShootHeadStable(): string[] {
+  const errors: string[] = [];
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return ['stand-shoot head validate: canvas failed'];
+  }
+  const compareIds: PlayerPoseId[] = ['idle0', 'shoot'];
+  const fingerprints: string[] = [];
+  const gaps: number[] = [];
+  for (const id of compareIds) {
+    drawPlayerFrame(ctx, id);
+    const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+    fingerprints.push(headSilhouetteFingerprint(data));
+    const clusters = eyeClustersInBand(data, 3, 7);
+    if (clusters.length !== 2) {
+      errors.push(`${id}: expected 2 eye clusters, saw ${clusters.length}`);
+    }
+    const gap = measureHeadTorsoGap(data);
+    if (gap !== null) {
+      gaps.push(gap);
+    }
+  }
+  if (fingerprints[0] !== fingerprints[1]) {
+    errors.push('idle0 vs shoot: head silhouette differs');
+  }
+  if (gaps.length === 2 && gaps[0] !== gaps[1]) {
+    errors.push(`idle0 vs shoot head–torso gap differs (${gaps[0]} vs ${gaps[1]})`);
+  }
+  return errors;
+}
+
+/** Idle0 and shoot frames side by side at 8×. */
+export function standShootProofPng8x(): string | null {
+  const specs = PLAYER_FRAMES.filter((f) => f.id === 'idle0' || f.id === 'shoot');
+  const scale = 8;
+  const pad = 8;
+  const count = specs.length;
+  const cellW = PLAYER_W * scale;
+  const w = pad * 2 + count * cellW + (count - 1) * pad;
+  const h = pad * 2 + PLAYER_H * scale + 14;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const g = out.getContext('2d');
+  if (!g) {
+    return null;
+  }
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#6f93a4';
+  g.fillRect(0, 0, w, h);
+  const cell = document.createElement('canvas');
+  cell.width = PLAYER_W;
+  cell.height = PLAYER_H;
+  const cctx = cell.getContext('2d');
+  if (!cctx) {
+    return null;
+  }
+  for (let i = 0; i < count; i += 1) {
+    const spec = specs[i];
+    if (!spec) {
+      continue;
+    }
+    drawPlayerFrame(cctx, spec.id);
+    const x0 = pad + i * (cellW + pad);
+    g.drawImage(cell, x0, pad, cellW, PLAYER_H * scale);
+    g.fillStyle = '#0e1016';
+    g.fillRect(x0, pad + PLAYER_H * scale, cellW, 14);
+    g.fillStyle = '#f4f4f4';
+    g.font = '10px monospace';
+    g.fillText(spec.id.toUpperCase(), x0 + 4, pad + PLAYER_H * scale + 3);
+  }
+  return out.toDataURL('image/png');
 }
 
 function flipImageDataH(
