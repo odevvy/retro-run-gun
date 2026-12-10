@@ -409,5 +409,10 @@ teleportTo: (x) => {
         scene.prepPlankDropProof();
       },
       playerFeetY: () => scene.proofPlayerFeetY(),
+      bannerPaddingMetrics: () => scene.lastBannerPadding,
+      bannerZoomPng4x: (): Promise<string | null> => {
+        const crop = { x: 64, y: 68, w: 256, h: 64 };
+        return canvasCropZoomDataUrlAsync(scene, crop, 4);
+      },
   });
 }

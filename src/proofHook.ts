@@ -104,6 +104,8 @@ export type ProofControls = {
   prepPlankDropProof(): void;
   /** Player feet y in world space (sprite center + 12). */
   playerFeetY(): number;
+  bannerPaddingMetrics(): { padTop: number; padBottom: number } | null;
+  bannerZoomPng4x(): Promise<string | null>;
   startBenchFrameSample(): void;
   stopBenchFrameSample(): {
     frames: number;
