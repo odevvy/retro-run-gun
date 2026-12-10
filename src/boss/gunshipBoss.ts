@@ -113,8 +113,12 @@ export class GunshipBoss implements BossController {
     this.enter('intro');
   }
 
+  isDamageable(): boolean {
+    return this.state !== 'wait' && this.state !== 'dying' && this.state !== 'dead';
+  }
+
   absorb(): boolean {
-    if (this.state === 'wait') {
+    if (!this.isDamageable()) {
       return false;
     }
     if (this.state === 'dying' || this.state === 'dead') {

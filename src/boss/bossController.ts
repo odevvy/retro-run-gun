@@ -10,5 +10,7 @@ export type BossController = {
   readonly dangerous: boolean;
   activate(): void;
   absorb(): boolean;
+  /** True when player bullets should apply damage (not entrance / wait). */
+  isDamageable(): boolean;
   update(delta: number, time: number, playerX: number, playerY: number): void;
 };
