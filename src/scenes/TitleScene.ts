@@ -16,6 +16,7 @@ import {
   playerGunAnchor,
 } from '../textures/playerSprites';
 import { buildTitleHeroRunCycleStrip8x } from '../textures/titleHeroProof';
+import { measureBootGrassCanvasGap } from './play/playerGroundCanvas';
 import {
   TITLE_HERO_RUN_ANIM_KEY,
   TITLE_HERO_RUN_FPS,
@@ -299,6 +300,16 @@ export class TitleScene extends Phaser.Scene {
     this.heroGun = this.add.image(0, 0, 'gun').setScale(s).setOrigin(0.5, 0.5);
     this.hero.add([this.heroBody, this.heroGun]);
     this.placeHeroGun();
+    this.alignTitleHeroFeetToGrass();
+  }
+
+  /** Correct roundPixels 1px float between scaled hero boots and grass top. */
+  private alignTitleHeroFeetToGrass(): void {
+    const gap = measureBootGrassCanvasGap(this, this.heroBody, GROUND_Y).gapPx;
+    if (gap !== 0) {
+      this.heroBody.y += gap;
+      this.placeHeroGun();
+    }
   }
 
   private drawStartPrompt(visible: boolean): void {
