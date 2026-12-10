@@ -51,11 +51,11 @@ export const PLAYER_FRAMES: PlayerFrameSpec[] = [
   { id: 'idle1', gunX: 11, gunY: 12 },
   { id: 'run0', gunX: 11, gunY: 11 },
   { id: 'run1', gunX: 12, gunY: 11 },
-  { id: 'run2', gunX: 12, gunY: 10 },
+  { id: 'run2', gunX: 12, gunY: 11 },
   { id: 'run3', gunX: 11, gunY: 11 },
   { id: 'run4', gunX: 12, gunY: 11 },
-  { id: 'run5', gunX: 12, gunY: 10 },
-  { id: 'jumpUp', gunX: 12, gunY: 10 },
+  { id: 'run5', gunX: 12, gunY: 11 },
+  { id: 'jumpUp', gunX: 12, gunY: 11 },
   { id: 'jumpMid', gunX: 11, gunY: 11 },
   { id: 'jumpFall', gunX: 11, gunY: 11 },
   { id: 'shoot', gunX: 11, gunY: 10 },
@@ -74,15 +74,15 @@ type LegPose = {
   arm: 'down' | 'swingFwd' | 'swingBack' | 'shoot' | 'aimUp';
 };
 
-/** Row-0 headroom; hair crown starts at y=1 so breathing never clips the top. */
-function drawHead(ctx: CanvasRenderingContext2D, torsoBob = 0, eyesClosed = false): void {
+/** Front-facing head for idle only (symmetric eyes). */
+function drawHeadFront(ctx: CanvasRenderingContext2D, eyesClosed = false): void {
   ctx.fillStyle = `#${HAIR.toString(16)}`;
   ctx.fillRect(5, 1, 6, 1);
   ctx.fillRect(4, 2, 8, 2);
   ctx.fillRect(3, 3, 10, 1);
   ctx.fillStyle = `#${HAIR_L.toString(16)}`;
   ctx.fillRect(5, 2, 2, 1);
-  const faceTop = 4 + torsoBob;
+  const faceTop = 4;
   ctx.fillStyle = `#${SKIN.toString(16)}`;
   ctx.fillRect(3, faceTop, 10, 6);
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
@@ -98,6 +98,30 @@ function drawHead(ctx: CanvasRenderingContext2D, torsoBob = 0, eyesClosed = fals
     ctx.fillRect(5, pupilY, 1, 1);
     ctx.fillRect(9, pupilY, 1, 1);
   }
+}
+
+/** 3/4 profile facing right (+x). Flips with sprite.flipX so the face matches travel. */
+function drawHeadProfileRight(ctx: CanvasRenderingContext2D): void {
+  const faceTop = 4;
+  ctx.fillStyle = `#${HAIR.toString(16)}`;
+  ctx.fillRect(3, 1, 4, 1);
+  ctx.fillRect(3, 2, 5, 2);
+  ctx.fillRect(3, 3, 4, 1);
+  ctx.fillRect(5, 1, 6, 1);
+  ctx.fillRect(6, 2, 5, 2);
+  ctx.fillStyle = `#${HAIR_L.toString(16)}`;
+  ctx.fillRect(3, 2, 2, 1);
+  ctx.fillRect(4, 3, 1, 1);
+  ctx.fillStyle = `#${SKIN.toString(16)}`;
+  ctx.fillRect(6, faceTop, 7, 6);
+  ctx.fillRect(5, faceTop + 2, 1, 4);
+  ctx.fillStyle = `#${SKIN_D.toString(16)}`;
+  ctx.fillRect(11, faceTop + 2, 1, 3);
+  ctx.fillRect(10, faceTop + 4, 1, 2);
+  const pupilY = faceTop + 1;
+  ctx.fillStyle = `#${EYE.toString(16)}`;
+  ctx.fillRect(8, pupilY, 1, 1);
+  ctx.fillRect(9, pupilY, 1, 1);
 }
 
 function drawTorso(ctx: CanvasRenderingContext2D, yOff = 0): void {
@@ -253,7 +277,7 @@ function drawIdleBreathUpper(
   const bob = exhale ? 1 : 0;
   ctx.save();
   ctx.translate(0, bob);
-  drawHead(ctx, 0, eyesClosed);
+  drawHeadFront(ctx, eyesClosed);
   drawTorso(ctx, 0);
   drawArm(ctx, 'down');
   ctx.restore();
@@ -267,20 +291,30 @@ function drawPlayerFrame(ctx: CanvasRenderingContext2D, id: PlayerPoseId): void 
     sealFeetToCanvasBottom(ctx);
     return;
   }
-  const headBob = headBobForPose(id);
   const legs = poseLegs(id);
-  drawHead(ctx, headBob);
-  drawTorso(ctx, 0);
-  if (headBob > 0) {
-    ctx.save();
-    ctx.translate(0, headBob);
-    drawArm(ctx, legs.arm);
-    ctx.restore();
-  } else {
-    drawArm(ctx, legs.arm);
-  }
+  const upperBob = id.startsWith('run') ? runBodyBob(id) : 0;
+  const profileHead = usesProfileHead(id);
   drawLegs(ctx, legs.left, legs.right);
+  ctx.save();
+  ctx.translate(0, upperBob);
+  if (profileHead) {
+    drawHeadProfileRight(ctx);
+  } else {
+    drawHeadFront(ctx, false);
+  }
+  drawTorso(ctx, 0);
+  drawArm(ctx, legs.arm);
+  ctx.restore();
   sealFeetToCanvasBottom(ctx);
+}
+
+function usesProfileHead(id: PlayerPoseId): boolean {
+  return (
+    id.startsWith('run') ||
+    id.startsWith('jump') ||
+    id === 'shoot' ||
+    id === 'aimUp'
+  );
 }
 
 /** Proof: feet pixels touch the bottom row of every frame (sprite bottom = ground line). */
@@ -378,12 +412,31 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
     if (eyes !== 2) {
       errors.push(`${spec.id}: expected exactly 2 eye pixels, saw ${eyes}`);
     }
-    const pupilY = 4 + headBobForPose(spec.id) + 1;
-    if (!pixelAt(data, 5, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
-      errors.push(`${spec.id}: missing left pupil at (5,${pupilY})`);
-    }
-    if (!pixelAt(data, 9, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
-      errors.push(`${spec.id}: missing right pupil at (9,${pupilY})`);
+    const pupilY = 5;
+    if (usesProfileHead(spec.id)) {
+      const eyesX: number[] = [];
+      for (let y = 3; y <= 6; y += 1) {
+        for (let x = 4; x <= 11; x += 1) {
+          if (pixelAt(data, x, y, EYE_RGB, EYE_G, EYE_RGB_B)) {
+            eyesX.push(x);
+          }
+        }
+      }
+      if (eyesX.length < 1) {
+        errors.push(`${spec.id}: profile needs eye ink on the +x face side`);
+      } else {
+        const cx = eyesX.reduce((a, b) => a + b, 0) / eyesX.length;
+        if (cx <= PLAYER_W / 2) {
+          errors.push(`${spec.id}: eyes centroid x=${cx.toFixed(1)} (expected > ${PLAYER_W / 2} facing right)`);
+        }
+      }
+    } else {
+      if (!pixelAt(data, 5, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
+        errors.push(`${spec.id}: missing left pupil at (5,${pupilY})`);
+      }
+      if (!pixelAt(data, 9, pupilY, EYE_RGB, EYE_G, EYE_RGB_B)) {
+        errors.push(`${spec.id}: missing right pupil at (9,${pupilY})`);
+      }
     }
     for (let y = 2; y <= 6; y += 1) {
       for (let x = 4; x <= 11; x += 1) {
@@ -396,14 +449,185 @@ export function validateTwoEyesOnAllPlayerFrames(): string[] {
   return errors;
 }
 
-function headBobForPose(id: PlayerPoseId): number {
-  if (id === 'idle0' || id === 'idle1' || id === 'idleBlink') {
-    return 0;
+const SHIRT_RGB = (SHIRT >> 16) & 0xff;
+const SHIRT_G = (SHIRT >> 8) & 0xff;
+const SHIRT_RGB_B = SHIRT & 0xff;
+const HAIR_RGB = (HAIR >> 16) & 0xff;
+const HAIR_G = (HAIR >> 8) & 0xff;
+const HAIR_RGB_B = HAIR & 0xff;
+
+function firstOpaqueRowInBand(
+  data: Uint8ClampedArray,
+  y0: number,
+  y1: number,
+  match: (i: number) => boolean,
+): number | null {
+  for (let y = y0; y <= y1; y += 1) {
+    for (let x = 0; x < PLAYER_W; x += 1) {
+      const i = (y * PLAYER_W + x) * 4;
+      if ((data[i + 3] ?? 0) < 128) {
+        continue;
+      }
+      if (match(i)) {
+        return y;
+      }
+    }
   }
-  if (id.startsWith('run')) {
-    return runBodyBob(id);
+  return null;
+}
+
+/** Run frames: eyes on +x side of head centre; head–torso anchor constant. */
+export function validateRunHeadFacingAndTorso(): string[] {
+  const errors: string[] = [];
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return ['run head validate: canvas failed'];
   }
-  return 0;
+  const headTorsoGaps: number[] = [];
+  const runIds = PLAYER_FRAMES.filter((f) => f.id.startsWith('run')).map((f) => f.id);
+  for (const id of runIds) {
+    drawPlayerFrame(ctx, id);
+    const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+    const eyesX: number[] = [];
+    for (let y = 3; y <= 7; y += 1) {
+      for (let x = 0; x < PLAYER_W; x += 1) {
+        const i = (y * PLAYER_W + x) * 4;
+        if (
+          data[i] === EYE_RGB &&
+          data[i + 1] === EYE_G &&
+          data[i + 2] === EYE_RGB_B &&
+          data[i + 3] === 255
+        ) {
+          eyesX.push(x);
+        }
+      }
+    }
+    if (eyesX.length === 0) {
+      errors.push(`${id}: no eye pixels`);
+      continue;
+    }
+    const meanEye = eyesX.reduce((a, b) => a + b, 0) / eyesX.length;
+    if (meanEye <= PLAYER_W / 2) {
+      errors.push(`${id}: eyes not on +x side (mean x ${meanEye.toFixed(2)})`);
+    }
+    const flipped = flipImageDataH(data, PLAYER_W, PLAYER_H);
+    const flipEyes: number[] = [];
+    for (let y = 3; y <= 7; y += 1) {
+      for (let x = 0; x < PLAYER_W; x += 1) {
+        const i = (y * PLAYER_W + x) * 4;
+        if (
+          flipped[i] === EYE_RGB &&
+          flipped[i + 1] === EYE_G &&
+          flipped[i + 2] === EYE_RGB_B &&
+          flipped[i + 3] === 255
+        ) {
+          flipEyes.push(x);
+        }
+      }
+    }
+    if (flipEyes.length > 0) {
+      const meanFlip = flipEyes.reduce((a, b) => a + b, 0) / flipEyes.length;
+      if (meanFlip >= PLAYER_W / 2) {
+        errors.push(`${id}: flipped eyes not on -x side (mean x ${meanFlip.toFixed(2)})`);
+      }
+    }
+    const hairTop = firstOpaqueRowInBand(data, 0, 6, (i) => {
+      const d = data;
+      return (
+        d[i] === HAIR_RGB && d[i + 1] === HAIR_G && d[i + 2] === HAIR_RGB_B
+      );
+    });
+    const shirtTop = firstOpaqueRowInBand(data, 6, 14, (i) => {
+      const d = data;
+      return (
+        d[i] === SHIRT_RGB && d[i + 1] === SHIRT_G && d[i + 2] === SHIRT_RGB_B
+      );
+    });
+    if (hairTop !== null && shirtTop !== null) {
+      headTorsoGaps.push(shirtTop - hairTop);
+    }
+  }
+  if (headTorsoGaps.length > 1 && new Set(headTorsoGaps).size > 1) {
+    errors.push(`run head–torso gap varies: ${headTorsoGaps.join(', ')}`);
+  }
+  return errors;
+}
+
+function flipImageDataH(
+  data: Uint8ClampedArray,
+  w: number,
+  h: number,
+): Uint8ClampedArray {
+  const out = new Uint8ClampedArray(data.length);
+  for (let y = 0; y < h; y += 1) {
+    for (let x = 0; x < w; x += 1) {
+      const si = (y * w + x) * 4;
+      const dx = w - 1 - x;
+      const di = (y * w + dx) * 4;
+      out[di] = data[si];
+      out[di + 1] = data[si + 1];
+      out[di + 2] = data[si + 2];
+      out[di + 3] = data[si + 3];
+    }
+  }
+  return out;
+}
+
+/** All run frames in a row at 8×; optionally mirror for travel left. */
+export function runFacingProofPng8x(facingLeft: boolean): string | null {
+  const runSpecs = PLAYER_FRAMES.filter((f) => f.id.startsWith('run'));
+  const scale = 8;
+  const pad = 8;
+  const count = runSpecs.length;
+  const cellW = PLAYER_W * scale;
+  const w = pad * 2 + count * cellW + (count - 1) * pad;
+  const h = pad * 2 + PLAYER_H * scale + 14;
+  const out = document.createElement('canvas');
+  out.width = w;
+  out.height = h;
+  const g = out.getContext('2d');
+  if (!g) {
+    return null;
+  }
+  g.imageSmoothingEnabled = false;
+  g.fillStyle = '#6f93a4';
+  g.fillRect(0, 0, w, h);
+  const cell = document.createElement('canvas');
+  cell.width = PLAYER_W;
+  cell.height = PLAYER_H;
+  const cctx = cell.getContext('2d');
+  if (!cctx) {
+    return null;
+  }
+  for (let i = 0; i < count; i += 1) {
+    const spec = runSpecs[i];
+    if (!spec) {
+      continue;
+    }
+    drawPlayerFrame(cctx, spec.id);
+    const x0 = pad + i * (cellW + pad);
+    g.save();
+    if (facingLeft) {
+      g.translate(x0 + cellW, pad);
+      g.scale(-1, 1);
+      g.drawImage(cell, 0, 0, cellW, PLAYER_H * scale);
+    } else {
+      g.drawImage(cell, x0, pad, cellW, PLAYER_H * scale);
+    }
+    g.restore();
+    g.fillStyle = '#0e1016';
+    g.fillRect(x0, pad + PLAYER_H * scale, cellW, 14);
+    g.fillStyle = '#f4f4f4';
+    g.font = '10px monospace';
+    g.fillText(spec.id.toUpperCase(), x0 + 4, pad + PLAYER_H * scale + 3);
+  }
+  g.fillStyle = '#f4f4f4';
+  g.font = '10px monospace';
+  g.fillText(facingLeft ? 'RUN LEFT (mirrored)' : 'RUN RIGHT', pad, pad - 2);
+  return out.toDataURL('image/png');
 }
 
 function legBandFingerprint(data: Uint8ClampedArray, fromRow = IDLE_LEG_ROW_START): string {
