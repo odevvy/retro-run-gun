@@ -74,65 +74,67 @@ type LegPose = {
   arm: 'down' | 'swingFwd' | 'swingBack' | 'shoot' | 'aimUp';
 };
 
-/** Front-facing head for idle only (symmetric eyes). */
-function drawHeadFront(ctx: CanvasRenderingContext2D, eyesClosed = false): void {
+/** Fringe bottom row — exactly 1px above the shared eye row (idle + run). */
+export const PLAYER_FRINGE_ROW = 4;
+export const PLAYER_EYE_ROW = 5;
+
+function drawSharedHairCap(ctx: CanvasRenderingContext2D, runBackVolume: boolean): void {
   ctx.fillStyle = `#${HAIR.toString(16)}`;
   ctx.fillRect(5, 1, 6, 1);
   ctx.fillRect(4, 2, 8, 2);
   ctx.fillRect(3, 3, 10, 1);
+  if (runBackVolume) {
+    ctx.fillRect(3, 2, 1, 2);
+  }
   ctx.fillStyle = `#${HAIR_L.toString(16)}`;
   ctx.fillRect(5, 2, 2, 1);
-  const faceTop = 4;
+}
+
+/** Full brow fringe across the front (1px steps at ends, no centre V). */
+function drawSharedFringe(ctx: CanvasRenderingContext2D): void {
+  ctx.fillStyle = `#${HAIR.toString(16)}`;
+  ctx.fillRect(3, PLAYER_FRINGE_ROW, 10, 1);
+}
+
+/** Front-facing head for idle only (symmetric eyes). */
+function drawHeadFront(ctx: CanvasRenderingContext2D, eyesClosed = false): void {
+  drawSharedHairCap(ctx, false);
+  drawSharedFringe(ctx);
   ctx.fillStyle = `#${SKIN.toString(16)}`;
-  ctx.fillRect(3, faceTop, 10, 6);
+  ctx.fillRect(3, PLAYER_EYE_ROW, 10, 5);
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
-  ctx.fillRect(3, faceTop + 4, 2, 2);
-  ctx.fillRect(10, faceTop + 3, 1, 2);
-  const pupilY = faceTop + 1;
+  ctx.fillRect(3, PLAYER_EYE_ROW + 3, 2, 2);
+  ctx.fillRect(10, PLAYER_EYE_ROW + 2, 1, 2);
   if (!eyesClosed) {
     ctx.fillStyle = `#${EYE.toString(16)}`;
-    ctx.fillRect(5, pupilY, 1, 1);
-    ctx.fillRect(9, pupilY, 1, 1);
+    ctx.fillRect(5, PLAYER_EYE_ROW, 1, 1);
+    ctx.fillRect(9, PLAYER_EYE_ROW, 1, 1);
   } else {
     ctx.fillStyle = `#${SKIN_D.toString(16)}`;
-    ctx.fillRect(5, pupilY, 1, 1);
-    ctx.fillRect(9, pupilY, 1, 1);
+    ctx.fillRect(5, PLAYER_EYE_ROW, 1, 1);
+    ctx.fillRect(9, PLAYER_EYE_ROW, 1, 1);
   }
 }
 
-/** Pupils on top of the 3/4 head (re-draw after arms if something covers the face). */
+/** Pupils on the 3/4 head (same 1×1 size as idle). */
 function drawThreeQuarterEyes(ctx: CanvasRenderingContext2D): void {
-  const eyeY = 5;
   ctx.fillStyle = `#${EYE.toString(16)}`;
-  ctx.fillRect(11, eyeY, 1, 2);
-  ctx.fillRect(8, eyeY, 1, 2);
+  ctx.fillRect(11, PLAYER_EYE_ROW, 1, 1);
+  ctx.fillRect(8, PLAYER_EYE_ROW, 1, 1);
 }
 
+/** 3/4 head facing right (+x); same hairstyle as idle, rotated. */
 function drawHeadThreeQuarterRight(ctx: CanvasRenderingContext2D): void {
-  const faceTop = 4;
-  const eyeY = faceTop + 1;
-
-  ctx.fillStyle = `#${HAIR.toString(16)}`;
-  ctx.fillRect(5, 1, 6, 1);
-  ctx.fillRect(4, 2, 7, 2);
-  ctx.fillRect(3, 3, 9, 1);
-  ctx.fillRect(3, 2, 1, 3);
-  ctx.fillStyle = `#${HAIR_L.toString(16)}`;
-  ctx.fillRect(4, 2, 2, 1);
-  ctx.fillRect(3, 3, 1, 1);
-
+  drawSharedHairCap(ctx, true);
+  drawSharedFringe(ctx);
   ctx.fillStyle = `#${SKIN.toString(16)}`;
-  ctx.fillRect(4, faceTop, 9, 6);
-
+  ctx.fillRect(4, PLAYER_EYE_ROW, 9, 5);
   ctx.fillStyle = `#${HAIR.toString(16)}`;
-  ctx.fillRect(6, faceTop, 3, 1);
-  ctx.fillRect(3, faceTop, 1, 3);
-
+  ctx.fillRect(3, PLAYER_EYE_ROW, 1, 3);
   ctx.fillStyle = `#${SKIN_D.toString(16)}`;
-  ctx.fillRect(4, faceTop + 3, 2, 3);
-  ctx.fillRect(12, eyeY + 1, 1, 1);
-  ctx.fillRect(4, eyeY, 1, 1);
-
+  ctx.fillRect(4, PLAYER_EYE_ROW + 2, 2, 3);
+  ctx.fillRect(12, PLAYER_EYE_ROW + 1, 1, 1);
+  ctx.fillRect(4, PLAYER_EYE_ROW, 1, 1);
   drawThreeQuarterEyes(ctx);
 }
 
@@ -608,9 +610,59 @@ function firstOpaqueRowInBand(
   return null;
 }
 
+function isSkinInk(data: Uint8ClampedArray, x: number, y: number): boolean {
+  return (
+    pixelAt(data, x, y, SKIN_RGB, SKIN_G, SKIN_RGB_B) ||
+    pixelAt(data, x, y, SKIN_D_RGB, SKIN_D_G, SKIN_D_RGB_B)
+  );
+}
+
+function isHairInk(data: Uint8ClampedArray, x: number, y: number): boolean {
+  return (
+    pixelAt(data, x, y, HAIR_RGB, HAIR_G, HAIR_RGB_B) ||
+    pixelAt(data, x, y, HAIR_L_RGB, HAIR_L_G, HAIR_L_RGB_B)
+  );
+}
+
+/** Fringe covers forehead; shared hairline row between idle and run. */
+export function validatePlayerHairFringe(): string[] {
+  const errors: string[] = [];
+  const off = document.createElement('canvas');
+  off.width = PLAYER_W;
+  off.height = PLAYER_H;
+  const ctx = off.getContext('2d');
+  if (!ctx) {
+    return ['hair fringe validate: canvas failed'];
+  }
+  const poseIds: PlayerPoseId[] = ['idle0', 'run0'];
+  let fringeRow: number | null = null;
+  for (const id of poseIds) {
+    drawPlayerFrame(ctx, id);
+    const { data } = ctx.getImageData(0, 0, PLAYER_W, PLAYER_H);
+  for (let y = 1; y < PLAYER_EYE_ROW; y += 1) {
+      for (let x = 3; x <= 12; x += 1) {
+        if (isSkinInk(data, x, y)) {
+          errors.push(`${id}: forehead skin at (${x},${y}) above eye row`);
+        }
+      }
+    }
+    for (let x = 3; x <= 12; x += 1) {
+      if (!isHairInk(data, x, PLAYER_FRINGE_ROW)) {
+        errors.push(`${id}: fringe missing hair at (${x},${PLAYER_FRINGE_ROW})`);
+      }
+    }
+    if (fringeRow === null) {
+      fringeRow = PLAYER_FRINGE_ROW;
+    } else if (fringeRow !== PLAYER_FRINGE_ROW) {
+      errors.push(`hairline row mismatch idle vs run`);
+    }
+  }
+  return errors;
+}
+
 /** Run frames: eyes on +x side of head centre; head–torso anchor constant. */
 export function validateRunHeadFacingAndTorso(): string[] {
-  const errors: string[] = [];
+  const errors: string[] = [...validatePlayerHairFringe()];
   const off = document.createElement('canvas');
   off.width = PLAYER_W;
   off.height = PLAYER_H;
@@ -754,7 +806,7 @@ export function runFacingProofPng8x(facingLeft: boolean): string | null {
 }
 
 /** Idle front + 3/4 run head crops at 16× (right and mirrored left). */
-export function headV8ProofPng16x(): string | null {
+export function headV9ProofPng16x(): string | null {
   const scale = 16;
   const cropX = 2;
   const cropY = 0;
@@ -832,6 +884,11 @@ export function headV8ProofPng16x(): string | null {
     g.fillText(labels[i] ?? '', x0 + 4, pad + cellH + 3);
   }
   return out.toDataURL('image/png');
+}
+
+/** @deprecated use headV9ProofPng16x */
+export function headV8ProofPng16x(): string | null {
+  return headV9ProofPng16x();
 }
 
 function legBandFingerprint(data: Uint8ClampedArray, fromRow = IDLE_LEG_ROW_START): string {
