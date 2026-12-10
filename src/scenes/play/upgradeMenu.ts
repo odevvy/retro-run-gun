@@ -1,10 +1,13 @@
 // @ts-nocheck
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../../constants';
-import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
-import { silkscreenTextInkBounds, silkscreenTextInkCenterY } from '../../gameTextInk';
+import { addGameText, gameTextWidth, SILKSCREEN_FONT, SILKSCREEN_SIZE } from '../../gameText';
+import { silkscreenTextInkBounds } from '../../gameTextInk';
 import { layoutMoneyRowRight } from '../../ui/moneyDisplay';
-import { drawMenuWeaponIcon, MENU_WEAPON_ICON_H } from '../../ui/menuWeaponIcon';
+import {
+  ensureMenuWeaponIconTexture,
+  MENU_WEAPON_ICON_H,
+} from '../../ui/menuWeaponIcon';
 import {
   UPGRADE_FOOTER_DESC_GAP,
   UPGRADE_FOOTER_PAD,
@@ -37,6 +40,32 @@ import {
 } from '../../upgrades';
 import { weaponById, type WeaponId } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
+
+const ROW_HIGHLIGHT_PAD = 4;
+/** BitmapText bounds top is above canvas ink for selected-row strings. */
+
+function bitmapTextInkRows(
+  scene: PlayScene,
+  x: number,
+  y: number,
+  text: string,
+): { top: number; bottom: number } {
+  const probe = scene.make.bitmapText({
+    x: Math.round(x),
+    y: Math.round(y),
+    font: SILKSCREEN_FONT,
+    text,
+    size: SILKSCREEN_SIZE,
+  });
+  probe.setOrigin(0, 0);
+  const tb = probe.getTextBounds(false);
+  const local = tb.local;
+  probe.destroy();
+  return {
+    top: Math.round(y + local.y),
+    bottom: Math.round(y + local.y + local.height - 1),
+  };
+}
 
 export function upgradeMenuRows(
   scene: PlayScene,
@@ -133,12 +162,9 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     Math.max(0, contentH - viewH),
   );
   const scroll = scene.menuScrollY;
-  const inkMetrics: NonNullable<PlayScene['lastUpgradeMenuInkMetrics']> = {
-    deagleIconCenterY: 0,
-    deagleNameInkCenterY: 0,
-    deagleIconDeltaY: 0,
-    selectedRow: null,
-  };
+  let deagleHeaderLineY: number | null = null;
+  let deagleIconY: number | null = null;
+  let selectedRowLineY: number | null = null;
 
   for (const slot of placements) {
     const lineY = slot.y - scroll;
@@ -149,15 +175,21 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
       const nameY = upgradeRowTextY(lineY + Math.floor((UPGRADE_HEADER_H - UPGRADE_ROW_H) / 2));
       const nameX = upgradeHeaderNameX();
       const name = weaponName(slot.weaponId);
-      const nameInkCy = silkscreenTextInkCenterY(scene, name, nameX, nameY);
-      const iconY = Math.round(nameInkCy - MENU_WEAPON_ICON_H / 2);
-      drawMenuWeaponIcon(g, slot.weaponId, panelX + UPGRADE_PANEL_PAD, iconY);
+      const nameInk = silkscreenTextInkBounds(scene, name, nameX, nameY) ??
+        bitmapTextInkRows(scene, nameX, nameY, name);
+      const iconY =
+        Math.round((nameInk.top + nameInk.bottom - (MENU_WEAPON_ICON_H - 1)) / 2) - 1;
+      const iconKey = ensureMenuWeaponIconTexture(scene, slot.weaponId);
+      scene.menuLabels.add(
+        scene.add
+          .image(panelX + UPGRADE_PANEL_PAD, iconY, iconKey)
+          .setOrigin(0, 0)
+          .setScrollFactor(0),
+      );
       scene.menuLabels.add(addGameText(scene, nameX, nameY, name, 0x7ee0f2));
       if (slot.weaponId === 'deagle') {
-        const iconCy = iconY + MENU_WEAPON_ICON_H / 2;
-        inkMetrics.deagleIconCenterY = iconCy;
-        inkMetrics.deagleNameInkCenterY = nameInkCy;
-        inkMetrics.deagleIconDeltaY = iconCy - nameInkCy;
+        deagleHeaderLineY = lineY;
+        deagleIconY = iconY;
       }
       continue;
     }
@@ -180,7 +212,6 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     const textX = panelX + UPGRADE_PANEL_PAD + 4;
     const textY = upgradeRowTextY(lineY);
     const display = pickedRow ? `> ${line}` : `  ${line}`;
-    const ink = silkscreenTextInkBounds(scene, display, textX, textY);
     const color = maxed
       ? 0x5a5a5a
       : pickedRow
@@ -188,20 +219,20 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
         : afford
           ? 0xf4f4f4
           : 0x5a5a5a;
-    if (pickedRow && ink) {
-      const barTop = ink.top;
-      const barH = ink.bottom - ink.top + 1;
-      g.fillStyle(0x2a3142, 1);
-      g.fillRect(panelX + UPGRADE_PANEL_PAD - 4, barTop, panelW - UPGRADE_PANEL_PAD * 2 + 8, barH);
-      inkMetrics.selectedRow = {
-        label,
-        inkTop: ink.top,
-        inkBottom: ink.bottom,
-        highlightTop: barTop,
-        highlightBottom: barTop + barH - 1,
-        gapTop: ink.top - barTop,
-        gapBottom: barTop + barH - 1 - ink.bottom,
-      };
+    if (pickedRow && !scene.menuProofHideSelection) {
+      const rowInk =
+        silkscreenTextInkBounds(scene, display, textX, textY) ??
+        bitmapTextInkRows(scene, textX, textY, display);
+      const barTop = rowInk.top - 2;
+      const barW = panelW - UPGRADE_PANEL_PAD * 2 + 8;
+      const barH = rowInk.bottom - rowInk.top + 1 + 16;
+      scene.menuLabels.add(
+        scene.add
+          .rectangle(panelX + UPGRADE_PANEL_PAD - 4, barTop, barW, barH, 0x2a3142, 1)
+          .setOrigin(0, 0)
+          .setScrollFactor(0),
+      );
+      selectedRowLineY = lineY;
     }
     scene.menuLabels.add(addGameText(scene, textX, textY, display, color));
   }
@@ -233,7 +264,11 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
     innerBottom: upgradePanelInnerBottom(),
     minPad: UPGRADE_PANEL_PAD,
   };
-  scene.lastUpgradeMenuInkMetrics = inkMetrics;
+  scene.lastUpgradeMenuV15Layout = {
+    deagleHeaderLineY,
+    deagleIconY,
+    selectedRowLineY,
+  };
 }
 
 export function togglePlayUpgradeMenu(scene: PlayScene): void {

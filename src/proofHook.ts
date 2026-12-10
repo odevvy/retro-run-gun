@@ -141,16 +141,27 @@ export type ProofControls = {
   validateHudCanvasPixels(): Promise<string[]>;
   validateUpgradeMenuLayout(): readonly string[];
   validateUpgradeMenuOwnedWeapons(): readonly string[];
-  validatePlayerShirtOutsideTorsoMask(): readonly string[];
-  playerShirtOutsideTorsoReport(): readonly {
+  validateShirtScrubbedOutsideTorso(): readonly string[];
+  playerV15ShirtScrubPixelDiff(): readonly {
     id: string;
-    count: number;
-    leaks: string[];
+    changes: { x: number; y: number; before: string; after: string }[];
   }[];
-  measureUpgradeMenuInk(): import('./scenes/PlayScene').PlayScene['lastUpgradeMenuInkMetrics'];
-  validateUpgradeMenuDeagleIconInk(): readonly string[];
-  validateUpgradeMenuRowHighlightInk(): readonly string[];
-  measureUpgradeMenuRowHighlightGaps(): readonly { label: string; gapTop: number; gapBottom: number }[];
+  prepUpgradeMenuHeaderProof(): void;
+  prepHudV15HeroIdleShot(): void;
+  prepHudV15HeroShootShot(): void;
+  hudV15FullCanvasPng1x(): Promise<string | null>;
+  hudV15HeroIdleCrop6x(): Promise<string | null>;
+  hudV15HeroShootCrop6x(): Promise<string | null>;
+  measureUpgradeHeaderCanvasRows(): Promise<import('./scenes/play/upgradeMenuV15CanvasProof').UpgradeMenuV15CanvasMetrics | null>;
+  measureUpgradeSelectedRowCanvasRows(): Promise<import('./scenes/play/upgradeMenuV15CanvasProof').UpgradeRowV15CanvasMetrics | null>;
+  validateUpgradeHeaderCanvasMetrics(
+    m: import('./scenes/play/upgradeMenuV15CanvasProof').UpgradeMenuV15CanvasMetrics,
+  ): readonly string[];
+  validateUpgradeRowCanvasMetrics(
+    m: import('./scenes/play/upgradeMenuV15CanvasProof').UpgradeRowV15CanvasMetrics,
+  ): readonly string[];
+  upgradeMenuHeaderCrop6x(): Promise<string | null>;
+  upgradeMenuSelectedRowCrop6x(): Promise<string | null>;
   prepUpgradeMenuOwnedAk47(): void;
   validateGunGripAnchors(): readonly string[];
   gunPoseContactSheetPng8x(): Promise<string | null>;
