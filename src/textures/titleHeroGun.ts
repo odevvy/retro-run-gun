@@ -20,10 +20,19 @@ export function gunCenterSpritePx(frameIndex: number): { x: number; y: number } 
   };
 }
 
-/** Gun centre in title hero container space (feet at 0,0). */
+export const TITLE_HERO_SCALE = 2;
+
+/** Gun centre in title hero container space (feet at 0,0); matches PlayScene offsets at hero scale. */
 export function titleHeroGunLocalPosition(frameIndex: number): { x: number; y: number } {
-  const c = gunCenterSpritePx(frameIndex);
-  return { x: c.x - PLAYER_W / 2, y: c.y - PLAYER_H };
+  const def = weaponById('deagle');
+  const anchor = playerGunAnchor(frameIndex);
+  const poseDx = anchor.gunX - GUN_ANCHOR_BASE.gunX;
+  const poseDy = anchor.gunY - GUN_ANCHOR_BASE.gunY;
+  const s = TITLE_HERO_SCALE;
+  return {
+    x: (def.offsetX + poseDx) * s,
+    y: (-PLAYER_H / 2 + def.offsetY + poseDy) * s,
+  };
 }
 
 type Rect = { x: number; y: number; w: number; h: number };
