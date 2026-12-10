@@ -14,10 +14,14 @@ export function moneyRowWidth(scene: Phaser.Scene, amount: number): number {
 }
 
 /** Draw a small gold coin with dark rim and highlight at integer coords. */
-/** Silkscreen row top `y`: vertical center of the coin icon. */
-export function moneyCoinCenterY(y: number, size = MONEY_COIN_SIZE): number {
-  const cy = y + Math.max(0, Math.floor((SILKSCREEN_SIZE - size) / 2));
-  return cy + size / 2;
+/** Row top `y`: coin icon vertical center aligned to Silkscreen digit center. */
+export function moneyCoinCenterY(y: number, _size = MONEY_COIN_SIZE): number {
+  return y + SILKSCREEN_SIZE / 2;
+}
+
+/** Integer top-left Y for a coin whose vertical center matches digit center. */
+export function moneyCoinTopForRow(rowTop: number, size = MONEY_COIN_SIZE): number {
+  return Math.round(moneyCoinCenterY(rowTop, size) - size / 2);
 }
 
 export function drawCoinIcon(
@@ -26,19 +30,19 @@ export function drawCoinIcon(
   y: number,
   size = MONEY_COIN_SIZE,
 ): void {
-  const cy = y + Math.max(0, Math.floor((SILKSCREEN_SIZE - size) / 2));
+  const top = moneyCoinTopForRow(y, size);
   const rim = 0x8a5c12;
   const gold = 0xf2c14a;
   const shine = 0xfff0a8;
   gfx.fillStyle(rim, 1);
-  gfx.fillRect(x, cy + 1, size, size - 2);
-  gfx.fillRect(x + 1, cy, size - 2, size);
+  gfx.fillRect(x, top + 1, size, size - 2);
+  gfx.fillRect(x + 1, top, size - 2, size);
   gfx.fillStyle(gold, 1);
-  gfx.fillRect(x + 1, cy + 1, size - 2, size - 2);
-  gfx.fillRect(x + 2, cy + 2, size - 4, size - 4);
+  gfx.fillRect(x + 1, top + 1, size - 2, size - 2);
+  gfx.fillRect(x + 2, top + 2, size - 4, size - 4);
   gfx.fillStyle(shine, 1);
-  gfx.fillRect(x + 2, cy + 2, 2, 1);
-  gfx.fillRect(x + 2, cy + 2, 1, 2);
+  gfx.fillRect(x + 2, top + 2, 2, 1);
+  gfx.fillRect(x + 2, top + 2, 1, 2);
 }
 
 export type MoneyHudNodes = {
@@ -49,8 +53,9 @@ export type MoneyHudNodes = {
 export type CoinRect = { x: number; y: number; w: number; h: number; cx: number; cy: number };
 
 export function coinRectAt(x: number, rowTop: number, size = MONEY_COIN_SIZE): CoinRect {
-  const top = rowTop + Math.max(0, Math.floor((SILKSCREEN_SIZE - size) / 2));
-  return { x, y: top, w: size, h: size, cx: x + size / 2, cy: top + size / 2 };
+  const top = moneyCoinTopForRow(rowTop, size);
+  const cy = moneyCoinCenterY(rowTop, size);
+  return { x, y: top, w: size, h: size, cx: x + size / 2, cy };
 }
 
 export function layoutMoneyHudRight(
