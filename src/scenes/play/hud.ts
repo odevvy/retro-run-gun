@@ -1,7 +1,11 @@
 // @ts-nocheck
 import { GAME_WIDTH, MAX_HEALTH } from '../../constants';
 import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
-import { layoutMoneyHudRight, moneyCoinCenterY } from '../../ui/moneyDisplay';
+import {
+  type CoinRect,
+  layoutMoneyHudRight,
+  moneyCoinCenterY,
+} from '../../ui/moneyDisplay';
 import { weaponById } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
 import { playAmmoLabel } from './playWeaponStats';
@@ -31,7 +35,15 @@ function drawHeart(
 const HEART_PIXEL_H = 6;
 const HUD_PAD_TOP = 4;
 const HUD_ROW_STEP = SILKSCREEN_SIZE;
+const HUD_ROW_GAP = 2;
 const LABEL_HEART_GAP = 8;
+
+export type HudBounds = {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+};
 
 export type HudLayoutMetrics = {
   weaponCy: number;
@@ -40,6 +52,9 @@ export type HudLayoutMetrics = {
   coinCy: number;
   moneyCy: number;
   creditsCy: number | null;
+  scoreBounds: HudBounds | null;
+  moneyBounds: HudBounds | null;
+  coinBounds: HudBounds | null;
 };
 
 export function refreshPlayHud(scene: PlayScene): void {
@@ -65,9 +80,13 @@ export function refreshPlayHud(scene: PlayScene): void {
   };
 
   const topY = HUD_PAD_TOP;
-  const moneyY = topY + HUD_ROW_STEP;
-  const creditsY = moneyY + HUD_ROW_STEP;
+  const moneyY = topY + HUD_ROW_STEP + HUD_ROW_GAP;
+  const creditsY = moneyY + HUD_ROW_STEP + HUD_ROW_GAP;
   const textMid = (y: number) => y + SILKSCREEN_SIZE / 2;
+  const toBounds = (node: Phaser.GameObjects.BitmapText): HudBounds => {
+    const b = node.getBounds();
+    return { left: b.x, top: b.y, right: b.x + b.width, bottom: b.y + b.height };
+  };
 
   pushLabel(label, 6, topY, 0xf4f4f4);
   const heartsX = 6 + gameTextWidth(scene, label) + LABEL_HEART_GAP;
@@ -77,12 +96,15 @@ export function refreshPlayHud(scene: PlayScene): void {
     drawHeart(scene.hud, heartsX + i * 9, heartY, i < scene.health, heartFlash);
   }
   const scoreLabel = `SCORE ${scene.score}`;
-  pushLabel(
-    scoreLabel,
+  const scoreNode = addGameText(
+    scene,
     GAME_WIDTH - 6 - gameTextWidth(scene, scoreLabel),
     topY,
+    scoreLabel,
     0xf4f4f4,
   );
+  scene.hudLabels.add(scoreNode);
+  const coinRect: CoinRect = { x: 0, y: 0, w: 0, h: 0, cx: 0, cy: 0 };
   const moneyText = layoutMoneyHudRight(
     scene,
     GAME_WIDTH - 6,
@@ -90,15 +112,24 @@ export function refreshPlayHud(scene: PlayScene): void {
     scene.money,
     0xf2c14a,
     scene.hud,
+    coinRect,
   );
   scene.hudLabels.add(moneyText);
   scene.hudLayoutMetrics = {
     weaponCy: textMid(topY),
     heartCy: heartY + HEART_PIXEL_H / 2,
     scoreCy: textMid(topY),
-    coinCy: moneyCoinCenterY(moneyY),
+    coinCy: coinRect.cy,
     moneyCy: textMid(moneyY),
     creditsCy: null,
+    scoreBounds: toBounds(scoreNode),
+    moneyBounds: toBounds(moneyText),
+    coinBounds: {
+      left: coinRect.x,
+      top: coinRect.y,
+      right: coinRect.x + coinRect.w,
+      bottom: coinRect.y + coinRect.h,
+    },
   };
   if (scene.reloading) {
     pushLabel('RELOADING', 6, moneyY, 0xf0c14a);

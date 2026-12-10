@@ -109,8 +109,14 @@ export type ProofControls = {
   bannerPaddingMetrics(): { padTop: number; padBottom: number } | null;
   endPanelLines(): readonly string[];
   bannerZoomPng4x(): Promise<string | null>;
-  prepUpgradeMenuShot(mode: 'deagle_only' | 'all_weapons' | 'all_lower'): void;
+  prepUpgradeMenuShot(
+    mode: 'deagle_only' | 'all_weapons' | 'all_weapons_ak' | 'all_lower',
+  ): void;
   upgradeMenuZoomPng4x(): Promise<string | null>;
+  validateHudLayout(): readonly string[];
+  validateUpgradeMenuLayout(): readonly string[];
+  validateUpgradeMenuOwnedWeapons(): readonly string[];
+  prepUpgradeMenuOwnedAk47(): void;
   validateGunGripAnchors(): readonly string[];
   gunPoseContactSheetPng8x(): string | null;
   prepAimUpWeaponShot(id: 'deagle' | 'ak47' | 'minigun'): void;
