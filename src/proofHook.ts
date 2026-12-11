@@ -162,6 +162,17 @@ export type ProofControls = {
   ): readonly string[];
   upgradeMenuHeaderCrop6x(): Promise<string | null>;
   upgradeMenuSelectedRowCrop6x(): Promise<string | null>;
+  prepUpgradeMenuV16Selection(weaponId: 'deagle' | 'ak47' | 'minigun', kind: string): void;
+  measureUpgradeMenuV16Canvas1x(
+    dataUrl: string,
+  ): Promise<import('./scenes/play/upgradeMenuV16CanvasMeasure').UpgradeMenuV16Measure | null>;
+  formatUpgradeMenuV16Measure(
+    label: string,
+    m: import('./scenes/play/upgradeMenuV16CanvasMeasure').UpgradeMenuV16Measure,
+  ): string;
+  validateUpgradeMenuV16Measure(
+    m: import('./scenes/play/upgradeMenuV16CanvasMeasure').UpgradeMenuV16Measure,
+  ): readonly string[];
   prepUpgradeMenuOwnedAk47(): void;
   validateGunGripAnchors(): readonly string[];
   gunPoseContactSheetPng8x(): Promise<string | null>;

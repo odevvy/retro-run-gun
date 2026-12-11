@@ -1,12 +1,11 @@
 // @ts-nocheck
 import Phaser from 'phaser';
 import { GAME_WIDTH } from '../../constants';
-import { addGameText, gameTextWidth, SILKSCREEN_FONT, SILKSCREEN_SIZE } from '../../gameText';
-import { silkscreenTextInkBounds } from '../../gameTextInk';
+import { addGameText, gameTextWidth, SILKSCREEN_SIZE } from '../../gameText';
 import { layoutMoneyRowRight } from '../../ui/moneyDisplay';
 import {
   ensureMenuWeaponIconTexture,
-  MENU_WEAPON_ICON_H,
+  menuWeaponIconOpaqueInkRows,
 } from '../../ui/menuWeaponIcon';
 import {
   UPGRADE_FOOTER_DESC_GAP,
@@ -41,31 +40,10 @@ import {
 import { weaponById, type WeaponId } from '../../weapons';
 import type { PlayScene } from '../PlayScene';
 
-const ROW_HIGHLIGHT_PAD = 4;
-/** BitmapText bounds top is above canvas ink for selected-row strings. */
-
-function bitmapTextInkRows(
-  scene: PlayScene,
-  x: number,
-  y: number,
-  text: string,
-): { top: number; bottom: number } {
-  const probe = scene.make.bitmapText({
-    x: Math.round(x),
-    y: Math.round(y),
-    font: SILKSCREEN_FONT,
-    text,
-    size: SILKSCREEN_SIZE,
-  });
-  probe.setOrigin(0, 0);
-  const tb = probe.getTextBounds(false);
-  const local = tb.local;
-  probe.destroy();
-  return {
-    top: Math.round(y + local.y),
-    bottom: Math.round(y + local.y + local.height - 1),
-  };
-}
+const ROW_HIGHLIGHT_BAR_PAD = 2;
+/** Opaque Silkscreen ink rows on the live canvas at 1× (measured; not font bounds). */
+const ROW_CANVAS_INK_TOP_OFFSET = 5;
+const ROW_CANVAS_INK_BOTTOM_OFFSET = 9;
 
 export function upgradeMenuRows(
   scene: PlayScene,
@@ -175,10 +153,13 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
       const nameY = upgradeRowTextY(lineY + Math.floor((UPGRADE_HEADER_H - UPGRADE_ROW_H) / 2));
       const nameX = upgradeHeaderNameX();
       const name = weaponName(slot.weaponId);
-      const nameInk = silkscreenTextInkBounds(scene, name, nameX, nameY) ??
-        bitmapTextInkRows(scene, nameX, nameY, name);
+      const nameInkTop = nameY + ROW_CANVAS_INK_TOP_OFFSET;
+      const nameInkBottom = nameY + ROW_CANVAS_INK_BOTTOM_OFFSET;
+      const iconInk = menuWeaponIconOpaqueInkRows(scene, slot.weaponId);
+      const nameInkH = nameInkBottom - nameInkTop + 1;
+      const iconInkH = iconInk.bottom - iconInk.top + 1;
       const iconY =
-        Math.round((nameInk.top + nameInk.bottom - (MENU_WEAPON_ICON_H - 1)) / 2) - 1;
+        nameInkTop + Math.floor((nameInkH - iconInkH) / 2) - iconInk.top;
       const iconKey = ensureMenuWeaponIconTexture(scene, slot.weaponId);
       scene.menuLabels.add(
         scene.add
@@ -220,12 +201,11 @@ export function drawPlayUpgradeMenu(scene: PlayScene): void {
           ? 0xf4f4f4
           : 0x5a5a5a;
     if (pickedRow && !scene.menuProofHideSelection) {
-      const rowInk =
-        silkscreenTextInkBounds(scene, display, textX, textY) ??
-        bitmapTextInkRows(scene, textX, textY, display);
-      const barTop = rowInk.top - 2;
+      const inkTop = textY + ROW_CANVAS_INK_TOP_OFFSET;
+      const inkBottom = textY + ROW_CANVAS_INK_BOTTOM_OFFSET;
+      const barTop = inkTop - ROW_HIGHLIGHT_BAR_PAD;
       const barW = panelW - UPGRADE_PANEL_PAD * 2 + 8;
-      const barH = rowInk.bottom - rowInk.top + 1 + 16;
+      const barH = inkBottom - inkTop + 1 + ROW_HIGHLIGHT_BAR_PAD * 2;
       scene.menuLabels.add(
         scene.add
           .rectangle(panelX + UPGRADE_PANEL_PAD - 4, barTop, barW, barH, 0x2a3142, 1)

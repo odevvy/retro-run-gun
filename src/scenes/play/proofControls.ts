@@ -88,6 +88,13 @@ import {
   validateUpgradeRowCanvasMetrics,
 } from './upgradeMenuV15CanvasProof';
 import { drawPlayUpgradeMenu, upgradeMenuRows } from './upgradeMenu';
+import {
+  formatUpgradeMenuV16Measure,
+  measureUpgradeMenuCanvas1x,
+  validateUpgradeMenuV16Measure,
+} from './upgradeMenuV16CanvasMeasure';
+import type { UpgradeKind } from '../../upgrades';
+import type { WeaponId } from '../../weapons';
 
 function snapshotViewport(scene: PlayScene): Promise<HTMLImageElement | null> {
   const renderer = scene.game.renderer;
@@ -905,6 +912,41 @@ teleportTo: (x) => {
         cam.setScroll(0, 0);
         cam.stopFollow();
       },
+      prepUpgradeMenuV16Selection: (weaponId: WeaponId, kind: UpgradeKind) => {
+        scene.proofClearGunPoseLock();
+        scene.menuProofHideSelection = false;
+        if (scene.menuOpen) {
+          scene.menuOpen = false;
+          scene.menuGfx.setVisible(false);
+          scene.menuLabels.setVisible(false);
+          scene.menuLabels.removeAll(true);
+          scene.menuGfx.clear();
+        }
+        for (const id of ['deagle', 'ak47', 'minigun'] as const) {
+          const stats = scene.weaponStats(id);
+          scene.carry.set(id, ammoFromEffective(stats.magSize, stats.reserve));
+        }
+        scene.syncOwnedWeapons();
+        scene.money = 9999;
+        const rows = upgradeMenuRows(scene);
+        const idx = rows.findIndex((r) => r.weaponId === weaponId && r.kind === kind);
+        scene.menuCursor = idx >= 0 ? idx : 0;
+        scene.menuScrollY = 0;
+        scene.physics.pause();
+        scene.time.timeScale = 0;
+        scene.menuOpen = true;
+        scene.menuGfx.setVisible(true);
+        scene.menuLabels.setVisible(true);
+        drawPlayUpgradeMenu(scene);
+        const cam = scene.cameras.main;
+        cam.setScroll(0, 0);
+        cam.stopFollow();
+      },
+      measureUpgradeMenuV16Canvas1x: async (dataUrl: string) =>
+        measureUpgradeMenuCanvas1x(dataUrl),
+      formatUpgradeMenuV16Measure: (label: string, m: unknown) =>
+        formatUpgradeMenuV16Measure(label, m),
+      validateUpgradeMenuV16Measure: (m: unknown) => validateUpgradeMenuV16Measure(m),
       prepUpgradeMenuShot: (mode) => {
         scene.proofClearGunPoseLock();
         if (scene.menuOpen) {
