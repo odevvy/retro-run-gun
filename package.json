@@ -21,6 +21,7 @@
     "capture-hud-v16": "node scripts/capture-hud-v16.mjs",
     "capture-boss-v1": "node scripts/capture-boss-v1.mjs",
     "capture-boss-v2": "node scripts/capture-boss-v2.mjs",
+    "capture-bossbar-v1": "node scripts/capture-bossbar-v1.mjs",
     "validate-player-shirt-outside-torso": "node scripts/validate-player-shirt-outside-torso.mjs",
     "player-feel-video": "node scripts/player-feel-video.mjs",
     "enemy-feel-video": "node scripts/enemy-feel-video.mjs",
