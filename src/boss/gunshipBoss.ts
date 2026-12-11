@@ -1,5 +1,9 @@
 import Phaser from 'phaser';
+import { GAME_HEIGHT } from '../constants';
 import type { BossArena } from '../levels/types';
+
+/** Gunship hovers in the upper third of the 384×216 frame (was arena.floorY - 56). */
+export const GUNSHIP_CRUISE_Y = Math.round(GAME_HEIGHT * 0.27);
 import type { BossController } from './bossController';
 
 const TEX = 'gunship-boss';
@@ -62,7 +66,7 @@ export class GunshipBoss implements BossController {
     const pad = 36;
     this.minX = arena.x + pad;
     this.maxX = arena.x + arena.width - pad;
-    this.cruiseY = arena.floorY - 56;
+    this.cruiseY = GUNSHIP_CRUISE_Y;
     const x = arena.x + arena.width * 0.55;
     this.sprite = scene.physics.add.sprite(x, this.cruiseY, TEX);
     this.sprite.setDepth(4);

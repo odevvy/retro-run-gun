@@ -70,8 +70,10 @@ export function validateBossIntroEnd(
 
 export const BOSS_INTRO_PROOF_WAIT_MS = BOSS_INTRO_ENTRANCE_MS + 400;
 
+export const BOSS_INTRO_BANNER_FONT_SIZE = 16;
+
 export function bossIntroBannerY(): number {
-  return 18;
+  return 10;
 }
 
 export function bossIntroFullCrop(): { x: number; y: number; w: number; h: number } {

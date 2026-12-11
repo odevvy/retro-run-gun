@@ -36,7 +36,11 @@ import {
 } from '../boss/bossArenaIntro';
 import type { BossController } from '../boss/bossController';
 import { BossFight, BOSS_H, BOSS_W, ensureFoeShotTexture } from '../boss/bossFight';
-import { ensureBossBombTexture, GunshipBoss } from '../boss/gunshipBoss';
+import {
+  BOSS_INTRO_BANNER_FONT_SIZE,
+  bossIntroBannerY,
+} from '../boss/bossIntroProof';
+import { ensureBossBombTexture, GUNSHIP_CRUISE_Y, GunshipBoss } from '../boss/gunshipBoss';
 import { Flyer, FLYER_LEAD } from '../enemies/flyer';
 import {
   resetSoldierNavMetrics,
@@ -294,8 +298,12 @@ export class PlayScene extends Phaser.Scene {
   private bossBar!: Phaser.GameObjects.Graphics;
   private bossBarKey = '';
   private arenaLocked = false;
+  /** Level trigger spawns only (not boss arena summons). */
+  private levelSpawnSoldierCount = 0;
   private readonly bossArenaIntro = new BossArenaIntro();
-  private bossIntroBanner!: Phaser.GameObjects.BitmapText;
+  private bossIntroBannerStrip!: Phaser.GameObjects.Graphics;
+  private bossIntroBannerLayer!: Phaser.GameObjects.Container;
+  private proofBossV1Overlay: Phaser.GameObjects.BitmapText | null = null;
   private bossIntroActivated = false;
   private bossHomeX = 0;
   private bossHomeY = 0;
@@ -1843,8 +1851,8 @@ export class PlayScene extends Phaser.Scene {
     this.bossBarKey = '';
     this.arenaLocked = false;
     this.bossArenaIntro.stop();
-    if (this.bossIntroBanner) {
-      this.bossIntroBanner.setVisible(false);
+    if (this.bossIntroBannerLayer) {
+      this.setBossIntroBannerVisible(false);
     }
     this.bossIntroActivated = false;
     this.endCard = 'none';
@@ -1880,8 +1888,12 @@ export class PlayScene extends Phaser.Scene {
   }
 
   /** Places each soldier once the player has walked close to that marker. */
+  private regularLevelSpawnsBlocked(): boolean {
+    return this.arenaLocked && !this.gameOver && !this.levelClear;
+  }
+
   private updateSpawns(): void {
-    if (this.proofMovementSandbox) {
+    if (this.proofMovementSandbox || this.regularLevelSpawnsBlocked()) {
       return;
     }
     for (let i = this.pending.length - 1; i >= 0; i -= 1) {
@@ -1890,6 +1902,7 @@ export class PlayScene extends Phaser.Scene {
         continue;
       }
       if (this.spawnSoldier(spawn)) {
+        this.levelSpawnSoldierCount += 1;
         this.pending.splice(i, 1);
       }
     }
@@ -2621,13 +2634,15 @@ export class PlayScene extends Phaser.Scene {
       this.flyerSpawnCooldownMs = Math.max(0, this.flyerSpawnCooldownMs - delta);
     }
     this.drainArenaFlyerQueue();
-    for (let i = this.pendingFlyers.length - 1; i >= 0; i -= 1) {
-      const spec = this.pendingFlyers[i];
-      if (!spec || this.player.x < spec.x - FLYER_LEAD) {
-        continue;
-      }
-      if (this.tryReleaseFlyer(spec)) {
-        this.pendingFlyers.splice(i, 1);
+    if (!this.regularLevelSpawnsBlocked()) {
+      for (let i = this.pendingFlyers.length - 1; i >= 0; i -= 1) {
+        const spec = this.pendingFlyers[i];
+        if (!spec || this.player.x < spec.x - FLYER_LEAD) {
+          continue;
+        }
+        if (this.tryReleaseFlyer(spec)) {
+          this.pendingFlyers.splice(i, 1);
+        }
       }
     }
     for (const flyer of this.flyers) {
@@ -2793,12 +2808,64 @@ export class PlayScene extends Phaser.Scene {
       .setScrollFactor(0)
       .setDepth(23)
       .setVisible(false);
-    this.bossIntroBanner = this.add
-      .bitmapText(0, 18, 'silkscreen', 'BOSS FIGHT!', 8)
+    this.bossIntroBannerStrip = this.add
+      .graphics()
+      .setScrollFactor(0)
+      .setDepth(23)
+      .setVisible(false);
+    this.bossIntroBannerLayer = this.add
+      .container(GAME_WIDTH / 2, bossIntroBannerY() + BOSS_INTRO_BANNER_FONT_SIZE / 2)
       .setScrollFactor(0)
       .setDepth(24)
-      .setTint(0xf0c14a)
       .setVisible(false);
+    this.rebuildBossIntroBanner();
+  }
+
+  private bossIntroLabel(): string {
+    return 'BOSS FIGHT';
+  }
+
+  private rebuildBossIntroBanner(): void {
+    const label = this.bossIntroLabel();
+    const size = BOSS_INTRO_BANNER_FONT_SIZE;
+    const textW = gameTextWidth(this, label, size);
+    const left = Math.round((GAME_WIDTH - textW) / 2);
+    const top = bossIntroBannerY();
+    const cx = GAME_WIDTH / 2;
+    const cy = top + size / 2;
+    this.bossIntroBannerLayer.setPosition(cx, cy);
+    this.bossIntroBannerLayer.removeAll(true);
+    const outline: [number, number][] = [
+      [-1, 0],
+      [1, 0],
+      [0, -1],
+      [0, 1],
+    ];
+    for (const [ox, oy] of outline) {
+      const edge = this.add.bitmapText(left + ox - cx, top + oy - cy, 'silkscreen', label, size);
+      edge.setTint(0x0e1016);
+      edge.setOrigin(0, 0);
+      this.bossIntroBannerLayer.add(edge);
+    }
+    const main = this.add.bitmapText(left - cx, top - cy, 'silkscreen', label, size);
+    main.setTint(0xfff0a8);
+    main.setOrigin(0, 0);
+    this.bossIntroBannerLayer.add(main);
+    const padX = 8;
+    const padY = 5;
+    this.bossIntroBannerStrip.clear();
+    this.bossIntroBannerStrip.fillStyle(0x0e1016, 0.94);
+    this.bossIntroBannerStrip.fillRect(left - padX, top - padY, textW + padX * 2, size + padY * 2);
+    this.bossIntroBannerStrip.lineStyle(1, 0xf0c14a, 1);
+    this.bossIntroBannerStrip.strokeRect(left - padX, top - padY, textW + padX * 2, size + padY * 2);
+  }
+
+  private setBossIntroBannerVisible(visible: boolean): void {
+    this.bossIntroBannerStrip.setVisible(visible);
+    this.bossIntroBannerLayer.setVisible(visible);
+    if (!visible) {
+      this.bossIntroBannerLayer.setScale(1);
+    }
   }
 
   bossIntroActive(): boolean {
@@ -2809,14 +2876,14 @@ export class PlayScene extends Phaser.Scene {
     return (
       this.bossArenaIntro.isActive &&
       this.bossArenaIntro.bannerVisible() &&
-      this.bossIntroBanner.visible
+      this.bossIntroBannerLayer.visible
     );
   }
 
   proofBossIntroHoldBanner(on: boolean): void {
     this.bossArenaIntro.proofHoldBannerOn = on;
     if (this.bossArenaIntro.isActive) {
-      this.bossIntroBanner.setVisible(this.bossArenaIntro.bannerVisible());
+      this.setBossIntroBannerVisible(this.bossArenaIntro.bannerVisible());
     }
   }
 
@@ -2850,11 +2917,7 @@ export class PlayScene extends Phaser.Scene {
       body.setImmovable(true);
     }
     this.bossArenaIntro.start(spec);
-    const label = 'BOSS FIGHT!';
-    this.bossIntroBanner.setVisible(true);
-    this.bossIntroBanner.setX(
-      Math.round((GAME_WIDTH - gameTextWidth(this, label)) / 2),
-    );
+    this.setBossIntroBannerVisible(true);
   }
 
   private updateBossArenaIntro(delta: number): void {
@@ -2862,7 +2925,12 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     const step = this.bossArenaIntro.update(delta, this.boss.sprite);
-    this.bossIntroBanner.setVisible(this.bossArenaIntro.bannerVisible());
+    const showBanner = this.bossArenaIntro.bannerVisible();
+    this.setBossIntroBannerVisible(showBanner);
+    if (showBanner) {
+      const pulse = this.bossArenaIntro.bannerPulseScale();
+      this.bossIntroBannerLayer.setScale(pulse, pulse);
+    }
     if (step.entranceComplete && !this.bossIntroActivated) {
       this.boss.sprite.setPosition(this.bossHomeX, this.bossHomeY);
       const body = this.boss.sprite.body;
@@ -2880,8 +2948,69 @@ export class PlayScene extends Phaser.Scene {
         settled.setVelocity(0, 0);
       }
       this.bossArenaIntro.stop();
-      this.bossIntroBanner.setVisible(false);
+      this.setBossIntroBannerVisible(false);
     }
+  }
+
+  proofBossV1LevelSpawnCount(): number {
+    return this.levelSpawnSoldierCount;
+  }
+
+  proofBossV1ActiveChaseSoldiers(): number {
+    let count = 0;
+    for (const child of this.enemies.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      if (child.getData('dying') === true || child.getData('stand') === true) {
+        continue;
+      }
+      count += 1;
+    }
+    return count;
+  }
+
+  proofBossSpriteY(): number {
+    return Math.round(this.boss.sprite.y);
+  }
+
+  proofGunshipAltitudeReport(): { cruiseYAfter: number; cruiseYBefore: number } {
+    return {
+      cruiseYAfter: GUNSHIP_CRUISE_Y,
+      cruiseYBefore: this.arena.floorY - 56,
+    };
+  }
+
+  proofBossV1SkipIntroToFight(): void {
+    this.boss.sprite.setPosition(this.bossHomeX, this.bossHomeY);
+    const body = this.boss.sprite.body;
+    if (body instanceof Phaser.Physics.Arcade.Body) {
+      body.reset(this.bossHomeX, this.bossHomeY);
+      body.setVelocity(0, 0);
+    }
+    this.boss.activate();
+    this.bossIntroActivated = true;
+    this.bossArenaIntro.stop();
+    this.setBossIntroBannerVisible(false);
+  }
+
+  proofBossV1SetOverlay(text: string): void {
+    if (!this.proofBossV1Overlay) {
+      this.proofBossV1Overlay = this.add
+        .bitmapText(8, GAME_HEIGHT - 28, 'silkscreen', '', 8)
+        .setScrollFactor(0)
+        .setDepth(30)
+        .setTint(0xf4f4f4);
+    }
+    this.proofBossV1Overlay.setText(text);
+    this.proofBossV1Overlay.setVisible(text.length > 0);
+  }
+
+  proofBossV1PrepBannerShot(): void {
+    this.proofPrepareBossArena();
+    this.proofBossIntroHoldBanner(true);
+    this.setBossIntroBannerVisible(true);
+    this.bossIntroBannerLayer.setScale(1, 1);
   }
 
   private spawnFoeShot(x: number, y: number, vx: number, vy: number): void {
@@ -3015,6 +3144,39 @@ export class PlayScene extends Phaser.Scene {
     this.flyers = [];
   }
 
+  private cullOffscreenSoldiersForBoss(): void {
+    const view = this.cameras.main.worldView;
+    for (const child of this.enemies.getChildren()) {
+      if (!(child instanceof Phaser.Physics.Arcade.Sprite) || !child.active) {
+        continue;
+      }
+      const outside =
+        child.x < view.x - 20 ||
+        child.x > view.right + 20 ||
+        child.y < view.y - 24 ||
+        child.y > view.bottom + 24;
+      if (outside) {
+        child.disableBody(true, true);
+        resetSoldierNavState(child);
+      }
+    }
+    const culled: typeof this.flyers = [];
+    for (const flyer of this.flyers) {
+      const sprite = flyer.sprite;
+      if (
+        !sprite.active ||
+        sprite.x < view.x - 24 ||
+        sprite.x > view.right + 24 ||
+        sprite.y < view.y - 24
+      ) {
+        sprite.disableBody(true, true);
+        continue;
+      }
+      culled.push(flyer);
+    }
+    this.flyers = culled;
+  }
+
   private cullFoeShots(): void {
     const view = this.cameras.main.worldView;
     for (const child of this.foeShots.getChildren()) {
@@ -3040,6 +3202,10 @@ export class PlayScene extends Phaser.Scene {
       return;
     }
     this.arenaLocked = true;
+    this.levelSpawnSoldierCount = 0;
+    this.pending = [];
+    this.pendingFlyers = [];
+    this.cullOffscreenSoldiersForBoss();
     this.trimFlyersToCap();
     this.cameras.main.stopFollow();
     this.startBossArenaIntro();

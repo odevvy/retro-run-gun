@@ -235,6 +235,15 @@ teleportTo: (x) => {
       bossHp: () => scene.boss.health,
       bossMaxHp: () => scene.boss.maxHp,
       proofPrepareBossArena: () => scene.proofPrepareBossArena(),
+      proofBossV1SkipIntroToFight: () => scene.proofBossV1SkipIntroToFight(),
+      proofBossV1LevelSpawnCount: () => scene.proofBossV1LevelSpawnCount(),
+      proofBossV1ActiveChaseSoldiers: () => scene.proofBossV1ActiveChaseSoldiers(),
+      proofBossSpriteY: () => scene.proofBossSpriteY(),
+      proofGunshipAltitudeReport: () => scene.proofGunshipAltitudeReport(),
+      proofBossV1SetOverlay: (text: string) => scene.proofBossV1SetOverlay(text),
+      proofBossV1PrepBannerShot: () => scene.proofBossV1PrepBannerShot(),
+      bossV1CanvasPng1x: (): Promise<string | null> =>
+        canvasCropZoomDataUrlAsync(scene, { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT }, 1),
       bossIntroSnapshot: () => bossIntroSnapshot(scene),
       validateBossIntroStart: (snap) => validateBossIntroStart(snap),
       validateBossIntroEnd: () => {
