@@ -2346,7 +2346,7 @@ export class PlayScene extends Phaser.Scene {
       [
         { text: 'GAME OVER', color: 0xe23d3d },
         { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
-        { text: 'PRESS R TO RESTART', color: 0xf0c14a },
+        { text: 'PRESS ENTER TO RESTART', color: 0xf0c14a },
       ],
       100,
     );
@@ -2390,7 +2390,7 @@ export class PlayScene extends Phaser.Scene {
       [
         { text: 'LEVEL 2', color: 0x7ee0f2 },
         { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
-        { text: 'PRESS R/ENTER', color: 0xf0c14a },
+        { text: 'PRESS ENTER', color: 0xf0c14a },
       ],
       100,
     );
@@ -2407,7 +2407,7 @@ export class PlayScene extends Phaser.Scene {
       [
         { text: 'YOU WIN', color: 0x8fce62 },
         { text: `SCORE ${this.score}`, color: 0xf4f4f4 },
-        { text: 'PRESS R/ENTER FOR LEVEL 1', color: 0xf0c14a },
+        { text: 'PRESS ENTER FOR LEVEL 1', color: 0xf0c14a },
       ],
       100,
     );
@@ -2830,9 +2830,19 @@ export class PlayScene extends Phaser.Scene {
     const size = BOSS_INTRO_BANNER_FONT_SIZE;
     const textW = gameTextWidth(this, label, size);
     const left = Math.round((GAME_WIDTH - textW) / 2);
-    const top = bossIntroBannerY();
+    const padX = 8;
+    const boxTop = 5;
+    const boxBottom = 31;
+    const innerTop = boxTop + 1;
+    const innerBottom = boxBottom - 1;
+    const inkTopOff = 10;
+    const inkBottomOff = 19;
+    const inkH = inkBottomOff - inkTopOff + 1;
+    const innerH = innerBottom - innerTop + 1;
+    const padTop = Math.round((innerH - inkH) / 2);
+    const textTop = innerTop + padTop - inkTopOff;
     const cx = GAME_WIDTH / 2;
-    const cy = top + size / 2;
+    const cy = Math.round((boxTop + boxBottom) / 2);
     this.bossIntroBannerLayer.setPosition(cx, cy);
     this.bossIntroBannerLayer.removeAll(true);
     const outline: [number, number][] = [
@@ -2842,22 +2852,20 @@ export class PlayScene extends Phaser.Scene {
       [0, 1],
     ];
     for (const [ox, oy] of outline) {
-      const edge = this.add.bitmapText(left + ox - cx, top + oy - cy, 'silkscreen', label, size);
+      const edge = this.add.bitmapText(left + ox - cx, textTop + oy - cy, 'silkscreen', label, size);
       edge.setTint(0x0e1016);
       edge.setOrigin(0, 0);
       this.bossIntroBannerLayer.add(edge);
     }
-    const main = this.add.bitmapText(left - cx, top - cy, 'silkscreen', label, size);
+    const main = this.add.bitmapText(left - cx, textTop - cy, 'silkscreen', label, size);
     main.setTint(0xfff0a8);
     main.setOrigin(0, 0);
     this.bossIntroBannerLayer.add(main);
-    const padX = 8;
-    const padY = 5;
     this.bossIntroBannerStrip.clear();
     this.bossIntroBannerStrip.fillStyle(0x0e1016, 0.94);
-    this.bossIntroBannerStrip.fillRect(left - padX, top - padY, textW + padX * 2, size + padY * 2);
+    this.bossIntroBannerStrip.fillRect(left - padX, boxTop, textW + padX * 2, boxBottom - boxTop + 1);
     this.bossIntroBannerStrip.lineStyle(1, 0xf0c14a, 1);
-    this.bossIntroBannerStrip.strokeRect(left - padX, top - padY, textW + padX * 2, size + padY * 2);
+    this.bossIntroBannerStrip.strokeRect(left - padX, boxTop, textW + padX * 2, boxBottom - boxTop + 1);
   }
 
   private setBossIntroBannerVisible(visible: boolean): void {
@@ -3011,6 +3019,45 @@ export class PlayScene extends Phaser.Scene {
     this.proofBossIntroHoldBanner(true);
     this.setBossIntroBannerVisible(true);
     this.bossIntroBannerLayer.setScale(1, 1);
+  }
+
+  proofBossV2PrepBannerShot(): void {
+    this.proofBossV1PrepBannerShot();
+  }
+
+  proofDialogV2Show(kind: 'gameOver' | 'advance' | 'win'): void {
+    this.dismissEndPanel();
+    this.physics.pause();
+    if (kind === 'gameOver') {
+      this.presentEndPanel(
+        [
+          { text: 'GAME OVER', color: 0xe23d3d },
+          { text: 'SCORE 0', color: 0xf4f4f4 },
+          { text: 'PRESS ENTER TO RESTART', color: 0xf0c14a },
+        ],
+        100,
+      );
+      return;
+    }
+    if (kind === 'advance') {
+      this.presentEndPanel(
+        [
+          { text: 'LEVEL 2', color: 0x7ee0f2 },
+          { text: 'SCORE 0', color: 0xf4f4f4 },
+          { text: 'PRESS ENTER', color: 0xf0c14a },
+        ],
+        100,
+      );
+      return;
+    }
+    this.presentEndPanel(
+      [
+        { text: 'YOU WIN', color: 0x8fce62 },
+        { text: 'SCORE 0', color: 0xf4f4f4 },
+        { text: 'PRESS ENTER FOR LEVEL 1', color: 0xf0c14a },
+      ],
+      100,
+    );
   }
 
   private spawnFoeShot(x: number, y: number, vx: number, vy: number): void {
