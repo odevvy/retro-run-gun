@@ -242,6 +242,10 @@ teleportTo: (x) => {
       proofGunshipAltitudeReport: () => scene.proofGunshipAltitudeReport(),
       proofBossV1SetOverlay: (text: string) => scene.proofBossV1SetOverlay(text),
       proofBossV1PrepBannerShot: () => scene.proofBossV1PrepBannerShot(),
+      proofBossV2PrepBannerShot: () => scene.proofBossV2PrepBannerShot(),
+      proofDialogV2Show: (kind: 'gameOver' | 'advance' | 'win') => scene.proofDialogV2Show(kind),
+      measureBossBannerV2Png: (dataUrl: string) =>
+        import('../../boss/bossBannerV2Measure').then((m) => m.measureBossBannerV2Png(dataUrl)),
       bossV1CanvasPng1x: (): Promise<string | null> =>
         canvasCropZoomDataUrlAsync(scene, { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT }, 1),
       bossIntroSnapshot: () => bossIntroSnapshot(scene),
