@@ -39,6 +39,7 @@ export type ProofControls = {
   proofBossV2PrepBannerShot(): void;
   proofDialogV2Show(kind: 'gameOver' | 'advance' | 'win'): void;
   measureBossBannerV2Png(dataUrl: string): Promise<import('./boss/bossBannerV2Measure').BossBannerV2Measure | null>;
+  measureBossBarV1Png(dataUrl: string): Promise<import('./boss/bossBarV1Measure').BossBarV1Measure | null>;
   bossV1CanvasPng1x(): Promise<string | null>;
   bossIntroSnapshot(): {
     introActive: boolean;

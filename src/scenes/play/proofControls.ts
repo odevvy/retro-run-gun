@@ -246,6 +246,8 @@ teleportTo: (x) => {
       proofDialogV2Show: (kind: 'gameOver' | 'advance' | 'win') => scene.proofDialogV2Show(kind),
       measureBossBannerV2Png: (dataUrl: string) =>
         import('../../boss/bossBannerV2Measure').then((m) => m.measureBossBannerV2Png(dataUrl)),
+      measureBossBarV1Png: (dataUrl: string) =>
+        import('../../boss/bossBarV1Measure').then((m) => m.measureBossBarV1Png(dataUrl)),
       bossV1CanvasPng1x: (): Promise<string | null> =>
         canvasCropZoomDataUrlAsync(scene, { x: 0, y: 0, w: GAME_WIDTH, h: GAME_HEIGHT }, 1),
       bossIntroSnapshot: () => bossIntroSnapshot(scene),

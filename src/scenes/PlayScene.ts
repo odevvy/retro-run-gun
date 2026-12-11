@@ -40,6 +40,13 @@ import {
   BOSS_INTRO_BANNER_FONT_SIZE,
   bossIntroBannerY,
 } from '../boss/bossIntroProof';
+import {
+  bossBarCaptionY,
+  bossBarHorizontalLayout,
+  BOSS_BAR_FONT_SIZE,
+  BOSS_BAR_H,
+  BOSS_BAR_W,
+} from '../boss/bossBarLayout';
 import { ensureBossBombTexture, GUNSHIP_CRUISE_Y, GunshipBoss } from '../boss/gunshipBoss';
 import { Flyer, FLYER_LEAD } from '../enemies/flyer';
 import {
@@ -2804,7 +2811,7 @@ export class PlayScene extends Phaser.Scene {
 
     this.bossBar = this.add.graphics().setScrollFactor(0).setDepth(22);
     this.bossBarCaption = this.add
-      .bitmapText(0, 5, 'silkscreen', '', 8)
+      .bitmapText(0, bossBarCaptionY(), 'silkscreen', '', BOSS_BAR_FONT_SIZE)
       .setScrollFactor(0)
       .setDepth(23)
       .setVisible(false);
@@ -3318,13 +3325,10 @@ export class PlayScene extends Phaser.Scene {
     }
 
     const label = this.bossBarLabel;
-    const barW = 84;
-    const barH = 5;
-    const gap = 3;
-    const total = gameTextWidth(this, label) + gap + barW;
-    const left = Math.round((GAME_WIDTH - total) / 2);
-    const barX = left + gameTextWidth(this, label) + gap;
-    const barY = 5;
+    const barW = BOSS_BAR_W;
+    const barH = BOSS_BAR_H;
+    const { left, barX, barY } = bossBarHorizontalLayout(this, label);
+    const captionY = bossBarCaptionY();
     this.bossBar.fillStyle(0xf4f4f4, 1);
     this.bossBar.fillRect(barX - 1, barY - 1, barW + 2, barH + 2);
     this.bossBar.fillStyle(0x2a2418, 1);
@@ -3335,7 +3339,7 @@ export class PlayScene extends Phaser.Scene {
       this.bossBar.fillRect(barX, barY, fillW, barH);
     }
     this.bossBarCaption.setText(label);
-    this.bossBarCaption.setPosition(left, 5);
+    this.bossBarCaption.setPosition(left, captionY);
     this.bossBarCaption.setTint(0xf4f4f4);
     this.bossBarCaption.setVisible(true);
   }
