@@ -18,6 +18,7 @@
     "capture-hud-v13-chest": "node scripts/capture-hud-v13-chest.mjs",
     "capture-hud-v14": "node scripts/capture-hud-v14.mjs",
     "capture-hud-v15": "node scripts/capture-hud-v15.mjs",
+    "capture-hud-v16": "node scripts/capture-hud-v16.mjs",
     "validate-player-shirt-outside-torso": "node scripts/validate-player-shirt-outside-torso.mjs",
     "player-feel-video": "node scripts/player-feel-video.mjs",
     "enemy-feel-video": "node scripts/enemy-feel-video.mjs",
