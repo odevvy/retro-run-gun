@@ -91,6 +91,23 @@ export class BossArenaIntro {
     );
   }
 
+  /** 0..1 while the banner is on screen (for pulse animation). */
+  bannerPhase(): number {
+    if (!this._active) {
+      return 0;
+    }
+    return Math.min(1, this.elapsed / BOSS_INTRO_BANNER_MS);
+  }
+
+  /** Integer-friendly pulse scale (1.0–1.08) while the banner shows. */
+  bannerPulseScale(): number {
+    if (!this.bannerVisible()) {
+      return 1;
+    }
+    const wave = Math.sin(this.bannerPhase() * Math.PI * 6);
+    return 1 + wave * 0.04;
+  }
+
   update(
     delta: number,
     sprite: Phaser.Physics.Arcade.Sprite,

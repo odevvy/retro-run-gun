@@ -29,6 +29,14 @@ export type ProofControls = {
   bossHp(): number;
   bossMaxHp(): number;
   proofPrepareBossArena(): void;
+  proofBossV1SkipIntroToFight(): void;
+  proofBossV1LevelSpawnCount(): number;
+  proofBossV1ActiveChaseSoldiers(): number;
+  proofBossSpriteY(): number;
+  proofGunshipAltitudeReport(): { cruiseYAfter: number; cruiseYBefore: number };
+  proofBossV1SetOverlay(text: string): void;
+  proofBossV1PrepBannerShot(): void;
+  bossV1CanvasPng1x(): Promise<string | null>;
   bossIntroSnapshot(): {
     introActive: boolean;
     bossX: number;
