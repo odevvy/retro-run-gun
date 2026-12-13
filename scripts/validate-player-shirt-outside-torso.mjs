@@ -28,7 +28,7 @@ async function waitServer(base, previewProc) {
 }
 
 async function main() {
-  const build = spawn('npm', ['run', 'build'], { stdio: 'inherit', shell: true });
+  const build = spawn('npm', ['run', 'build:proof'], { stdio: 'inherit' });
   await new Promise((resolve, reject) => {
     build.on('exit', (code) => (code === 0 ? resolve() : reject(new Error(`build ${code}`))));
   });

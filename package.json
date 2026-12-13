@@ -7,6 +7,7 @@
     "dev": "vite",
     "font": "node scripts/generate-silkscreen-bitmap.mjs",
     "build": "tsc --noEmit && vite build",
+    "build:proof": "tsc --noEmit && vite build --mode proof",
     "preview": "vite preview",
     "proof": "node scripts/proof.mjs",
     "feel-video": "node scripts/feel-video.mjs",
@@ -31,8 +32,10 @@
     "phaser": "3.90.0"
   },
   "devDependencies": {
+    "@types/node": "22.15.3",
     "canvas": "^3.2.4",
     "playwright": "^1.65.2",
+    "tsx": "4.20.6",
     "typescript": "~5.9.3",
     "vite": "^8.4.2"
   }

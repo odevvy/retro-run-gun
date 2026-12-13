@@ -67,7 +67,7 @@ async function stressLevel(page, level) {
 async function main() {
   const label = process.argv[2] ?? 'sample';
   try {
-    await run('npm', ['run', 'build']);
+    await run('npm', ['run', 'build:proof']);
   } catch {
     // dist may exist
   }

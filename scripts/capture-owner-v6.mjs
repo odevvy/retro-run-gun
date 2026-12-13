@@ -96,7 +96,7 @@ async function recordIdleClip() {
 async function main() {
   await mkdir(dir, { recursive: true });
   await mkdir(artifacts, { recursive: true });
-  await run('npm', ['run', 'build']);
+  await run('npm', ['run', 'build:proof']);
   const preview = spawn(
     'npm',
     ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort', '--bypass-lock'],

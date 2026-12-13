@@ -58,7 +58,7 @@ async function main() {
   try {
     await access('dist/index.html');
   } catch {
-    await run('npm', ['run', 'build']);
+    await run('npm', ['run', 'build:proof']);
   }
 
   const preview = spawn(

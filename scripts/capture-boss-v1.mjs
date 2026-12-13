@@ -49,7 +49,7 @@ async function savePng(page, name) {
 
 async function captureOnce() {
   await mkdir(artifacts, { recursive: true });
-  await run('npm', ['run', 'build']);
+  await run('npm', ['run', 'build:proof']);
 
   let preview = null;
   if (!(await serverReady(playBase))) {
