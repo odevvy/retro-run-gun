@@ -48,7 +48,7 @@ async function saveDataUrl(dataUrl, name) {
 
 async function main() {
   await mkdir(artifacts, { recursive: true });
-  await run('npm', ['run', 'build']);
+  await run('npm', ['run', 'build:proof']);
   let preview = null;
   if (!(await serverReady(playBase))) {
     preview = spawn(

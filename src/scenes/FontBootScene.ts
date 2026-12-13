@@ -1,12 +1,5 @@
 import Phaser from 'phaser';
-
-function skipTitleScreen(): boolean {
-  const params = new URLSearchParams(window.location.search);
-  return (
-    (params.get('proof') === '1' && params.get('proofTitle') !== '1') ||
-    params.get('level') === '2'
-  );
-}
+import { shouldSkipTitleScreen } from '#proof-runtime';
 
 /** Loads the Silkscreen bitmap font, then hands off to the title or play scene. */
 export class FontBootScene extends Phaser.Scene {
@@ -23,7 +16,7 @@ export class FontBootScene extends Phaser.Scene {
     if (texture) {
       texture.setFilter(Phaser.Textures.FilterMode.NEAREST);
     }
-    if (skipTitleScreen()) {
+    if (shouldSkipTitleScreen(new URLSearchParams(window.location.search))) {
       this.scene.start('play', { fresh: true });
       return;
     }

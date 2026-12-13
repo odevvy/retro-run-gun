@@ -32,6 +32,7 @@ import {
   TITLE_SCROLL_PX_S,
   TITLE_SOLDIER_RUN_TIME_SCALE,
 } from './titleHeroRun';
+import { installTitleProofFromQuery } from '#proof-runtime';
 
 const TITLE_LINE_1 = 'RETRO';
 const TITLE_LINE_2 = 'GUN';
@@ -187,67 +188,66 @@ export class TitleScene extends Phaser.Scene {
       keys.on('keydown-L', () => this.beginPlay());
     }
 
-    const params = new URLSearchParams(window.location.search);
-    if (params.get('proofTitle') === '1') {
-      (window as Window & { __proofTitle?: TitleProofApi }).__proofTitle = {
-        active: () => this.scene.isActive('title'),
-        snapRunnerForProof: () => {
-          const runner = this.runners[0];
-          if (runner) {
-            runner.x = Math.floor(GAME_WIDTH / 2) + 40;
-            runner.setFlipX(true);
-          }
-        },
-        advanceScroll: (seconds: number) => {
-          this.scrollPhase = seconds * SCROLL_SPEED;
-          this.paradeClock = seconds;
-          const scrollOffset = this.scrollOffsetPx();
-          if (scrollOffset + PARALLAX_LOOP_W / 2 < this.prevScrollOffset) {
-            for (const slot of this.titleTrees) {
-              if (slot.trunk.x >= PARALLAX_LOOP_W) {
-                slot.trunk.x -= PARALLAX_LOOP_W;
-                slot.canopy.x -= PARALLAX_LOOP_W;
-              }
+    installTitleProofFromQuery(this, new URLSearchParams(window.location.search));
+  }
+
+  /** Built for `?proofTitle=1` (proof builds / dev only). */
+  buildTitleProofApi(): TitleProofApi {
+    return {
+      active: () => this.scene.isActive('title'),
+      snapRunnerForProof: () => {
+        const runner = this.runners[0];
+        if (runner) {
+          runner.x = Math.floor(GAME_WIDTH / 2) + 40;
+          runner.setFlipX(true);
+        }
+      },
+      advanceScroll: (seconds: number) => {
+        this.scrollPhase = seconds * SCROLL_SPEED;
+        this.paradeClock = seconds;
+        const scrollOffset = this.scrollOffsetPx();
+        if (scrollOffset + PARALLAX_LOOP_W / 2 < this.prevScrollOffset) {
+          for (const slot of this.titleTrees) {
+            if (slot.trunk.x >= PARALLAX_LOOP_W) {
+              slot.trunk.x -= PARALLAX_LOOP_W;
+              slot.canopy.x -= PARALLAX_LOOP_W;
             }
           }
-          this.prevScrollOffset = scrollOffset;
-          this.parallax.x = -scrollOffset;
-          this.recycleTitleTrees();
-          this.placeSoldiers();
-        },
-        groundCoversViewport: () => this.groundCoversViewport(),
-        treesOnScreen: () => this.treesOnScreen(),
-        soldiersOnScreen: () => this.soldiersOnScreen(),
-        heroRunFrame: () => this.heroRunFrame(),
-        heroRunMetrics: () => ({
-          scrollPxS: TITLE_SCROLL_PX_S,
-          stridePx: TITLE_RUN_STRIDE_PX,
-          heroFps: TITLE_HERO_RUN_FPS,
-          soldierPxS: TITLE_RUNNER_PARADE_PX_S,
-        }),
-        titleHeroRunCycleStrip8x: () => buildTitleHeroRunCycleStrip8x(this),
-        titleHeroCanvasInk: () => this.titleHeroCanvasInk(),
-        validateTitleHeroGunHandOverlapLive: () => this.validateTitleHeroGunHandOverlapLive(),
-        titleHeroLiveStripPng8x: () => titleHeroLiveStripPng8x(this, this.heroBody, this.heroGun),
-        measureTitleLoopPacingLive: (durationMs: number) =>
-          measureTitleLoopPacing(
-            () => this.frameMetrics(),
-            durationMs,
-          ),
-        frameMetrics: () => this.frameMetrics(),
-        promptLabel: () => PROMPT_LABEL,
-        sampleTitleLoopDeltas: (frames: number) => this.sampleTitleLoopDeltas(frames),
-        sampleTitleTrees: () => this.sampleTitleTrees(),
-        measureTitleTreeStabilityLive: (durationMs: number) =>
-          measureTitleTreeStability(
-            () => ({
-              ...this.sampleTitleTrees(),
-              scrollStepPx: this.lastScrollStepPx,
-            }),
-            durationMs,
-          ),
-      };
-    }
+        }
+        this.prevScrollOffset = scrollOffset;
+        this.parallax.x = -scrollOffset;
+        this.recycleTitleTrees();
+        this.placeSoldiers();
+      },
+      groundCoversViewport: () => this.groundCoversViewport(),
+      treesOnScreen: () => this.treesOnScreen(),
+      soldiersOnScreen: () => this.soldiersOnScreen(),
+      heroRunFrame: () => this.heroRunFrame(),
+      heroRunMetrics: () => ({
+        scrollPxS: TITLE_SCROLL_PX_S,
+        stridePx: TITLE_RUN_STRIDE_PX,
+        heroFps: TITLE_HERO_RUN_FPS,
+        soldierPxS: TITLE_RUNNER_PARADE_PX_S,
+      }),
+      titleHeroRunCycleStrip8x: () => buildTitleHeroRunCycleStrip8x(this),
+      titleHeroCanvasInk: () => this.titleHeroCanvasInk(),
+      validateTitleHeroGunHandOverlapLive: () => this.validateTitleHeroGunHandOverlapLive(),
+      titleHeroLiveStripPng8x: () => titleHeroLiveStripPng8x(this, this.heroBody, this.heroGun),
+      measureTitleLoopPacingLive: (durationMs: number) =>
+        measureTitleLoopPacing(() => this.frameMetrics(), durationMs),
+      frameMetrics: () => this.frameMetrics(),
+      promptLabel: () => PROMPT_LABEL,
+      sampleTitleLoopDeltas: (frames: number) => this.sampleTitleLoopDeltas(frames),
+      sampleTitleTrees: () => this.sampleTitleTrees(),
+      measureTitleTreeStabilityLive: (durationMs: number) =>
+        measureTitleTreeStability(
+          () => ({
+            ...this.sampleTitleTrees(),
+            scrollStepPx: this.lastScrollStepPx,
+          }),
+          durationMs,
+        ),
+    };
   }
 
   /** Proof: trunk fully inside the 384px view and screen centres for pop checks. */

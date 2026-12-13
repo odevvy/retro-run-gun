@@ -208,7 +208,7 @@ async function main() {
   try {
     await access('dist/index.html');
   } catch {
-    await run('npm', ['run', 'build']);
+    await run('npm', ['run', 'build:proof']);
   }
   const l1 = await recordLevel(1, 'movement-regression-l1');
   const l2 = await recordLevel(2, 'movement-regression-l2');

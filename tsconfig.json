@@ -13,7 +13,10 @@
     "noUnusedParameters": true,
     "noFallthroughCasesInSwitch": true,
     "forceConsistentCasingInFileNames": true,
-    "esModuleInterop": true
+    "esModuleInterop": true,
+    "paths": {
+      "#proof-runtime": ["./src/proof/runtime.proof.ts"]
+    }
   },
   "include": ["src", "vite.config.ts"]
 }

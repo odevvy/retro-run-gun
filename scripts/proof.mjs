@@ -1,5 +1,10 @@
-import { execSync, spawn } from 'node:child_process';
-import { access, copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { execFileSync, spawn } from 'node:child_process';
+import { join, dirname } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const repoRoot = join(dirname(fileURLToPath(import.meta.url)), '..');
+const tsxBin = join(repoRoot, 'node_modules', '.bin', 'tsx');
+import { copyFile, mkdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { chromium } from 'playwright';
 
 const dir = process.env.PROOF_DIR && process.env.PROOF_DIR.length > 0 ? process.env.PROOF_DIR : 'proof';
@@ -537,15 +542,11 @@ async function auditFrozenEnemies(browser, level) {
 
 async function main() {
   await mkdir(dir, { recursive: true });
-  try {
-    await access('dist/index.html');
-  } catch {
-    console.log('dist/ is missing, running the build first.');
-    await run('npm', ['run', 'build']);
-  }
+  console.log('building dist for proof mode…');
+  await run('npm', ['run', 'build:proof']);
 
   console.log('level climb check…');
-  execSync('npx --yes tsx scripts/check-level-climbs.ts', { stdio: 'inherit' });
+  execFileSync(tsxBin, ['scripts/check-level-climbs.ts'], { cwd: repoRoot, stdio: 'inherit' });
 
   preview = spawn(
     'npm',

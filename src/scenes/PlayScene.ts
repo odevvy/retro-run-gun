@@ -69,7 +69,7 @@ import {
   type BannerPaddingMetrics,
 } from '../ui/borderedPanel';
 import { refreshPlayHud } from './play/hud';
-import { attachPlayProofControls } from './play/proofControls';
+import { attachPlayProof, readDebugStartLevel2 } from '#proof-runtime';
 import { playWeaponStats } from './play/playWeaponStats';
 import {
   createPlayUpgradeMenu,
@@ -383,7 +383,7 @@ export class PlayScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => {
       camera.off(Phaser.Cameras.Scene2D.Events.FOLLOW_UPDATE, onFollow);
     });
-    attachPlayProofControls(this, {
+    attachPlayProof(this, {
       prepEnemyMarkerFromProof: (markerX) => this.prepEnemyMarkerFromProof(markerX),
       prepFlatChaseProbeFromProof: (x) => this.prepFlatChaseProbeFromProof(x),
       reportStuckWatch: () => this.reportStuckWatch(),
@@ -1750,7 +1750,7 @@ export class PlayScene extends Phaser.Scene {
       typeof window !== 'undefined'
         ? new URLSearchParams(window.location.search)
         : new URLSearchParams();
-    const debugL2 = params.get('level') === '2';
+    const debugL2 = readDebugStartLevel2(params);
 
     if (this.boot.fresh) {
       this.resetRun();

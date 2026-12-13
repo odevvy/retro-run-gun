@@ -27,9 +27,11 @@ async function waitForServer(preview) {
   throw new Error('timeout');
 }
 
-const preview = spawn('npx', ['vite', 'preview', '--port', String(port), '--strictPort'], {
-  stdio: 'ignore',
-});
+const preview = spawn(
+  'npm',
+  ['run', 'preview', '--', '--host', '127.0.0.1', '--port', String(port), '--strictPort'],
+  { stdio: 'ignore' },
+);
 await waitForServer(preview);
 const browser = await chromium.launch({ headless: true });
 const context = await browser.newContext({
